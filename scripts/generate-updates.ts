@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import OpenAI from 'openai';
+import { GoogleGenAI, Type, Schema } from '@google/genai';
 
 type BundlingMode = 'deploy' | 'weekly';
 type DiscoEntryKind = 'Improvement' | 'New' | 'Performance';
@@ -395,13 +395,13 @@ async function enrichWithAI(
   entries: DiscoEntry[],
   _config: DiscoConfig,
 ): Promise<void> {
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = process.env.GOOGLE_GENERATIVE_AI_KEY;
   if (!apiKey) {
-    console.log('No OPENAI_API_KEY found — skipping AI enrichment.');
+    console.log('No GOOGLE_GENERATIVE_AI_KEY found — skipping AI enrichment.');
     return;
   }
 
-  const client = new OpenAI({ apiKey });
+  const ai = new GoogleGenAI({ apiKey });
 
   // Group entries by calendar day
   const dayMap = new Map<string, DiscoEntry[]>();
@@ -412,7 +412,7 @@ async function enrichWithAI(
     dayMap.set(key, group);
   }
 
-  console.log(`Enriching ${dayMap.size} day groups with AI...`);
+  console.log(`Enriching ${dayMap.size} day groups with Gemini...`);
 
   // Process days in parallel (up to 5 at a time to avoid rate limits)
   const dayKeys = [...dayMap.keys()];
@@ -424,7 +424,7 @@ async function enrichWithAI(
       chunk.map(async (dayKey) => {
         const group = dayMap.get(dayKey)!;
         try {
-          await enrichDayGroup(client, dayKey, group);
+          await enrichDayGroup(ai, dayKey, group);
         } catch (err) {
           console.warn(`AI enrichment failed for ${dayKey}:`, err);
         }
@@ -442,7 +442,7 @@ interface AIDayResult {
 }
 
 async function enrichDayGroup(
-  client: OpenAI,
+  ai: GoogleGenAI,
   dayKey: string,
   entries: DiscoEntry[],
 ): Promise<void> {
@@ -455,25 +455,47 @@ async function enrichDayGroup(
     return true;
   });
 
-  const userMessage = `Date: ${dayKey}\n\nChanges shipped today:\n${uniqueEntries
-    .map(
-      (e, i) =>
-        `${i + 1}. [id: ${e.id.slice(0, 7)}] ${e.title} — ${e.summary}`,
-    )
-    .join('\n')}\n\nRespond with a JSON object matching this shape exactly:\n{\n  "dayTitle": "string",\n  "dayDescription": "string",\n  "entries": [{ "id": "string (7-char hash prefix)", "title": "string", "summary": "string" }]\n}`;
+  const entryLines = uniqueEntries
+    .map((e, i) => {
+      const rawSubjects = e.sources.map((s) => `    git: ${s.subject}`).join('\n');
+      return `${i + 1}. [id: ${e.id.slice(0, 7)}] ${e.title} — ${e.summary}${rawSubjects ? `\n${rawSubjects}` : ''}`;
+    })
+    .join('\n');
 
-  const response = await client.responses.create({
-    model: 'gpt-4o-mini',
-    instructions: AI_SYSTEM_PROMPT,
-    input: userMessage,
-    text: {
-      format: {
-        type: 'json_object',
+  const userMessage = `Date: ${dayKey}\n\nChanges shipped today:\n${entryLines}`;
+
+  const responseSchema: Schema = {
+    type: Type.OBJECT,
+    properties: {
+      dayTitle: { type: Type.STRING },
+      dayDescription: { type: Type.STRING },
+      entries: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            id: { type: Type.STRING },
+            title: { type: Type.STRING },
+            summary: { type: Type.STRING },
+          },
+          required: ['id', 'title', 'summary'],
+        },
       },
+    },
+    required: ['dayTitle', 'dayDescription', 'entries'],
+  };
+
+  const response = await ai.models.generateContent({
+    model: 'gemini-3-flash-preview',
+    contents: userMessage,
+    config: {
+      systemInstruction: AI_SYSTEM_PROMPT,
+      responseMimeType: 'application/json',
+      responseSchema,
     },
   });
 
-  const raw = response.output_text;
+  const raw = response.text;
   if (!raw) return;
 
   let result: AIDayResult;
