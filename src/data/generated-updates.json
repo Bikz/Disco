@@ -1,0 +1,85 @@
+{
+  "product": {
+    "name": "DealScan",
+    "targetRepo": "../DealScan",
+    "generatedAt": "2026-03-07T00:00:00.000Z"
+  },
+  "overview": {
+    "entries": 2,
+    "commitsConsidered": 12,
+    "customerVisibleCommits": 7,
+    "shippingIntensity": "steady"
+  },
+  "entries": [
+    {
+      "id": "2026-03-07-pipeline-reliability",
+      "title": "Pipeline reliability got sharper",
+      "summary": "We tightened the parts of DealScan that recover from flaky analysis runs and stale app states so operators spend less time babysitting the system.",
+      "shippedAt": "2026-03-07T00:00:00.000Z",
+      "windowLabel": "This week",
+      "momentum": "loud",
+      "themes": ["Reliability", "Operations"],
+      "highlights": [
+        {
+          "headline": "Recovered interrupted analysis work more gracefully",
+          "detail": "The worker and job lifecycle now repair recoverable failures instead of leaving teams with half-finished runs."
+        },
+        {
+          "headline": "Smoothed out stale post-deploy experiences",
+          "detail": "The web app is more resilient when a deploy lands while someone still has an older tab open."
+        }
+      ],
+      "sources": [
+        {
+          "hash": "4c259e4",
+          "subject": "feat(api): auto-repair recoverable analysis failures",
+          "committedAt": "2026-03-06T00:00:00.000Z",
+          "type": "feat",
+          "scope": "api"
+        },
+        {
+          "hash": "57ed75e",
+          "subject": "fix(web): recover stale chunk loads after deploy",
+          "committedAt": "2026-03-05T00:00:00.000Z",
+          "type": "fix",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "2026-02-28-dashboard-resilience",
+      "title": "The dashboard became more dependable",
+      "summary": "A run of front-end and contracts work focused on making exports, prompt rendering, and degraded states feel steadier in the moments users notice most.",
+      "shippedAt": "2026-02-28T00:00:00.000Z",
+      "windowLabel": "Last week",
+      "momentum": "steady",
+      "themes": ["Dashboard", "Exports"],
+      "highlights": [
+        {
+          "headline": "Hardened exports and reporting paths",
+          "detail": "Reporting flows now hold up better when data is incomplete or comes back in unexpected formats."
+        },
+        {
+          "headline": "Tightened prompt rendering behavior",
+          "detail": "Prompt-driven views now fail more gracefully instead of leaving broken or confusing surfaces behind."
+        }
+      ],
+      "sources": [
+        {
+          "hash": "2a5a539",
+          "subject": "fix(web): harden dashboard exports and degraded states",
+          "committedAt": "2026-02-27T00:00:00.000Z",
+          "type": "fix",
+          "scope": "web"
+        },
+        {
+          "hash": "82877e1",
+          "subject": "Fix prompt rendering and exports",
+          "committedAt": "2026-02-26T00:00:00.000Z",
+          "type": "fix",
+          "scope": null
+        }
+      ]
+    }
+  ]
+}

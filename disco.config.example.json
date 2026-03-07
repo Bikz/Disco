@@ -1,0 +1,10 @@
+{
+  "productName": "DealScan",
+  "repoPath": "../DealScan",
+  "siteUrl": "https://dealscan.io",
+  "bundling": {
+    "mode": "weekly",
+    "days": 56,
+    "maxEntries": 8
+  }
+}
