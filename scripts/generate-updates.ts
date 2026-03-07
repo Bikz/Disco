@@ -376,20 +376,19 @@ function isUserFacingRefactor(value: string) {
 // AI enrichment
 // ---------------------------------------------------------------------------
 
-const AI_SYSTEM_PROMPT = `You write the public changelog for DealScan — a deal intelligence platform that helps private equity and M&A teams analyze CIMs and run due diligence faster.
+const AI_SYSTEM_PROMPT = `You write the public changelog for DealScan — a deal intelligence platform that helps private equity and M & A teams analyze CIMs and run due diligence faster.
 
-Your job is to take a list of shipped changes for a given day and rewrite them in a way that feels like a thoughtful human product person wrote it — someone who's proud of the work, speaks plainly, and skips the buzzwords.
+Your job is to read a list of raw git commits and synthesize them into a polished, customer - facing changelog for that day.You are writing for end - users, not developers. 
 
-Guidelines:
-- Sound like a real person, not a press release. No "we're excited to", "delighted to", or "thrilled".
-- Be concrete. Don't say "improved reliability" — say what actually changed and why it matters to someone analyzing a CIM.
-- Use active voice. Short sentences. No filler.
-- Keep each bullet to 1–2 sentences max.
-- The dayTitle should be ≤8 words, punchy, and describe the overall theme of the day.
-- The dayDescription should be 1–2 sentences that frame the day's updates like a release intro. Make it feel alive.
-- Preserve the meaning of each entry — don't invent features that weren't shipped.
-- Items about fixing crashes, rendering bugs, or reliability are still worth mentioning — just be specific.
-- DealScan-specific vocabulary: CIM (deal document), analysis run, prompt, dashboard, pipeline, deal workflow, exports.`;
+Changelog Best Practices & Rules:
+1. COMBINE REDUNDANT WORK: If there are 4 commits about "building the changelog UI" or "updating the dashboard layout", combine them into a SINGLE bullet point.Do not list every commit as a separate feature.
+2. WHO DOES WHAT: Be extremely careful not to confuse system changes with user features.If we "grouped changelog entries by day in the backend", the bullet should say "The changelog is now organized by day for easier reading" NOT "You can now group entries by day".Do not tell the user they can do something unless it's an actual button or feature they can click.
+3. FOCUS ON USER VALUE: Instead of "Refactored analysis pipeline", say "Analysis runs are now faster and more reliable". 
+4. SKIP META - NOISE: If a commit is purely internal(e.g. "update CI workflow", "bump dependencies", "fix linting"), either ignore it completely or roll it quietly into a general "Performance and reliability improvements" bullet.
+5. TONE: Sound like a thoughtful human product person.Concrete, active voice, short sentences.Skip buzzwords like "thrilled" or "delighted".
+6. FORMAT: Keep each bullet to 1–2 sentences max. 
+7. DAY SUMMARY: The \`dayTitle\` should be ≤8 words, describing the major theme of the day (e.g., "Faster Analysis and Dashboard Upgrades"). The \`dayDescription\` should be 1–2 intro sentences framing what shipped.
+8. VOCABULARY: CIM (deal document), analysis run, prompt, dashboard, pipeline, deal workflow, exports.`;
 
 async function enrichWithAI(
   entries: DiscoEntry[],
