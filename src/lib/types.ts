@@ -1,4 +1,4 @@
-export type DiscoMomentum = 'quiet' | 'steady' | 'loud';
+export type DiscoEntryKind = 'Improvement' | 'New' | 'Performance';
 
 export interface DiscoHighlight {
   headline: string;
@@ -18,8 +18,7 @@ export interface DiscoEntry {
   title: string;
   summary: string;
   shippedAt: string;
-  windowLabel: string;
-  momentum: DiscoMomentum;
+  kind: DiscoEntryKind;
   themes: string[];
   highlights: DiscoHighlight[];
   sources: DiscoSourceCommit[];
@@ -36,6 +35,7 @@ export interface DiscoFeed {
     commitsConsidered: number;
     customerVisibleCommits: number;
     shippingIntensity: string;
+    mode?: 'deploy' | 'weekly';
   };
   entries: DiscoEntry[];
 }

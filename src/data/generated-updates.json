@@ -2,41 +2,42 @@
   "product": {
     "name": "DealScan",
     "targetRepo": "../DealScan",
-    "generatedAt": "2026-03-07T22:31:44.417Z"
+    "generatedAt": "2026-03-07T22:55:49.818Z"
   },
   "overview": {
-    "entries": 4,
-    "commitsConsidered": 112,
-    "customerVisibleCommits": 86,
-    "shippingIntensity": "loud"
+    "entries": 60,
+    "commitsConsidered": 240,
+    "customerVisibleCommits": 148,
+    "shippingIntensity": "loud",
+    "mode": "deploy"
   },
   "entries": [
     {
-      "id": "2026-W10-dashboard-experience-data-pipeline",
-      "title": "Dashboard and Experience updates",
-      "summary": "This period focused on dashboard and experience work, with 54 customer-visible changes improving quality and day-to-day workflows.",
-      "shippedAt": "2026-03-07T17:09:06-05:00",
-      "windowLabel": "This week",
-      "momentum": "loud",
-      "themes": ["Dashboard", "Experience", "Data pipeline"],
-      "highlights": [
+      "id": "e9d995d039c4313cee19d87eb58f8688dce9cb0f",
+      "title": "The changelog is easier to browse",
+      "summary": "The public changelog now focuses on a cleaner timeline of product changes. That makes it faster to scan what has shipped without wading through extra framing.",
+      "shippedAt": "2026-03-07T17:32:51-05:00",
+      "kind": "Improvement",
+      "themes": ["Experience"],
+      "highlights": [],
+      "sources": [
         {
-          "headline": "Public changelog page is now live",
-          "detail": "On the web app surface, public changelog page is now live."
-        },
-        {
-          "headline": "Summary-only tiles now render as prose",
-          "detail": "On the web app surface, summary-only tiles now render as prose, which makes the shipped flow feel steadier."
-        },
-        {
-          "headline": "Analysis completion flow feels smoother",
-          "detail": "On the web app surface, analysis completion flow feels smoother, which makes the shipped flow feel steadier."
-        },
-        {
-          "headline": "Degraded analysis recovery actions are clearer",
-          "detail": "On the web app surface, degraded analysis recovery actions are clearer, which makes the shipped flow feel steadier."
+          "hash": "e9d995d",
+          "subject": "fix(web): simplify public changelog timeline",
+          "committedAt": "2026-03-07T17:32:51-05:00",
+          "type": "fix",
+          "scope": "web"
         }
-      ],
+      ]
+    },
+    {
+      "id": "66a5023debea350191d9beae9f329a93d83fabb6",
+      "title": "DealScan now has a public changelog",
+      "summary": "DealScan now has a public changelog page for following product improvements over time. That gives customers a clearer view into how the product keeps evolving.",
+      "shippedAt": "2026-03-07T17:09:06-05:00",
+      "kind": "New",
+      "themes": ["Product"],
+      "highlights": [],
       "sources": [
         {
           "hash": "66a5023",
@@ -44,21 +45,54 @@
           "committedAt": "2026-03-07T17:09:06-05:00",
           "type": "feat",
           "scope": "web"
-        },
+        }
+      ]
+    },
+    {
+      "id": "69b5c148b88041de9a06431c4a489480a249e715",
+      "title": "Summary tiles read more naturally",
+      "summary": "Summary tiles now render as plain prose instead of nested summary blocks. That makes longer answers easier to scan without feeling like raw structured output.",
+      "shippedAt": "2026-03-07T16:07:11-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Analysis"],
+      "highlights": [],
+      "sources": [
         {
           "hash": "69b5c14",
           "subject": "fix(web): render summary-only tiles as prose",
           "committedAt": "2026-03-07T16:07:11-05:00",
           "type": "fix",
           "scope": "web"
-        },
+        }
+      ]
+    },
+    {
+      "id": "065d647511d66f607d97c3794312d58f88b1bc78",
+      "title": "Analysis completion flow feels smoother",
+      "summary": "The analysis completion flow now moves more cleanly from one step to the next. That makes the analysis workflow easier to scan and move through.",
+      "shippedAt": "2026-03-07T14:55:28-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Analysis", "Reliability"],
+      "highlights": [],
+      "sources": [
         {
           "hash": "065d647",
           "subject": "fix(web): streamline analysis completion flow",
           "committedAt": "2026-03-07T14:55:28-05:00",
           "type": "fix",
           "scope": "web"
-        },
+        }
+      ]
+    },
+    {
+      "id": "9c05b72152bb5aa9f3a94e3347ce3c95bfd1359e",
+      "title": "Degraded analysis recovery actions are clearer",
+      "summary": "Degraded analysis recovery actions are now clearer when DealScan needs your attention. That makes the analysis workflow more dependable when work falls off the happy path.",
+      "shippedAt": "2026-03-06T19:12:07-05:00",
+      "kind": "Improvement",
+      "themes": ["Analysis", "Reliability"],
+      "highlights": [],
+      "sources": [
         {
           "hash": "9c05b72",
           "subject": "fix(web): clarify degraded analysis recovery actions",
@@ -69,31 +103,805 @@
       ]
     },
     {
-      "id": "2026-W09-dashboard-reliability-product",
-      "title": "Dashboard and Reliability updates",
-      "summary": "This period focused on dashboard and reliability work, with 9 customer-visible changes landing across the product.",
-      "shippedAt": "2026-02-23T01:57:38-05:00",
-      "windowLabel": "Last week",
-      "momentum": "loud",
-      "themes": ["Dashboard", "Reliability", "Product"],
-      "highlights": [
+      "id": "f9121d10b736504a7d8a751bf360afed6a4e7d2c",
+      "title": "Sign-in panel is easier to read",
+      "summary": "Sign-in panel now has clearer contrast, hierarchy, and copy. That makes important states and next steps easier to understand at a glance.",
+      "shippedAt": "2026-03-06T18:17:26-05:00",
+      "kind": "Improvement",
+      "themes": ["Sign-in"],
+      "highlights": [],
+      "sources": [
         {
-          "headline": "Added rendering and empty states for the new 10 DealScan dashboard tabs",
-          "detail": "On the product surface, there is now rendering and empty states for the new 10 DealScan dashboard tabs."
-        },
-        {
-          "headline": "Raised max output tokens from 8192 to 32768 for Gemini 3.0 compatibility",
-          "detail": "On the product surface, max output tokens from 8192 to 32768 for Gemini 3.0 compatibility is raised."
-        },
-        {
-          "headline": "Resolve prompt execution failures for JSON schema with tools and conflicting CSV vs JSON table instructions",
-          "detail": "On the product surface, resolve prompt execution failures for JSON schema with tools and conflicting CSV vs JSON table instructions now works more reliably, which makes the shipped flow feel steadier."
-        },
-        {
-          "headline": "Combined industry vertical model prompt into detailed summary to prevent serial execution delays",
-          "detail": "On the product surface, industry vertical model prompt into detailed summary to prevent serial execution delays is consolidated."
+          "hash": "f9121d1",
+          "subject": "fix(web): improve auth panel readability",
+          "committedAt": "2026-03-06T18:17:26-05:00",
+          "type": "fix",
+          "scope": "web"
         }
-      ],
+      ]
+    },
+    {
+      "id": "47f4d3480bf85c11c4eeb8817d813bc8ccccbc44",
+      "title": "Degraded analysis card states are easier to spot",
+      "summary": "Degraded analysis card states are now surfaced more clearly in the interface. That makes the analysis workflow more dependable when work falls off the happy path.",
+      "shippedAt": "2026-03-06T17:15:06-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Analysis", "Reliability"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "47f4d34",
+          "subject": "fix(web): surface degraded prompt card states",
+          "committedAt": "2026-03-06T17:15:06-05:00",
+          "type": "fix",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "3d7b16e197f95c99ebc1f3fc074f85a63f65762a",
+      "title": "Analysis outputs stay intact during recovery",
+      "summary": "Analysis outputs are now preserved during repair. That means useful progress is less likely to disappear when DealScan needs to repair work in the background.",
+      "shippedAt": "2026-03-06T17:14:43-05:00",
+      "kind": "Improvement",
+      "themes": ["Analysis", "Status", "Reliability"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "3d7b16e",
+          "subject": "fix(api): preserve prompt outputs during repair",
+          "committedAt": "2026-03-06T17:14:43-05:00",
+          "type": "fix",
+          "scope": "api"
+        }
+      ]
+    },
+    {
+      "id": "4c259e4c6227487f7e0329287633b03d49fbc1ec",
+      "title": "Recoverable analysis failures can recover automatically",
+      "summary": "DealScan can now auto-repair recoverable analysis failures in the background. That reduces the amount of manual cleanup needed when a run hits a recoverable issue.",
+      "shippedAt": "2026-03-06T16:06:33-05:00",
+      "kind": "New",
+      "themes": ["Analysis", "Status", "Reliability"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "4c259e4",
+          "subject": "feat(api): auto-repair recoverable analysis failures",
+          "committedAt": "2026-03-06T16:06:33-05:00",
+          "type": "feat",
+          "scope": "api"
+        }
+      ]
+    },
+    {
+      "id": "b16b5dbd1bb9e524902cba5c931c653bcdff19ce",
+      "title": "Analysis runs are more reliable",
+      "summary": "DealScan now handles more behind-the-scenes analysis edge cases cleanly. That makes the analysis workflow more dependable when work falls off the happy path.",
+      "shippedAt": "2026-03-06T15:25:49-05:00",
+      "kind": "Improvement",
+      "themes": ["Analysis"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "b16b5db",
+          "subject": "fix(api): requeue completed analysis queue jobs",
+          "committedAt": "2026-03-06T15:25:49-05:00",
+          "type": "fix",
+          "scope": "api"
+        }
+      ]
+    },
+    {
+      "id": "e7385f3f1ff4ac30952322e343e3c272ecaaf58d",
+      "title": "Analysis runs are more reliable",
+      "summary": "DealScan now handles more behind-the-scenes analysis edge cases cleanly. That makes the analysis workflow more dependable when work falls off the happy path.",
+      "shippedAt": "2026-03-06T15:17:04-05:00",
+      "kind": "Improvement",
+      "themes": ["Analysis", "Reliability"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "e7385f3",
+          "subject": "fix(api): repair wrapped prompt schema references",
+          "committedAt": "2026-03-06T15:17:04-05:00",
+          "type": "fix",
+          "scope": "api"
+        }
+      ]
+    },
+    {
+      "id": "57ed75ef663b7869702f77a3a3f7deaa3bbd3858",
+      "title": "Stale chunk loads recover cleanly after deploys",
+      "summary": "Stale chunk loads now recover cleanly after a fresh deploy. That makes new builds feel less disruptive if you return to DealScan mid-session.",
+      "shippedAt": "2026-03-06T14:51:26-05:00",
+      "kind": "Improvement",
+      "themes": ["Reliability"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "57ed75e",
+          "subject": "fix(web): recover stale chunk loads after deploy",
+          "committedAt": "2026-03-06T14:51:26-05:00",
+          "type": "fix",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "8a61f3d26d3e0265342d30840fe74dd7a03ad6d4",
+      "title": "Archived badge is easier to see",
+      "summary": "Archived badge now has stronger contrast in the interface. That reduces friction when getting into DealScan and understanding what to do next.",
+      "shippedAt": "2026-03-06T14:39:35-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "8a61f3d",
+          "subject": "fix(web): restore archived badge contrast",
+          "committedAt": "2026-03-06T14:39:35-05:00",
+          "type": "fix",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "2ca559e09483966f1002be5c8800848a0a2818f7",
+      "title": "The pipeline feels less noisy",
+      "summary": "Idle batch actions are now hidden and deal status backfills more cleanly. That keeps pipeline workflows focused on the actions that actually matter right now.",
+      "shippedAt": "2026-03-06T14:15:34-05:00",
+      "kind": "Improvement",
+      "themes": ["Analysis", "Workflows", "Status"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "2ca559e",
+          "subject": "fix(pipeline): hide idle batch actions and backfill deal status",
+          "committedAt": "2026-03-06T14:15:34-05:00",
+          "type": "fix",
+          "scope": "pipeline"
+        }
+      ]
+    },
+    {
+      "id": "82877e1b3146dc84ca574eedf40321da9f447d33",
+      "title": "Prompt rendering and exports work more reliably",
+      "summary": "Prompt rendering and exports now work more reliably across edge cases. That makes it easier to trust and share what comes out of DealScan.",
+      "shippedAt": "2026-03-06T14:06:04-05:00",
+      "kind": "Improvement",
+      "themes": ["Analysis", "Exports"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "82877e1",
+          "subject": "Fix prompt rendering and exports",
+          "committedAt": "2026-03-06T14:06:04-05:00",
+          "type": "fix",
+          "scope": null
+        }
+      ]
+    },
+    {
+      "id": "2a5a53997bfbcc561266e26e08ebe7fbaec98c06",
+      "title": "Dashboard exports and degraded states are more resilient",
+      "summary": "Dashboard exports and degraded states are now more resilient in edge cases. That makes it easier to trust and share what comes out of DealScan.",
+      "shippedAt": "2026-03-06T03:53:12-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Uploads", "Analysis"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "2a5a539",
+          "subject": "fix(web): harden dashboard exports and degraded states",
+          "committedAt": "2026-03-06T03:53:12-05:00",
+          "type": "fix",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "6a2d6109e22b14b2e4a690f3d4dc2f8ecb2a29ae",
+      "title": "Exports and chat workspace layout work more reliably",
+      "summary": "Exports and chat workspace layout now work more reliably across edge cases. That makes it easier to trust and share what comes out of DealScan.",
+      "shippedAt": "2026-03-06T03:24:01-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Exports", "Chat"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "6a2d610",
+          "subject": "fix(web): repair exports and chat workspace layout",
+          "committedAt": "2026-03-06T03:24:01-05:00",
+          "type": "fix",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "fc1cbe8138922ef48ff9425b586a9b5cd96d5dfe",
+      "title": "Analysis runs are more reliable",
+      "summary": "DealScan now handles more behind-the-scenes analysis edge cases cleanly. That makes the analysis workflow more dependable when work falls off the happy path.",
+      "shippedAt": "2026-03-06T03:18:52-05:00",
+      "kind": "Improvement",
+      "themes": ["Analysis"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "fc1cbe8",
+          "subject": "fix(api): harden industry auto-detect classification",
+          "committedAt": "2026-03-06T03:18:52-05:00",
+          "type": "fix",
+          "scope": "api"
+        }
+      ]
+    },
+    {
+      "id": "2c34aa134d3c001d5c929a84567ab4d848882105",
+      "title": "Prompt tile render fallbacks is more resilient",
+      "summary": "Prompt tile render fallbacks is now more resilient in edge cases. That makes the analysis workflow more dependable when work falls off the happy path.",
+      "shippedAt": "2026-03-06T03:15:23-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Analysis", "Reliability"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "2c34aa1",
+          "subject": "fix(dashboard): harden prompt tile render fallbacks",
+          "committedAt": "2026-03-06T03:15:23-05:00",
+          "type": "fix",
+          "scope": "dashboard"
+        }
+      ]
+    },
+    {
+      "id": "3b63379bf62c5ad6c357318a672af489bd3d6e95",
+      "title": "Pipeline selection and sorting behaves more consistently",
+      "summary": "Pipeline selection and sorting behaves more consistently across refreshes and state changes. That makes the deal workflow easier to scan and move through.",
+      "shippedAt": "2026-03-06T03:06:51-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Analysis", "Workflows"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "3b63379",
+          "subject": "fix(web): stabilize pipeline selection and sorting",
+          "committedAt": "2026-03-06T03:06:51-05:00",
+          "type": "fix",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "3e3784831624597b77506a0a527baca1ba6cb3a8",
+      "title": "New: resilient chat response fallback",
+      "summary": "DealScan now adds resilient chat response fallback. That makes the chat workspace more dependable when work falls off the happy path.",
+      "shippedAt": "2026-03-06T02:56:31-05:00",
+      "kind": "Improvement",
+      "themes": ["Chat", "Reliability"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "3e37848",
+          "subject": "fix(api): add resilient chat response fallback",
+          "committedAt": "2026-03-06T02:56:31-05:00",
+          "type": "fix",
+          "scope": "api"
+        }
+      ]
+    },
+    {
+      "id": "ce4a0bed110e1d82da6f3eb6ce3a9d1e324eaa5f",
+      "title": "Chat connection fallback is more resilient",
+      "summary": "Chat connection fallback is now more resilient in edge cases. That makes the chat workspace more dependable when work falls off the happy path.",
+      "shippedAt": "2026-03-06T02:56:25-05:00",
+      "kind": "Improvement",
+      "themes": ["Chat", "Workflows", "Reliability"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "ce4a0be",
+          "subject": "fix(web): harden chat transport fallback",
+          "committedAt": "2026-03-06T02:56:25-05:00",
+          "type": "fix",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "61a5def8130fc0a584cf07a51f4da1ed52e513b4",
+      "title": "Stage one categories now run in parallel",
+      "summary": "DealScan now runs stage one categories fully in parallel. That helps analyses finish faster without asking you to change anything about your workflow.",
+      "shippedAt": "2026-03-06T02:02:26-05:00",
+      "kind": "New",
+      "themes": ["Analysis"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "61a5def",
+          "subject": "feat(api): run stage one categories fully in parallel",
+          "committedAt": "2026-03-06T02:02:26-05:00",
+          "type": "feat",
+          "scope": "api"
+        }
+      ]
+    },
+    {
+      "id": "5e080f58ef1acb756347f0a6b4303648401529c0",
+      "title": "Document context start faster",
+      "summary": "DealScan now prewarms and reuses document context before more work begins. That cuts repeated setup overhead and helps larger documents move through analysis faster.",
+      "shippedAt": "2026-03-06T01:46:39-05:00",
+      "kind": "New",
+      "themes": ["Uploads", "Analysis", "Workflows"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "5e080f5",
+          "subject": "feat(api): prewarm and reuse gemini document context",
+          "committedAt": "2026-03-06T01:46:39-05:00",
+          "type": "feat",
+          "scope": "api"
+        }
+      ]
+    },
+    {
+      "id": "c6e4500c19d206d2dc8a0a9892c1db5f026a4ae9",
+      "title": "Financial analysis prompts run faster",
+      "summary": "DealScan now runs financial analysis prompts in parallel instead of serially. That shortens wait times, especially on larger or more demanding analyses.",
+      "shippedAt": "2026-03-06T01:43:37-05:00",
+      "kind": "New",
+      "themes": ["Analysis"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "c6e4500",
+          "subject": "feat(api): parallelize financial analysis prompts",
+          "committedAt": "2026-03-06T01:43:37-05:00",
+          "type": "feat",
+          "scope": "api"
+        }
+      ]
+    },
+    {
+      "id": "b55158d0628cd3c30c768933c28d59fc23912af3",
+      "title": "Exports are more dependable",
+      "summary": "DealScan now handles more export edge cases without breaking the output. That makes it easier to trust and share what comes out of DealScan.",
+      "shippedAt": "2026-03-05T20:36:01-05:00",
+      "kind": "Improvement",
+      "themes": ["Analysis", "Exports"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "b55158d",
+          "subject": "fix(api): export explicit gemini model resolver",
+          "committedAt": "2026-03-05T20:36:01-05:00",
+          "type": "fix",
+          "scope": "api"
+        }
+      ]
+    },
+    {
+      "id": "c796aced8f6eeb6c84ebb3efd8806fe28200598b",
+      "title": "New uploads capability",
+      "summary": "DealScan now brings expose analysis reliability metrics into the document workflow. That expands what you can do inside the document workflow.",
+      "shippedAt": "2026-03-05T20:19:29-05:00",
+      "kind": "New",
+      "themes": ["Uploads", "Analysis", "Status"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "c796ace",
+          "subject": "feat(api): expose analysis reliability metrics",
+          "committedAt": "2026-03-05T20:19:29-05:00",
+          "type": "feat",
+          "scope": "api"
+        }
+      ]
+    },
+    {
+      "id": "7d2cca8f66032e58c574dfe0f2b343c345e1e44e",
+      "title": "Analysis job recovery and intake reliability is more resilient",
+      "summary": "Analysis job recovery and intake reliability is now more resilient in edge cases. That makes the document workflow more dependable when work falls off the happy path.",
+      "shippedAt": "2026-03-05T20:16:52-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Uploads", "Analysis"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "7d2cca8",
+          "subject": "fix(api): harden analysis job recovery and intake reliability",
+          "committedAt": "2026-03-05T20:16:52-05:00",
+          "type": "fix",
+          "scope": "api"
+        }
+      ]
+    },
+    {
+      "id": "6876bd4a142986b3d673cae959926573d3870668",
+      "title": "Analysis execution reliability is more resilient",
+      "summary": "Analysis execution reliability is now more resilient in edge cases. That makes exports more dependable when work falls off the happy path.",
+      "shippedAt": "2026-03-05T20:15:53-05:00",
+      "kind": "Improvement",
+      "themes": ["Analysis", "Exports", "Reliability"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "6876bd4",
+          "subject": "fix(api): harden prompt execution reliability",
+          "committedAt": "2026-03-05T20:15:53-05:00",
+          "type": "fix",
+          "scope": "api"
+        }
+      ]
+    },
+    {
+      "id": "0dd23de9dbe59ebd494f77aaa18d01e893e61b85",
+      "title": "More reliable uploads",
+      "summary": "DealScan now handles more edge cases cleanly in the document workflow. That helps the document workflow feel faster, especially on larger workflows.",
+      "shippedAt": "2026-03-05T20:00:26-05:00",
+      "kind": "Improvement",
+      "themes": ["Uploads", "Analysis"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "0dd23de",
+          "subject": "fix(api): reuse gemini upload for cache and preview flows",
+          "committedAt": "2026-03-05T20:00:26-05:00",
+          "type": "fix",
+          "scope": "api"
+        }
+      ]
+    },
+    {
+      "id": "bb9a3e1b634de0748bb73cf680fd01df14d4cb39",
+      "title": "Analysis runs are more reliable",
+      "summary": "DealScan now handles more behind-the-scenes analysis edge cases cleanly. That makes the analysis workflow more dependable when work falls off the happy path.",
+      "shippedAt": "2026-03-04T18:29:36-05:00",
+      "kind": "Improvement",
+      "themes": ["Analysis", "Reliability"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "bb9a3e1",
+          "subject": "fix(api): harden gemini retries and batch fallback behavior",
+          "committedAt": "2026-03-04T18:29:36-05:00",
+          "type": "fix",
+          "scope": "api"
+        }
+      ]
+    },
+    {
+      "id": "a8ed980afbb8a6085b45f63208179494b89415e3",
+      "title": "Analysis runs are more reliable",
+      "summary": "DealScan now handles more behind-the-scenes analysis edge cases cleanly. That makes the analysis workflow more dependable when work falls off the happy path.",
+      "shippedAt": "2026-03-04T18:22:11-05:00",
+      "kind": "Improvement",
+      "themes": ["Analysis", "Reliability"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "a8ed980",
+          "subject": "fix(api): fallback to per-prompt on batched invalid argument",
+          "committedAt": "2026-03-04T18:22:11-05:00",
+          "type": "fix",
+          "scope": "api"
+        }
+      ]
+    },
+    {
+      "id": "e87ad5746f27f4fa64f5e082eb490f9a0021fa3f",
+      "title": "Analysis runs are more reliable",
+      "summary": "DealScan now handles more behind-the-scenes analysis edge cases cleanly. That helps the analysis workflow feel faster, especially on larger workflows.",
+      "shippedAt": "2026-03-04T15:33:26-05:00",
+      "kind": "Improvement",
+      "themes": ["Analysis"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "e87ad57",
+          "subject": "fix(api): reduce db connection spikes during analysis progress",
+          "committedAt": "2026-03-04T15:33:26-05:00",
+          "type": "fix",
+          "scope": "api"
+        }
+      ]
+    },
+    {
+      "id": "05ca0be7bee6280f9263a880b6977c9519b17e2a",
+      "title": "Section navigation is easier to follow",
+      "summary": "Section navigation now lives in a right-side scroll rail that stays close while you read. That makes it easier to move across long tabs without losing your place.",
+      "shippedAt": "2026-03-04T13:38:13-05:00",
+      "kind": "New",
+      "themes": ["Dashboard"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "05ca0be",
+          "subject": "feat(web): move section nav to right-side scroll rail",
+          "committedAt": "2026-03-04T13:38:13-05:00",
+          "type": "feat",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "6cadc6e2614ff4726d6356beb0937c60fa887065",
+      "title": "Section navigation stays visible while you scroll",
+      "summary": "Section navigation now stays visible as you move through longer dashboard tabs. That keeps important sections within reach without forcing extra scrolling.",
+      "shippedAt": "2026-03-04T02:02:26-05:00",
+      "kind": "New",
+      "themes": ["Dashboard", "Uploads", "Analysis"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "6cadc6e",
+          "subject": "feat(web): make section nav float while scrolling",
+          "committedAt": "2026-03-04T02:02:26-05:00",
+          "type": "feat",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "13d6b36f5bece328a307db4c05b3fe5ea8e6dbec",
+      "title": "More reliable deal workflow",
+      "summary": "DealScan now smooths out compact dashboard header layout in the deal workflow. That makes the deal workflow easier to scan and move through.",
+      "shippedAt": "2026-03-04T01:52:10-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Workflows"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "13d6b36",
+          "subject": "refactor(web): compact dashboard header layout",
+          "committedAt": "2026-03-04T01:52:10-05:00",
+          "type": "refactor",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "e8b2dceb14ce36ad5d5c19dbc92ef3e7904d4689",
+      "title": "Exports are more dependable",
+      "summary": "DealScan now handles more export edge cases without breaking the output. That makes it easier to trust and share what comes out of DealScan.",
+      "shippedAt": "2026-03-04T01:04:58-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Analysis", "Exports"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "e8b2dce",
+          "subject": "fix(api): support more balance sheet CSV header formats",
+          "committedAt": "2026-03-04T01:04:58-05:00",
+          "type": "fix",
+          "scope": "api"
+        }
+      ]
+    },
+    {
+      "id": "86b8504e70284cc75f86590d5d5a65142e34fdf1",
+      "title": "Dashboard header and document actions feels smoother",
+      "summary": "The dashboard header and document actions now moves more cleanly from one step to the next. That makes the document workflow easier to scan and move through.",
+      "shippedAt": "2026-03-04T00:49:57-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Uploads", "Workflows"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "86b8504",
+          "subject": "refactor(web): streamline dashboard header and document actions",
+          "committedAt": "2026-03-04T00:49:57-05:00",
+          "type": "refactor",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "79973780f090b10766330283d46f1a00d8ed6acf",
+      "title": "Section navigation matches the page more closely",
+      "summary": "Section navigation now lines up more closely with the sections you actually see on the page. That makes moving around the dashboard feel more predictable.",
+      "shippedAt": "2026-03-04T00:41:34-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "7997378",
+          "subject": "fix(web): align summary section nav with canonical sections",
+          "committedAt": "2026-03-04T00:41:34-05:00",
+          "type": "fix",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "303aef57f3f8346e669e7956abfd531bc7d870d5",
+      "title": "Section navigation shows up where it matters",
+      "summary": "Section navigation now appears on multi-section tabs where it adds the most value. That makes the dashboard easier to scan and move through.",
+      "shippedAt": "2026-03-04T00:33:59-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "303aef5",
+          "subject": "fix(web): make section nav visible on multi-section tabs",
+          "committedAt": "2026-03-04T00:33:59-05:00",
+          "type": "fix",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "86a72252f230fe941e1ad8715529fd294ed6e830",
+      "title": "Long dashboard tabs are easier to move through",
+      "summary": "DealScan now adds floating section navigation on multi-section dashboard tabs. That gives you a faster way to jump between sections in deeper analyses.",
+      "shippedAt": "2026-03-04T00:22:17-05:00",
+      "kind": "New",
+      "themes": ["Dashboard", "Uploads", "Analysis"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "86a7225",
+          "subject": "feat(web): add floating section nav for multi-section dashboard tabs",
+          "committedAt": "2026-03-04T00:22:17-05:00",
+          "type": "feat",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "ce7d68743f1882198d159f93ad3bba4cb356eca4",
+      "title": "The dashboard feels less cluttered",
+      "summary": "The dashboard now removes a noisy deep research status label from the main interface. That keeps attention on the information that matters most during review.",
+      "shippedAt": "2026-03-03T22:58:30-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Workflows", "Status"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "ce7d687",
+          "subject": "fix(web): remove deep research status label from dashboard UI",
+          "committedAt": "2026-03-03T22:58:30-05:00",
+          "type": "fix",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "b9444f3c864c12d2f30d3ebced6497b107bd8f95",
+      "title": "The summary view is less cluttered",
+      "summary": "The summary tab now removes an extra deep research banner. That makes the top of the dashboard feel cleaner and more focused.",
+      "shippedAt": "2026-03-03T22:53:39-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Workflows"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "b9444f3",
+          "subject": "fix(web): remove deep research banner from summary tab",
+          "committedAt": "2026-03-03T22:53:39-05:00",
+          "type": "fix",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "a0c78e335e19a6ab613ebe6804692e794e0a0b78",
+      "title": "More reliable deal workflow",
+      "summary": "DealScan now handles more edge cases cleanly in the deal workflow. That makes the deal workflow more dependable when work falls off the happy path.",
+      "shippedAt": "2026-03-03T20:38:29-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Analysis", "Workflows"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "a0c78e3",
+          "subject": "fix(web): replace stale docJobs references in dashboard state",
+          "committedAt": "2026-03-03T20:38:29-05:00",
+          "type": "fix",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "1de7309ac6e65b83a33da7c2b6513e4c2b5ed78f",
+      "title": "More reliable deal workflow",
+      "summary": "DealScan now smooths out define missing industry warning flag on dashboard in the deal workflow. That makes the deal workflow easier to scan and move through.",
+      "shippedAt": "2026-03-03T20:36:51-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Workflows"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "1de7309",
+          "subject": "fix(web): define missing industry warning flag on dashboard",
+          "committedAt": "2026-03-03T20:36:51-05:00",
+          "type": "fix",
+          "scope": "web"
+        }
+      ]
+    },
+    {
+      "id": "ada9ec05ecdde582ec95d46430a935e923f9fd7a",
+      "title": "Sign-in handoffs are smoother",
+      "summary": "Sign-in and redirect flows now handle return URLs more safely and consistently. That reduces friction when getting into DealScan and back to the page you intended to open.",
+      "shippedAt": "2026-03-03T20:04:04-05:00",
+      "kind": "New",
+      "themes": ["Sign-in"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "ada9ec0",
+          "subject": "feat: add safe redirect URL handling for auth flows",
+          "committedAt": "2026-03-03T20:04:04-05:00",
+          "type": "feat",
+          "scope": null
+        }
+      ]
+    },
+    {
+      "id": "e475caa43467e539a6a597b16abde46059c130c7",
+      "title": "More reliable exports",
+      "summary": "DealScan now smooths out dashboard UI styling, layout, and component composition in exports. That makes exports easier to scan and move through.",
+      "shippedAt": "2026-03-03T19:50:30-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Analysis", "Exports"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "e475caa",
+          "subject": "refactor: improve dashboard UI styling, layout, and component composition",
+          "committedAt": "2026-03-03T19:50:30-05:00",
+          "type": "refactor",
+          "scope": null
+        }
+      ]
+    },
+    {
+      "id": "15a5df5d86aaeb5a9fa18c2183a78e7c020c8889",
+      "title": "Landingpage hero section and workflow layout feel more polished",
+      "summary": "Landingpage hero section and workflow layout now has a cleaner layout and stronger structure. That makes the site experience easier to scan and move through.",
+      "shippedAt": "2026-03-03T18:01:39-05:00",
+      "kind": "Improvement",
+      "themes": ["Workflows"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "15a5df5",
+          "subject": "refactor: redesign LandingPage hero section and workflow layout",
+          "committedAt": "2026-03-03T18:01:39-05:00",
+          "type": "refactor",
+          "scope": null
+        }
+      ]
+    },
+    {
+      "id": "64681bc867388ee1c147d1c7a0107ae99599db4a",
+      "title": "Deprecated dashboard components and simplify exports is out of the way",
+      "summary": "Deprecated dashboard components and simplify exports is now tucked away when it does not help. That makes it easier to trust and share what comes out of DealScan.",
+      "shippedAt": "2026-03-03T17:57:18-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Uploads", "Analysis"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "64681bc",
+          "subject": "refactor: remove deprecated dashboard components and simplify exports",
+          "committedAt": "2026-03-03T17:57:18-05:00",
+          "type": "refactor",
+          "scope": null
+        }
+      ]
+    },
+    {
+      "id": "7353b3fb799da1ffaef1c34407527482b2c6b283",
+      "title": "New dashboard tabs feel complete from day one",
+      "summary": "DealScan's new dashboard tabs now include both real render states and thoughtful empty states. That makes the dashboard easier to explore even before every section has data.",
+      "shippedAt": "2026-02-23T01:57:38-05:00",
+      "kind": "New",
+      "themes": ["Dashboard", "Workflows"],
+      "highlights": [],
       "sources": [
         {
           "hash": "7353b3f",
@@ -101,21 +909,54 @@
           "committedAt": "2026-02-23T01:57:38-05:00",
           "type": "feat",
           "scope": null
-        },
+        }
+      ]
+    },
+    {
+      "id": "95f8f847e04b9b48ee250777b097fe7d5fa8f247",
+      "title": "Analyses finish faster behind the scenes",
+      "summary": "DealScan now removes more setup and coordination overhead during analysis runs. That expands what you can do inside the analysis workflow.",
+      "shippedAt": "2026-02-23T01:51:12-05:00",
+      "kind": "New",
+      "themes": ["Analysis"],
+      "highlights": [],
+      "sources": [
         {
           "hash": "95f8f84",
           "subject": "feat: increase max output tokens from 8192 to 32768 for Gemini 3.0 compatibility",
           "committedAt": "2026-02-23T01:51:12-05:00",
           "type": "feat",
           "scope": null
-        },
+        }
+      ]
+    },
+    {
+      "id": "f9420380cb9a20ac62ca6ce3380a968b036b4083",
+      "title": "Exports are more dependable",
+      "summary": "DealScan now handles more export edge cases without breaking the output. That makes it easier to trust and share what comes out of DealScan.",
+      "shippedAt": "2026-02-23T01:41:00-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Analysis", "Exports"],
+      "highlights": [],
+      "sources": [
         {
           "hash": "f942038",
           "subject": "fix: resolve prompt execution failures for JSON schema with tools and conflicting CSV vs JSON table instructions",
           "committedAt": "2026-02-23T01:41:00-05:00",
           "type": "fix",
           "scope": null
-        },
+        }
+      ]
+    },
+    {
+      "id": "1b9db03b17096660596cf31836438965a58aadaf",
+      "title": "More reliable analysis",
+      "summary": "DealScan now smooths out merge industry vertical model prompt into detailed summary to prevent serial execution delays in the analysis workflow. That makes the analysis workflow easier to scan and move through.",
+      "shippedAt": "2026-02-23T01:32:28-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Analysis"],
+      "highlights": [],
+      "sources": [
         {
           "hash": "1b9db03",
           "subject": "refactor: merge industry vertical model prompt into detailed summary to prevent serial execution delays",
@@ -126,31 +967,49 @@
       ]
     },
     {
-      "id": "2026-W08-dashboard-experience-reliability",
-      "title": "Dashboard and Experience updates",
-      "summary": "This period focused on dashboard and experience work, with 21 customer-visible changes landing across the product.",
-      "shippedAt": "2026-02-22T18:51:40-05:00",
-      "windowLabel": "3 weeks back",
-      "momentum": "loud",
-      "themes": ["Dashboard", "Experience", "Reliability"],
-      "highlights": [
+      "id": "28be46a483d0be798300a30c26ee8589850716bc",
+      "title": "Creating a deal is more flexible",
+      "summary": "Deal creation now lets you continue without picking an ICP template upfront. That gives you a cleaner path through setup when you want to move quickly.",
+      "shippedAt": "2026-02-23T01:19:45-05:00",
+      "kind": "New",
+      "themes": ["Workflows"],
+      "highlights": [],
+      "sources": [
         {
-          "headline": "Added direct page drag and drop and one-click picker",
-          "detail": "On the upload flow surface, there is now direct page drag and drop and one-click picker."
-        },
-        {
-          "headline": "Company onboarding to single upload surface stays focused",
-          "detail": "On the upload flow surface, company onboarding to single upload surface stays focused, which makes the shipped flow feel steadier."
-        },
-        {
-          "headline": "Selection render loop and harden delete cascade no longer gets in the way",
-          "detail": "On the company workflow surface, selection render loop and harden delete cascade no longer gets in the way, which makes the shipped flow feel steadier."
-        },
-        {
-          "headline": "New company upload and add drag and drop CIM now opens automatically",
-          "detail": "On the company workflow surface, new company upload and add drag and drop CIM now opens automatically."
+          "hash": "28be46a",
+          "subject": "feat: make ICP template selection optional in deal creation form",
+          "committedAt": "2026-02-23T01:19:45-05:00",
+          "type": "feat",
+          "scope": null
         }
-      ],
+      ]
+    },
+    {
+      "id": "33c046372ffa1db1b86b87aae59b162e6c4f49ca",
+      "title": "New: centralized flat-design empty state for dashboard and remove redundant onboarding card",
+      "summary": "DealScan now adds centralized flat-design empty state for dashboard and remove redundant onboarding card. That makes the deal workflow easier to scan and move through.",
+      "shippedAt": "2026-02-23T01:13:54-05:00",
+      "kind": "New",
+      "themes": ["Dashboard", "Analysis", "Workflows"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "33c0463",
+          "subject": "feat: implement centralized flat-design empty state for dashboard and remove redundant onboarding card",
+          "committedAt": "2026-02-23T01:13:54-05:00",
+          "type": "feat",
+          "scope": null
+        }
+      ]
+    },
+    {
+      "id": "3bf01aed6803959d7afeb18cc92d0e1b52eaae44",
+      "title": "New uploads capability",
+      "summary": "DealScan now brings direct page drag and drop and one-click picker into the document workflow. That makes the document workflow easier to scan and move through.",
+      "shippedAt": "2026-02-22T18:51:40-05:00",
+      "kind": "New",
+      "themes": ["Dashboard", "Uploads", "Workflows"],
+      "highlights": [],
       "sources": [
         {
           "hash": "3bf01ae",
@@ -158,21 +1017,54 @@
           "committedAt": "2026-02-22T18:51:40-05:00",
           "type": "feat",
           "scope": "upload"
-        },
+        }
+      ]
+    },
+    {
+      "id": "ae9cf0d4b50850abf34652cc695d079e44bbf298",
+      "title": "Company onboarding stays focused",
+      "summary": "Company onboarding now keeps document upload in one clear surface instead of scattering the flow. That makes it easier to understand the next step when you are adding a new deal.",
+      "shippedAt": "2026-02-22T18:43:09-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Uploads", "Workflows"],
+      "highlights": [],
+      "sources": [
         {
           "hash": "ae9cf0d",
           "subject": "fix(upload): keep company onboarding to single upload surface",
           "committedAt": "2026-02-22T18:43:09-05:00",
           "type": "fix",
           "scope": "upload"
-        },
+        }
+      ]
+    },
+    {
+      "id": "5a68dc72b0bf835c937e8cd42f2870c4dc9acffb",
+      "title": "Company selection feels steadier",
+      "summary": "Company selection and deletion flows now behave more predictably behind the scenes. That reduces frustrating edge-case glitches when you are managing a deal list.",
+      "shippedAt": "2026-02-22T18:24:56-05:00",
+      "kind": "Improvement",
+      "themes": ["Workflows"],
+      "highlights": [],
+      "sources": [
         {
           "hash": "5a68dc7",
           "subject": "fix(companies): stop selection render loop and harden delete cascade",
           "committedAt": "2026-02-22T18:24:56-05:00",
           "type": "fix",
           "scope": "companies"
-        },
+        }
+      ]
+    },
+    {
+      "id": "afcfcdf186f667e72b5ac76a61ee9fcccc31d8a3",
+      "title": "New company uploads start more naturally",
+      "summary": "New company uploads now open automatically and support drag-and-drop CIMs. That shortens the path from creating a deal to getting a document analyzed.",
+      "shippedAt": "2026-02-22T18:21:43-05:00",
+      "kind": "New",
+      "themes": ["Dashboard", "Uploads", "Workflows"],
+      "highlights": [],
+      "sources": [
         {
           "hash": "afcfcdf",
           "subject": "feat(companies): auto-open new company upload and add drag-drop CIM",
@@ -183,37 +1075,20 @@
       ]
     },
     {
-      "id": "2026-W07-monitoring",
-      "title": "Monitoring updates",
-      "summary": "This period focused on monitoring work, with 2 customer-visible changes landing across the product.",
-      "shippedAt": "2026-02-12T16:53:18-08:00",
-      "windowLabel": "4 weeks back",
-      "momentum": "quiet",
-      "themes": ["Monitoring"],
-      "highlights": [
-        {
-          "headline": "Journey severity thresholds now show up in public status",
-          "detail": "On the monitoring surface, journey severity thresholds now show up in public status."
-        },
-        {
-          "headline": "Journey severity thresholds can now be configured",
-          "detail": "On the monitoring surface, journey severity thresholds can now be configured."
-        }
-      ],
+      "id": "314b7e8e89bd2975f5fe989e7ba2329b9ac83e1c",
+      "title": "Row selection and add bulk delete are back",
+      "summary": "Row selection and add bulk delete are now restored in the product. That makes the deal workflow more dependable when work falls off the happy path.",
+      "shippedAt": "2026-02-22T18:16:17-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Workflows"],
+      "highlights": [],
       "sources": [
         {
-          "hash": "ba96860",
-          "subject": "feat(monitoring): expose journey severity thresholds in public status",
-          "committedAt": "2026-02-12T16:53:18-08:00",
-          "type": "feat",
-          "scope": "monitoring"
-        },
-        {
-          "hash": "b6591dc",
-          "subject": "feat(monitoring): make journey severity thresholds configurable",
-          "committedAt": "2026-02-12T16:52:07-08:00",
-          "type": "feat",
-          "scope": "monitoring"
+          "hash": "314b7e8",
+          "subject": "fix(companies): restore row selection and add bulk delete",
+          "committedAt": "2026-02-22T18:16:17-05:00",
+          "type": "fix",
+          "scope": "companies"
         }
       ]
     }

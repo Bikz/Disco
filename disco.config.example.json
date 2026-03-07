@@ -3,8 +3,8 @@
   "repoPath": "../your-repo",
   "siteUrl": "https://your-site.com",
   "bundling": {
-    "mode": "weekly",
-    "days": 56,
-    "maxEntries": 8
+    "mode": "deploy",
+    "days": 180,
+    "maxEntries": 60
   }
 }

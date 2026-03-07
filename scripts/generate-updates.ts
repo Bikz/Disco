@@ -2,13 +2,16 @@ import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+type BundlingMode = 'deploy' | 'weekly';
+type DiscoEntryKind = 'Improvement' | 'New' | 'Performance';
+
 interface DiscoConfig {
   productName: string;
   repoPath: string;
   siteUrl?: string;
   includeSources?: boolean;
   bundling?: {
-    mode?: 'weekly';
+    mode?: BundlingMode;
     days?: number;
     maxEntries?: number;
   };
@@ -30,8 +33,7 @@ interface DiscoEntry {
   title: string;
   summary: string;
   shippedAt: string;
-  windowLabel: string;
-  momentum: 'quiet' | 'steady' | 'loud';
+  kind: DiscoEntryKind;
   themes: string[];
   highlights: Array<{ headline: string; detail: string }>;
   sources: Array<{
@@ -43,23 +45,39 @@ interface DiscoEntry {
   }>;
 }
 
+interface NarrativeDraft {
+  title: string;
+  changeSentence: string;
+  impactSentence?: string;
+  highlights?: Array<{ headline: string; detail: string }>;
+}
+
 const DEFAULT_CONFIG: DiscoConfig = {
   productName: 'Disco Demo',
   repoPath: '../DealScan',
   includeSources: true,
   bundling: {
-    mode: 'weekly',
-    days: 56,
-    maxEntries: 8,
+    mode: 'deploy',
+    days: 120,
+    maxEntries: 36,
   },
 };
 
-const IGNORED_TYPES = new Set(['docs', 'chore', 'build', 'ci', 'test']);
-const USER_FACING_TYPES = new Set(['feat', 'fix', 'perf', 'refactor']);
+const IGNORED_TYPES = new Set([
+  'docs',
+  'chore',
+  'build',
+  'ci',
+  'test',
+  'style',
+]);
+const USER_FACING_TYPES = new Set(['feat', 'fix', 'perf']);
 const CUSTOMER_PATH_HINTS = [
+  'apps/web/src',
   'src/pages',
   'src/features',
   'src/routes',
+  'src/components',
   'src/services',
 ];
 const NON_CUSTOMER_PATH_HINTS = [
@@ -69,7 +87,15 @@ const NON_CUSTOMER_PATH_HINTS = [
   'vitest',
   'fixtures/',
   'migrations/',
+  'docs/',
+  'src/pages/admin',
+  'apps/web/src/tests',
 ];
+const USER_FACING_REFACTOR_HINTS =
+  /(dashboard|layout|navigation|section nav|header|footer|summary|tab|compare|landing|onboarding|upload|chat|auth|status bar|banner|empty state|workflow|deal creation)/i;
+const INTERNAL_SUBJECT_HINTS =
+  /\b(railway|prisma|pgbouncer|telemetry|health checks?|monitoring config|schema refs?|metadata|resolver|verifier|migration|playbook|tracker)\b/i;
+const INTERNAL_PATH_HINTS = ['apps/api/prisma', 'packages/contracts'];
 
 async function main() {
   const config = await loadConfig();
@@ -90,6 +116,7 @@ async function main() {
       commitsConsidered: commits.length,
       customerVisibleCommits: visibleCommits.length,
       shippingIntensity: inferShippingIntensity(visibleCommits.length),
+      mode: config.bundling?.mode ?? 'deploy',
     },
     entries,
   };
@@ -151,8 +178,10 @@ async function collectCommits(
   repoPath: string,
   config: DiscoConfig,
 ): Promise<GitCommit[]> {
-  const days = config.bundling?.days ?? 56;
-  const maxCount = (config.bundling?.maxEntries ?? 8) * 14;
+  const days = config.bundling?.days ?? 120;
+  const maxEntries = config.bundling?.maxEntries ?? 36;
+  const mode = config.bundling?.mode ?? 'deploy';
+  const maxCount = maxEntries * (mode === 'deploy' ? 4 : 14);
   const format = '%H%x1f%s%x1f%an%x1f%aI%x1f%b%x1e';
 
   const result = spawnSync(
@@ -239,8 +268,14 @@ function isCustomerVisible(commit: GitCommit) {
     return false;
   }
 
-  if (commit.files.length === 0) {
-    return USER_FACING_TYPES.has(commit.type);
+  const searchable = `${commit.subject} ${commit.files.join(' ')}`;
+
+  if (looksInternal(commit, searchable)) {
+    return false;
+  }
+
+  if (commit.type === 'refactor' && !isUserFacingRefactor(searchable)) {
+    return false;
   }
 
   const relevantFiles = commit.files.filter(
@@ -248,7 +283,7 @@ function isCustomerVisible(commit: GitCommit) {
   );
 
   if (relevantFiles.length === 0) {
-    return false;
+    return USER_FACING_TYPES.has(commit.type);
   }
 
   if (USER_FACING_TYPES.has(commit.type)) {
@@ -260,12 +295,60 @@ function isCustomerVisible(commit: GitCommit) {
   );
 }
 
+function looksInternal(commit: GitCommit, searchable: string) {
+  if (
+    INTERNAL_SUBJECT_HINTS.test(searchable) &&
+    !hasVisibleException(searchable)
+  ) {
+    return true;
+  }
+
+  if (
+    commit.files.length > 0 &&
+    commit.files.every((file) =>
+      INTERNAL_PATH_HINTS.some((hint) => file.includes(hint)),
+    )
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+function hasVisibleException(value: string) {
+  return (
+    /(dashboard|upload|document|summary|auth|sign-?in|chat|compare|export|report|redirect|empty state|tab|header|footer|onboarding|company|deal|analysis completion|status bar)/i.test(
+      value,
+    ) || /public status/i.test(value)
+  );
+}
+
+function isUserFacingRefactor(value: string) {
+  return USER_FACING_REFACTOR_HINTS.test(value);
+}
+
 function bundleCommits(
   commits: GitCommit[],
   config: DiscoConfig,
 ): DiscoEntry[] {
+  const mode = config.bundling?.mode ?? 'deploy';
+  const maxEntries = config.bundling?.maxEntries ?? 36;
+
+  if (mode === 'weekly') {
+    return bundleWeekly(commits, config, maxEntries);
+  }
+
+  return commits
+    .slice(0, maxEntries)
+    .map((commit) => buildDeployEntry(commit, config));
+}
+
+function bundleWeekly(
+  commits: GitCommit[],
+  config: DiscoConfig,
+  maxEntries: number,
+): DiscoEntry[] {
   const groups = new Map<string, GitCommit[]>();
-  const maxEntries = config.bundling?.maxEntries ?? 8;
 
   for (const commit of commits) {
     const groupKey = getWeekKey(commit.committedAt);
@@ -277,10 +360,39 @@ function bundleCommits(
   return [...groups.entries()]
     .sort((a, b) => (a[0] < b[0] ? 1 : -1))
     .slice(0, maxEntries)
-    .map(([key, group], index) => buildEntry(key, group, index, config));
+    .map(([groupKey, group], index) =>
+      buildWeeklyEntry(groupKey, group, index, config),
+    );
 }
 
-function buildEntry(
+function buildDeployEntry(commit: GitCommit, config: DiscoConfig): DiscoEntry {
+  const narrative = rewriteCommitNarrative(commit);
+  const themes = inferThemes([commit]);
+
+  return {
+    id: commit.hash,
+    title: narrative.title,
+    summary: narrative.summary,
+    shippedAt: commit.committedAt,
+    kind: inferKind(commit),
+    themes,
+    highlights: narrative.highlights,
+    sources:
+      config.includeSources === false
+        ? []
+        : [
+            {
+              hash: commit.hash.slice(0, 7),
+              subject: commit.subject,
+              committedAt: commit.committedAt,
+              type: commit.type,
+              scope: commit.scope,
+            },
+          ],
+  };
+}
+
+function buildWeeklyEntry(
   groupKey: string,
   commits: GitCommit[],
   index: number,
@@ -291,31 +403,518 @@ function buildEntry(
   );
   const shippedAt = ordered[0]?.committedAt ?? new Date().toISOString();
   const themes = inferThemes(ordered);
-  const customerCommits = ordered.slice(0, 4);
-  const momentum = inferMomentum(ordered.length);
+  const leadCommits = ordered.slice(0, 3);
+  const featCount = ordered.filter((commit) => commit.type === 'feat').length;
+  const fixCount = ordered.filter((commit) => commit.type === 'fix').length;
 
   return {
     id: `${groupKey}-${slugify(themes.join('-') || `update-${index + 1}`)}`,
-    title: buildTitle(themes, momentum),
-    summary: buildSummary(themes, ordered),
+    title:
+      featCount > fixCount
+        ? `${formatThemeTitle(themes)} shipped forward`
+        : `${formatThemeTitle(themes)} kept getting sharper`,
+    summary: buildWeeklySummary(themes, ordered),
     shippedAt,
-    windowLabel: describeWindow(index),
-    momentum,
+    kind: featCount > fixCount ? 'New' : 'Improvement',
     themes,
-    highlights: customerCommits.map((commit) => ({
-      headline: rewriteHeadline(commit),
-      detail: rewriteDetail(commit),
-    })),
+    highlights: leadCommits.map((commit) => {
+      const narrative = rewriteCommitNarrative(commit);
+      return {
+        headline: narrative.title,
+        detail: narrative.summary,
+      };
+    }),
     sources:
       config.includeSources === false
         ? []
-        : customerCommits.map((commit) => ({
+        : leadCommits.map((commit) => ({
             hash: commit.hash.slice(0, 7),
             subject: commit.subject,
             committedAt: commit.committedAt,
             type: commit.type,
             scope: commit.scope,
           })),
+  };
+}
+
+function buildWeeklySummary(themes: string[], commits: GitCommit[]) {
+  const leadArea =
+    themes.length > 0 ? formatThemeTitle(themes).toLowerCase() : 'core product';
+  const featCount = commits.filter((commit) => commit.type === 'feat').length;
+
+  if (featCount >= Math.max(2, Math.floor(commits.length / 3))) {
+    return `This stretch added new surface area across ${leadArea}, while also tightening the product around the edges.`;
+  }
+
+  return `This stretch focused on sharpening ${leadArea} so the product feels steadier, clearer, and easier to use day to day.`;
+}
+
+function rewriteCommitNarrative(commit: GitCommit) {
+  const cleaned = cleanupMessage(commit.subject);
+  const normalized = normalizeForMatch(cleaned);
+  const area = describeSurface(commit);
+  const specific = rewriteSpecificCommit(normalized);
+  const draft =
+    specific ??
+    (isTechnicalMessage(normalized)
+      ? rewriteTechnicalCommit(commit, area)
+      : rewriteGenericCommit(commit, cleaned, area));
+  const impact =
+    draft.impactSentence ?? inferImpactSentence(commit, area, normalized);
+
+  return {
+    title: finalizeTitle(draft.title),
+    summary: [ensureSentence(draft.changeSentence), ensureSentence(impact)]
+      .filter(Boolean)
+      .join(' '),
+    highlights: draft.highlights ?? [],
+  };
+}
+
+function rewriteSpecificCommit(normalized: string): NarrativeDraft | null {
+  const build = (
+    regex: RegExp,
+    builder: (match: RegExpExecArray) => NarrativeDraft,
+  ) => {
+    const match = regex.exec(normalized);
+    return match ? builder(match) : null;
+  };
+
+  return (
+    build(/^render (.+) as prose$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      return {
+        title: `${target} read more naturally`,
+        changeSentence: `${target} now render as plain prose instead of nested summary blocks`,
+        impactSentence:
+          'That makes longer answers easier to scan without feeling like raw structured output.',
+      };
+    }) ??
+    build(/^streamline (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      return {
+        title: `${target} feels smoother`,
+        changeSentence: `The ${target} now moves more cleanly from one step to the next`,
+      };
+    }) ??
+    build(/^clarify (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      return {
+        title: `${target} ${chooseBeVerb(target)} clearer`,
+        changeSentence: `${capitalizeSentence(target)} ${chooseBeVerb(target)} now clearer when DealScan needs your attention`,
+      };
+    }) ??
+    build(/^improve (.+) readability$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      return {
+        title: `${target} ${chooseBeVerb(target)} easier to read`,
+        changeSentence: `${capitalizeSentence(target)} now ${chooseHaveVerb(target)} clearer contrast, hierarchy, and copy`,
+        impactSentence:
+          'That makes important states and next steps easier to understand at a glance.',
+      };
+    }) ??
+    build(/^surface (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      return {
+        title: `${target} ${chooseBeVerb(target)} easier to spot`,
+        changeSentence: `${capitalizeSentence(target)} ${chooseBeVerb(target)} now surfaced more clearly in the interface`,
+      };
+    }) ??
+    build(/^fix (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      return {
+        title: `${target} work more reliably`,
+        changeSentence: `${capitalizeSentence(target)} now work more reliably across edge cases`,
+      };
+    }) ??
+    build(/^preserve (.+) during (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      const context = humanizeTarget(match[2]);
+      return {
+        title: `${target} stay intact during recovery`,
+        changeSentence: `${capitalizeSentence(target)} ${chooseBeVerb(target)} now preserved during ${context}`,
+        impactSentence:
+          'That means useful progress is less likely to disappear when DealScan needs to repair work in the background.',
+      };
+    }) ??
+    build(/^auto-repair (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      return {
+        title: `${target} can recover automatically`,
+        changeSentence: `DealScan can now auto-repair ${target} in the background`,
+        impactSentence:
+          'That reduces the amount of manual cleanup needed when a run hits a recoverable issue.',
+      };
+    }) ??
+    build(/^recover (.+) after deploy$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      return {
+        title: `${target} recover cleanly after deploys`,
+        changeSentence: `${capitalizeSentence(target)} now recover cleanly after a fresh deploy`,
+        impactSentence:
+          'That makes new builds feel less disruptive if you return to DealScan mid-session.',
+      };
+    }) ??
+    build(/^recover (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      return {
+        title: `${target} recover more reliably`,
+        changeSentence: `${capitalizeSentence(target)} now recover more reliably when a flow needs a retry`,
+      };
+    }) ??
+    (() => {
+      const match = /^repair (.+)$/.exec(normalized);
+      if (!match || isTechnicalMessage(match[1])) {
+        return null;
+      }
+
+      const target = humanizeTarget(match[1]);
+      return {
+        title: `${target} work more reliably`,
+        changeSentence: `${capitalizeSentence(target)} now work more reliably across edge cases`,
+      };
+    })() ??
+    build(/^restore (.+) contrast$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      return {
+        title: `${target} ${chooseBeVerb(target)} easier to see`,
+        changeSentence: `${capitalizeSentence(target)} now ${chooseHaveVerb(target)} stronger contrast in the interface`,
+      };
+    }) ??
+    build(/^restore (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      return {
+        title: `${target} are back`,
+        changeSentence: `${capitalizeSentence(target)} are now restored in the product`,
+      };
+    }) ??
+    (() => {
+      const match = /^harden (.+)$/.exec(normalized);
+      if (!match || isTechnicalMessage(match[1])) {
+        return null;
+      }
+
+      const target = humanizeTarget(match[1]);
+      return {
+        title: `${target} ${chooseBeVerb(target)} more resilient`,
+        changeSentence: `${capitalizeSentence(target)} ${chooseBeVerb(target)} now more resilient in edge cases`,
+      };
+    })() ??
+    build(/^stabilize (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      return {
+        title: `${target} ${chooseBehaveVerb(target)} more consistently`,
+        changeSentence: `${capitalizeSentence(target)} ${chooseBehaveVerb(target)} more consistently across refreshes and state changes`,
+      };
+    }) ??
+    build(/^parallelize (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      return {
+        title: `${target} run faster`,
+        changeSentence: `DealScan now runs ${target} in parallel instead of serially`,
+        impactSentence:
+          'That shortens wait times, especially on larger or more demanding analyses.',
+      };
+    }) ??
+    build(/^run (.+) fully in parallel$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      return {
+        title: `${target} now run in parallel`,
+        changeSentence: `DealScan now runs ${target} fully in parallel`,
+        impactSentence:
+          'That helps analyses finish faster without asking you to change anything about your workflow.',
+      };
+    }) ??
+    build(/^prewarm and reuse (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      return {
+        title: `${target} start faster`,
+        changeSentence: `DealScan now prewarms and reuses ${target} before more work begins`,
+        impactSentence:
+          'That cuts repeated setup overhead and helps larger documents move through analysis faster.',
+      };
+    }) ??
+    build(/^move section nav to right-side scroll rail$/, () => ({
+      title: 'Section navigation is easier to follow',
+      changeSentence:
+        'Section navigation now lives in a right-side scroll rail that stays close while you read',
+      impactSentence:
+        'That makes it easier to move across long tabs without losing your place.',
+    })) ??
+    build(/^make section nav float while scrolling$/, () => ({
+      title: 'Section navigation stays visible while you scroll',
+      changeSentence:
+        'Section navigation now stays visible as you move through longer dashboard tabs',
+      impactSentence:
+        'That keeps important sections within reach without forcing extra scrolling.',
+    })) ??
+    build(
+      /^add floating section nav for multi-section dashboard tabs$/,
+      () => ({
+        title: 'Long dashboard tabs are easier to move through',
+        changeSentence:
+          'DealScan now adds floating section navigation on multi-section dashboard tabs',
+        impactSentence:
+          'That gives you a faster way to jump between sections in deeper analyses.',
+      }),
+    ) ??
+    build(/^align summary section nav with canonical sections$/, () => ({
+      title: 'Section navigation matches the page more closely',
+      changeSentence:
+        'Section navigation now lines up more closely with the sections you actually see on the page',
+      impactSentence:
+        'That makes moving around the dashboard feel more predictable.',
+    })) ??
+    build(/^make section nav visible on multi-section tabs$/, () => ({
+      title: 'Section navigation shows up where it matters',
+      changeSentence:
+        'Section navigation now appears on multi-section tabs where it adds the most value',
+    })) ??
+    build(
+      /^implement rendering and empty states for the new 10 dealscan dashboard tabs$/,
+      () => ({
+        title: 'New dashboard tabs feel complete from day one',
+        changeSentence:
+          "DealScan's new dashboard tabs now include both real render states and thoughtful empty states",
+        impactSentence:
+          'That makes the dashboard easier to explore even before every section has data.',
+      }),
+    ) ??
+    build(/^add direct page drag and drop and one-click picker$/, () => ({
+      title: 'Uploading documents is faster',
+      changeSentence:
+        'The upload flow now supports direct page drag and drop alongside a one-click picker',
+      impactSentence:
+        'That makes getting a new document into DealScan feel more immediate.',
+    })) ??
+    build(/^keep company onboarding to single upload surface$/, () => ({
+      title: 'Company onboarding stays focused',
+      changeSentence:
+        'Company onboarding now keeps document upload in one clear surface instead of scattering the flow',
+      impactSentence:
+        'That makes it easier to understand the next step when you are adding a new deal.',
+    })) ??
+    build(/^stop selection render loop and harden delete cascade$/, () => ({
+      title: 'Company selection feels steadier',
+      changeSentence:
+        'Company selection and deletion flows now behave more predictably behind the scenes',
+      impactSentence:
+        'That reduces frustrating edge-case glitches when you are managing a deal list.',
+    })) ??
+    build(/^auto-open new company upload and add drag and drop cim$/, () => ({
+      title: 'New company uploads start more naturally',
+      changeSentence:
+        'New company uploads now open automatically and support drag-and-drop CIMs',
+      impactSentence:
+        'That shortens the path from creating a deal to getting a document analyzed.',
+    })) ??
+    build(
+      /^make icp template selection optional in deal creation form$/,
+      () => ({
+        title: 'Creating a deal is more flexible',
+        changeSentence:
+          'Deal creation now lets you continue without picking an ICP template upfront',
+        impactSentence:
+          'That gives you a cleaner path through setup when you want to move quickly.',
+      }),
+    ) ??
+    build(/^add safe redirect url handling for auth flows$/, () => ({
+      title: 'Sign-in handoffs are smoother',
+      changeSentence:
+        'Sign-in and redirect flows now handle return URLs more safely and consistently',
+      impactSentence:
+        'That reduces friction when getting into DealScan and back to the page you intended to open.',
+    })) ??
+    build(/^launch public changelog page$/, () => ({
+      title: 'DealScan now has a public changelog',
+      changeSentence:
+        'DealScan now has a public changelog page for following product improvements over time',
+      impactSentence:
+        'That gives customers a clearer view into how the product keeps evolving.',
+    })) ??
+    build(/^simplify public changelog timeline$/, () => ({
+      title: 'The changelog is easier to browse',
+      changeSentence:
+        'The public changelog now focuses on a cleaner timeline of product changes',
+      impactSentence:
+        'That makes it faster to scan what has shipped without wading through extra framing.',
+    })) ??
+    build(/^simplify footer status bar$/, () => ({
+      title: 'The footer feels cleaner',
+      changeSentence: 'The footer status bar is now simpler and easier to scan',
+      impactSentence:
+        'That keeps lightweight status information visible without adding visual clutter.',
+    })) ??
+    build(/^remove deep research status label from dashboard ui$/, () => ({
+      title: 'The dashboard feels less cluttered',
+      changeSentence:
+        'The dashboard now removes a noisy deep research status label from the main interface',
+      impactSentence:
+        'That keeps attention on the information that matters most during review.',
+    })) ??
+    build(/^remove deep research banner from summary tab$/, () => ({
+      title: 'The summary view is less cluttered',
+      changeSentence:
+        'The summary tab now removes an extra deep research banner',
+      impactSentence:
+        'That makes the top of the dashboard feel cleaner and more focused.',
+    })) ??
+    build(/^hide idle batch actions and backfill deal status$/, () => ({
+      title: 'The pipeline feels less noisy',
+      changeSentence:
+        'Idle batch actions are now hidden and deal status backfills more cleanly',
+      impactSentence:
+        'That keeps pipeline workflows focused on the actions that actually matter right now.',
+    })) ??
+    build(/^replace stale doc jobs references in dashboard state$/, () => ({
+      title: 'Dashboard activity stays more in sync',
+      changeSentence:
+        'The dashboard now keeps document job state fresher after work has moved on',
+      impactSentence:
+        'That reduces stale activity readouts and makes the dashboard easier to trust.',
+    }))
+  );
+}
+
+function rewriteTechnicalCommit(
+  commit: GitCommit,
+  area: string,
+): NarrativeDraft {
+  if (area === 'analysis workflow') {
+    if (commit.type === 'perf' || commit.type === 'feat') {
+      return {
+        title: 'Analyses finish faster behind the scenes',
+        changeSentence:
+          'DealScan now removes more setup and coordination overhead during analysis runs',
+      };
+    }
+
+    return {
+      title: 'Analysis runs are more reliable',
+      changeSentence:
+        'DealScan now handles more behind-the-scenes analysis edge cases cleanly',
+    };
+  }
+
+  if (area === 'exports') {
+    return {
+      title: 'Exports are more dependable',
+      changeSentence:
+        'DealScan now handles more export edge cases without breaking the output',
+      impactSentence:
+        'That makes it easier to trust and share what comes out of DealScan.',
+    };
+  }
+
+  if (area === 'sign-in experience') {
+    return {
+      title: 'Signing in feels steadier',
+      changeSentence:
+        'DealScan now handles more behind-the-scenes sign-in edge cases cleanly',
+    };
+  }
+
+  if (area === 'chat workspace') {
+    return {
+      title: 'Chat feels more reliable',
+      changeSentence:
+        'The chat workspace now handles more edge cases without getting in your way',
+    };
+  }
+
+  return {
+    title: `More reliable ${headlineForArea(area).toLowerCase()}`,
+    changeSentence: `DealScan now handles more edge cases cleanly in ${articleForArea(area)}`,
+  };
+}
+
+function rewriteGenericCommit(
+  commit: GitCommit,
+  cleaned: string,
+  area: string,
+): NarrativeDraft {
+  const normalized = normalizeForMatch(cleaned);
+  const stripped = stripLeadingVerb(normalized);
+  const target = humanizeTarget(stripped || normalized);
+
+  if (/^add (.+)$/.test(normalized) || /^implement (.+)$/.test(normalized)) {
+    return {
+      title: `New: ${target}`,
+      changeSentence: `DealScan now adds ${target}`,
+    };
+  }
+
+  if (/^launch (.+)$/.test(normalized) || /^ship (.+)$/.test(normalized)) {
+    return {
+      title: `${target} is now live`,
+      changeSentence: `${capitalizeSentence(target)} is now live in DealScan`,
+    };
+  }
+
+  if (/^make (.+) optional$/.test(normalized)) {
+    return {
+      title: `${target} is now optional`,
+      changeSentence: `${capitalizeSentence(target)} is now optional instead of being required upfront`,
+    };
+  }
+
+  if (/^remove (.+)$/.test(normalized) || /^hide (.+)$/.test(normalized)) {
+    return {
+      title: `${target} is out of the way`,
+      changeSentence: `${capitalizeSentence(target)} is now tucked away when it does not help`,
+    };
+  }
+
+  if (/^align (.+)$/.test(normalized)) {
+    return {
+      title: `${target} lines up more cleanly`,
+      changeSentence: `${capitalizeSentence(target)} now line up more closely with the rest of the experience`,
+    };
+  }
+
+  if (/^move (.+) to (.+)$/.test(normalized)) {
+    const match = /^move (.+) to (.+)$/.exec(normalized);
+    if (match) {
+      const subject = humanizeTarget(match[1]);
+      const destination = humanizeTarget(match[2]);
+      return {
+        title: `${subject} moved to a better spot`,
+        changeSentence: `${capitalizeSentence(subject)} moved into ${destination}`,
+      };
+    }
+  }
+
+  if (/^redesign (.+)$/.test(normalized) || /^refine (.+)$/.test(normalized)) {
+    return {
+      title: `${target} feel more polished`,
+      changeSentence: `${capitalizeSentence(target)} now ${chooseHaveVerb(target)} a cleaner layout and stronger structure`,
+    };
+  }
+
+  if (/^support (.+)$/.test(normalized)) {
+    return {
+      title: `DealScan now supports ${target}`,
+      changeSentence: `DealScan now supports ${target}`,
+    };
+  }
+
+  if (commit.type === 'feat') {
+    return {
+      title: `New ${headlineForArea(area).toLowerCase()} capability`,
+      changeSentence: `DealScan now brings ${target} into ${articleForArea(area)}`,
+    };
+  }
+
+  if (commit.type === 'perf') {
+    return {
+      title: `Faster ${headlineForArea(area).toLowerCase()}`,
+      changeSentence: `DealScan now spends less time on ${target} in ${articleForArea(area)}`,
+    };
+  }
+
+  return {
+    title: `More reliable ${headlineForArea(area).toLowerCase()}`,
+    changeSentence: `DealScan now smooths out ${target} in ${articleForArea(area)}`,
   };
 }
 
@@ -339,331 +938,308 @@ function commitThemeHints(commit: GitCommit) {
   const searchable =
     `${commit.subject} ${commit.files.join(' ')}`.toLowerCase();
 
-  if (/(dashboard|tile|prompt|report|export)/.test(searchable)) {
+  if (
+    /(dashboard|tile|summary|section nav|scorecard|header|tab)/.test(searchable)
+  ) {
     hints.add('Dashboard');
   }
-  if (/(pipeline|queue|worker|job|analysis)/.test(searchable)) {
+  if (/(upload|document|pdf|file|cim)/.test(searchable)) {
+    hints.add('Uploads');
+  }
+  if (/(analysis|prompt|pipeline|queue|worker|job|gemini)/.test(searchable)) {
+    hints.add('Analysis');
+  }
+  if (/(export|report|csv|download)/.test(searchable)) {
+    hints.add('Exports');
+  }
+  if (/(chat|conversation)/.test(searchable)) {
+    hints.add('Chat');
+  }
+  if (/(auth|clerk|redirect|sign-?in)/.test(searchable)) {
+    hints.add('Sign-in');
+  }
+  if (/(compare|radar)/.test(searchable)) {
+    hints.add('Compare');
+  }
+  if (
+    /(company|companies|deal|template|onboarding|workflow)/.test(searchable)
+  ) {
+    hints.add('Workflows');
+  }
+  if (/(status|monitoring|health|journey)/.test(searchable)) {
+    hints.add('Status');
+  }
+  if (
+    /(recover|repair|fallback|retry|degraded|stale|reliab)/.test(searchable)
+  ) {
     hints.add('Reliability');
-  }
-  if (/(upload|document|pdf|file)/.test(searchable)) {
-    hints.add('Documents');
-  }
-  if (/(chat|share|compare|profile|settings)/.test(searchable)) {
-    hints.add('Experience');
-  }
-  if (/(monitoring|health|telemetry|status)/.test(searchable)) {
-    hints.add('Monitoring');
-  }
-  if (/(billing|payment|usage)/.test(searchable)) {
-    hints.add('Billing');
-  }
-  if (commit.scope === 'web') {
-    hints.add('Experience');
-  }
-  if (commit.scope === 'api') {
-    hints.add('Data pipeline');
   }
 
   if (hints.size === 0) {
-    hints.add(commit.type === 'feat' ? 'Product' : 'Quality');
+    hints.add(commit.type === 'feat' ? 'Product' : 'Experience');
   }
 
   return [...hints];
 }
 
-function inferMomentum(size: number): 'quiet' | 'steady' | 'loud' {
-  if (size >= 6) {
-    return 'loud';
-  }
-  if (size >= 3) {
-    return 'steady';
-  }
-  return 'quiet';
-}
-
-function inferShippingIntensity(size: number) {
-  if (size >= 18) {
-    return 'loud';
-  }
-  if (size >= 8) {
-    return 'steady';
-  }
-  return 'quiet';
-}
-
-function buildTitle(themes: string[], momentum: 'quiet' | 'steady' | 'loud') {
-  const lead = formatThemeTitle(themes);
-
-  if (momentum === 'steady') {
-    return `${lead} improvements`;
-  }
-
-  return `${lead} updates`;
-}
-
-function buildSummary(themes: string[], commits: GitCommit[]) {
-  const area =
-    themes.length > 0
-      ? `${themes.slice(0, 2).join(' and ').toLowerCase()} work`
-      : 'customer-facing product work';
-  const featCount = commits.filter((commit) => commit.type === 'feat').length;
-  const fixCount = commits.filter((commit) => commit.type === 'fix').length;
-
-  if (featCount > fixCount) {
-    return `This period focused on ${area}, with ${commits.length} customer-visible changes landing across the product.`;
-  }
-
-  return `This period focused on ${area}, with ${commits.length} customer-visible changes improving quality and day-to-day workflows.`;
-}
-
-function rewriteHeadline(commit: GitCommit) {
-  return deriveNarrative(commit).headline;
-}
-
-function rewriteDetail(commit: GitCommit) {
-  const narrative = deriveNarrative(commit);
-  const scope = describeScope(commit.scope);
-
+function inferKind(commit: GitCommit): DiscoEntryKind {
   if (commit.type === 'feat') {
-    return `On the ${scope} surface, ${narrative.clause}.`;
-  }
-
-  if (commit.type === 'fix') {
-    return `On the ${scope} surface, ${narrative.clause}, which makes the shipped flow feel steadier.`;
+    return 'New';
   }
 
   if (commit.type === 'perf') {
-    return `On the ${scope} surface, ${narrative.clause}, which keeps the experience snappier under real usage.`;
+    return 'Performance';
   }
 
-  return `On the ${scope} surface, ${narrative.clause}.`;
+  return 'Improvement';
+}
+
+function inferShippingIntensity(size: number) {
+  if (size >= 50) {
+    return 'loud';
+  }
+  if (size >= 18) {
+    return 'steady';
+  }
+  return 'quiet';
 }
 
 function cleanupMessage(subject: string) {
   const withoutPrefix = subject.replace(/^[a-zA-Z]+(?:\([^)]+\))?!?: /, '');
   return withoutPrefix
-    .replaceAll(/_/g, ' ')
+    .replaceAll('_', ' ')
     .replace(/\bdrag-drop\b/gi, 'drag and drop')
     .replace(/\bone-click\b/gi, 'one-click')
-    .replace(/\bapi\b/gi, 'API')
-    .replace(/\bui\b/gi, 'UI')
+    .replace(/\bdocjobs\b/gi, 'document jobs')
+    .replace(/\burls\b/gi, 'URLs')
+    .replace(/\burl\b/gi, 'URL')
     .replace(/\bcim\b/gi, 'CIM')
+    .replace(/\bui\b/gi, 'UI')
     .trim();
 }
 
-function capitalize(value: string) {
-  return value.charAt(0).toUpperCase() + value.slice(1);
+function normalizeForMatch(value: string) {
+  return value.toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-function deriveNarrative(commit: GitCommit) {
-  const message = cleanupMessage(commit.subject).toLowerCase();
-  let headline = message;
-  let clause = message;
-
-  const rules: Array<{
-    regex: RegExp;
-    build: (match: RegExpExecArray) => { headline: string; clause: string };
-  }> = [
-    {
-      regex: /^render (.+) as (.+)$/,
-      build: (match) => ({
-        headline: `${match[1]} now render as ${match[2]}`,
-        clause: `${match[1]} now render as ${match[2]}`,
-      }),
-    },
-    {
-      regex: /^streamline (.+)$/,
-      build: (match) => ({
-        headline: `${match[1]} feels smoother`,
-        clause: `${match[1]} feels smoother`,
-      }),
-    },
-    {
-      regex: /^clarify (.+)$/,
-      build: (match) => ({
-        headline: `${match[1]} ${chooseBeVerb(match[1])} clearer`,
-        clause: `${match[1]} ${chooseBeVerb(match[1])} clearer`,
-      }),
-    },
-    {
-      regex: /^improve (.+) readability$/,
-      build: (match) => ({
-        headline: `${match[1]} is easier to read`,
-        clause: `${match[1]} is easier to read`,
-      }),
-    },
-    {
-      regex: /^improve (.+)$/,
-      build: (match) => ({
-        headline: `${match[1]} feels better`,
-        clause: `${match[1]} feels better`,
-      }),
-    },
-    {
-      regex: /^auto-?open (.+)$/,
-      build: (match) => ({
-        headline: `${match[1]} now opens automatically`,
-        clause: `${match[1]} now opens automatically`,
-      }),
-    },
-    {
-      regex: /^make (.+) configurable$/,
-      build: (match) => ({
-        headline: `${match[1]} can now be configured`,
-        clause: `${match[1]} can now be configured`,
-      }),
-    },
-    {
-      regex: /^expose (.+) in (.+)$/,
-      build: (match) => ({
-        headline: `${match[1]} now show up in ${match[2]}`,
-        clause: `${match[1]} now show up in ${match[2]}`,
-      }),
-    },
-    {
-      regex: /^add (.+)$/,
-      build: (match) => ({
-        headline: `added ${match[1]}`,
-        clause: `there is now ${match[1]}`,
-      }),
-    },
-    {
-      regex: /^launch (.+)$/,
-      build: (match) => ({
-        headline: `${match[1]} is now live`,
-        clause: `${match[1]} is now live`,
-      }),
-    },
-    {
-      regex: /^auto-scroll (.+)$/,
-      build: (match) => ({
-        headline: `${match[1]} now auto-scrolls`,
-        clause: `${match[1]} now auto-scrolls`,
-      }),
-    },
-    {
-      regex: /^implement (.+)$/,
-      build: (match) => ({
-        headline: `added ${match[1]}`,
-        clause: `there is now ${match[1]}`,
-      }),
-    },
-    {
-      regex: /^recover (.+)$/,
-      build: (match) => ({
-        headline: `${match[1]} recovers more reliably`,
-        clause: `${match[1]} recovers more reliably`,
-      }),
-    },
-    {
-      regex: /^restore (.+)$/,
-      build: (match) => ({
-        headline: `${match[1]} is restored`,
-        clause: `${match[1]} is restored`,
-      }),
-    },
-    {
-      regex: /^increase (.+)$/,
-      build: (match) => ({
-        headline: `raised ${match[1]}`,
-        clause: `${match[1]} is raised`,
-      }),
-    },
-    {
-      regex: /^merge (.+)$/,
-      build: (match) => ({
-        headline: `combined ${match[1]}`,
-        clause: `${match[1]} is consolidated`,
-      }),
-    },
-    {
-      regex: /^keep (.+)$/,
-      build: (match) => ({
-        headline: `${match[1]} stays focused`,
-        clause: `${match[1]} stays focused`,
-      }),
-    },
-    {
-      regex: /^stop (.+)$/,
-      build: (match) => ({
-        headline: `${match[1]} no longer gets in the way`,
-        clause: `${match[1]} no longer gets in the way`,
-      }),
-    },
-  ];
-
-  for (const rule of rules) {
-    const match = rule.regex.exec(message);
-    if (match) {
-      const result = rule.build(match);
-      headline = result.headline;
-      clause = result.clause;
-      break;
-    }
-  }
-
-  if (headline === message && commit.type === 'feat') {
-    headline = `added ${message}`;
-    clause = `there is now ${message}`;
-  } else if (headline === message && commit.type === 'fix') {
-    headline = message;
-    clause = `${message} now works more reliably`;
-  }
-
-  return {
-    headline: restoreProductCasing(capitalize(headline)),
-    clause: restoreProductCasing(clause),
-  };
+function humanizeTarget(value: string) {
+  return restoreProductCasing(
+    value
+      .replace(/\bsummary-only\b/gi, 'summary')
+      .replace(/\bauth panel\b/gi, 'sign-in panel')
+      .replace(/\bauth panels\b/gi, 'sign-in panels')
+      .replace(/\bprompt card\b/gi, 'analysis card')
+      .replace(/\bprompt outputs?\b/gi, 'analysis outputs')
+      .replace(/\bprompt execution\b/gi, 'analysis execution')
+      .replace(/\bprompt schema refs?\b/gi, 'analysis instructions')
+      .replace(/\bprompt synthesis metadata\b/gi, 'analysis synthesis details')
+      .replace(/\bprompt renderer\b/gi, 'content rendering')
+      .replace(/\bgemini document context\b/gi, 'document context')
+      .replace(/\bgemini upload\b/gi, 'document upload')
+      .replace(/\bgemini retries\b/gi, 'analysis retries')
+      .replace(/\bchat transport\b/gi, 'chat connection')
+      .replace(/\bdoc jobs\b/gi, 'document jobs')
+      .replace(/\bsection nav\b/gi, 'section navigation')
+      .replace(/\bstatus bar\b/gi, 'status bar')
+      .replace(/\bjson\b/g, 'JSON')
+      .replace(/\bcsv\b/g, 'CSV')
+      .replace(/\bicp\b/gi, 'ICP')
+      .trim(),
+  );
 }
 
-function describeScope(scope: string | null) {
-  if (scope === 'web') {
-    return 'web app';
+function describeSurface(commit: GitCommit) {
+  const searchable =
+    `${commit.subject} ${commit.body} ${commit.files.join(' ')}`.toLowerCase();
+
+  if (/(auth|clerk|redirect|sign-?in)/.test(searchable)) {
+    return 'sign-in experience';
   }
-  if (scope === 'api') {
-    return 'analysis pipeline';
+  if (/(chat|conversation)/.test(searchable)) {
+    return 'chat workspace';
   }
-  if (scope === 'upload') {
-    return 'upload flow';
+  if (/(export|report|csv|download)/.test(searchable)) {
+    return 'exports';
   }
-  if (scope === 'companies') {
-    return 'company workflow';
+  if (/(upload|document|pdf|file|cim)/.test(searchable)) {
+    return 'document workflow';
   }
-  if (scope === 'monitoring') {
-    return 'monitoring';
+  if (/(status|monitoring|health|journey)/.test(searchable)) {
+    return 'status and monitoring';
   }
-  if (scope === 'auth') {
-    return 'sign-in';
+  if (/(compare|radar)/.test(searchable)) {
+    return 'compare workflow';
   }
-  if (scope === 'pipeline') {
-    return 'pipeline';
+  if (/(company|companies|deal|template|onboarding)/.test(searchable)) {
+    return 'deal workflow';
   }
-  return 'product';
+  if (/(analysis|prompt|pipeline|queue|worker|job|gemini)/.test(searchable)) {
+    return 'analysis workflow';
+  }
+  if (/(landing|hero|site|footer)/.test(searchable)) {
+    return 'site experience';
+  }
+
+  return 'dashboard';
+}
+
+function inferImpactSentence(
+  commit: GitCommit,
+  area: string,
+  normalized: string,
+) {
+  if (/(export|report|csv|download)/.test(normalized)) {
+    return 'That makes it easier to trust and share what comes out of DealScan.';
+  }
+
+  if (/(auth|redirect|sign-?in|readability|contrast)/.test(normalized)) {
+    return 'That reduces friction when getting into DealScan and understanding what to do next.';
+  }
+
+  if (
+    /(parallel|prewarm|reuse|speed|faster|performance|reduce db connection spikes)/.test(
+      normalized,
+    )
+  ) {
+    return `That helps ${articleForArea(area)} feel faster, especially on larger workflows.`;
+  }
+
+  if (
+    /(recover|repair|requeue|retry|fallback|harden|stale|degraded|preserve|restore|safe)/.test(
+      normalized,
+    )
+  ) {
+    return `That makes ${articleForArea(area)} more dependable when work falls off the happy path.`;
+  }
+
+  if (
+    /(layout|navigation|visible|scroll|surface|clarify|streamline|summary|header|footer|banner|tab|dashboard|upload|picker|onboarding)/.test(
+      normalized,
+    )
+  ) {
+    return `That makes ${articleForArea(area)} easier to scan and move through.`;
+  }
+
+  if (/(status|monitoring|health|journey)/.test(normalized)) {
+    return 'That gives teams a clearer picture of what is happening across DealScan.';
+  }
+
+  if (commit.type === 'feat') {
+    return `That expands what you can do inside ${articleForArea(area)}.`;
+  }
+
+  return 'That makes DealScan feel smoother in everyday use.';
+}
+
+function isTechnicalMessage(value: string) {
+  return /\b(gemini|schema|metadata|resolver|cache|batch fallback|invalid argument|null-safe|parser|json|csv|db|database|pgbouncer|migration|contract|queue jobs?|references?|wrapped|classification)\b/i.test(
+    value,
+  );
+}
+
+function stripLeadingVerb(value: string) {
+  return value.replace(
+    /^(add|implement|launch|ship|make|remove|hide|align|move|refine|redesign|support|improve|streamline|clarify|restore|recover|repair|harden|stabilize)\s+/,
+    '',
+  );
+}
+
+function headlineForArea(area: string) {
+  if (area === 'sign-in experience') {
+    return 'Sign-in';
+  }
+  if (area === 'chat workspace') {
+    return 'Chat';
+  }
+  if (area === 'exports') {
+    return 'Exports';
+  }
+  if (area === 'status and monitoring') {
+    return 'Status';
+  }
+  if (area === 'analysis workflow') {
+    return 'Analysis';
+  }
+  if (area === 'document workflow') {
+    return 'Uploads';
+  }
+  if (area === 'compare workflow') {
+    return 'Compare';
+  }
+  if (area === 'deal workflow') {
+    return 'Deal workflow';
+  }
+  if (area === 'site experience') {
+    return 'Site';
+  }
+
+  return 'Dashboard';
+}
+
+function articleForArea(area: string) {
+  if (area === 'exports' || area === 'status and monitoring') {
+    return area;
+  }
+
+  return `the ${area}`;
 }
 
 function chooseBeVerb(value: string) {
-  return /\b(actions|states|tabs|thresholds|tiles|blockers)\b/.test(value)
+  return /\b(actions|states|tabs|thresholds|tiles|blockers|panels|controls|outputs)\b/.test(
+    value,
+  )
     ? 'are'
     : 'is';
+}
+
+function chooseHaveVerb(value: string) {
+  return /\b(actions|states|tabs|thresholds|tiles|blockers|panels|controls|outputs)\b/.test(
+    value,
+  )
+    ? 'have'
+    : 'has';
+}
+
+function chooseBehaveVerb(value: string) {
+  return /\b(actions|states|tabs|thresholds|tiles|blockers|panels|controls|outputs|exports|sortings)\b/.test(
+    value,
+  )
+    ? 'behave'
+    : 'behaves';
+}
+
+function finalizeTitle(value: string) {
+  return restoreProductCasing(capitalizeSentence(value));
+}
+
+function capitalizeSentence(value: string) {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function ensureSentence(value?: string) {
+  if (!value) {
+    return '';
+  }
+
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    return '';
+  }
+
+  const withCapital = capitalizeSentence(trimmed);
+  return /[.!?]$/.test(withCapital) ? withCapital : `${withCapital}.`;
 }
 
 function restoreProductCasing(value: string) {
   return value
     .replace(/\bdealscan\b/gi, 'DealScan')
-    .replace(/\bgemini\b/gi, 'Gemini')
     .replace(/\bjson\b/g, 'JSON')
     .replace(/\bcsv\b/g, 'CSV')
-    .replace(/\bcim\b/gi, 'CIM');
-}
-
-function describeWindow(index: number) {
-  if (index === 0) {
-    return 'This week';
-  }
-  if (index === 1) {
-    return 'Last week';
-  }
-  return `${index + 1} weeks back`;
+    .replace(/\bcim\b/gi, 'CIM')
+    .replace(/\bicp\b/gi, 'ICP')
+    .replace(/\bui\b/g, 'UI')
+    .replace(/\burl\b/g, 'URL')
+    .replace(/\burls\b/g, 'URLs');
 }
 
 function slugify(value: string) {
@@ -718,6 +1294,11 @@ function applyCliOverrides(
     (repoArg ? inferProductName(repoArg) : config.productName);
   const days = parseNumberFlag('--days');
   const maxEntries = parseNumberFlag('--max-entries');
+  const modeFlag = parseFlag('--mode');
+  const mode =
+    modeFlag === 'weekly' || modeFlag === 'deploy'
+      ? modeFlag
+      : config.bundling?.mode;
 
   return {
     ...config,
@@ -726,6 +1307,7 @@ function applyCliOverrides(
     includeSources: !hasFlag('--omit-sources'),
     bundling: {
       ...config.bundling,
+      ...(mode ? { mode } : {}),
       ...(days ? { days } : {}),
       ...(maxEntries ? { maxEntries } : {}),
     },

@@ -6,7 +6,7 @@ Instead of asking teams to manufacture release notes after the fact, Disco:
 
 - reads recent commit history from a target repo
 - filters for customer-visible work
-- bundles commits into weekly update entries
+- turns each shipped deploy into a changelog entry by default
 - rewrites those entries into product-language summaries
 - renders the result as a polished public changelog UI
 
@@ -17,7 +17,7 @@ Modern product teams ship every day. Traditional changelog tooling assumes versi
 Disco is opinionated around a different workflow:
 
 - deployments are continuous
-- the changelog is a digest, not a release log
+- the changelog should reflect what actually shipped
 - the audience is customers, not developers
 - raw commits are receipts, not the primary story
 
@@ -62,9 +62,9 @@ Example:
   "repoPath": "../DealScan",
   "siteUrl": "https://dealscan.io",
   "bundling": {
-    "mode": "weekly",
-    "days": 56,
-    "maxEntries": 8
+    "mode": "deploy",
+    "days": 180,
+    "maxEntries": 60
   }
 }
 ```
@@ -73,8 +73,8 @@ Example:
 
 1. `git log` collects recent commits from the configured repo.
 2. Disco scores commits for customer visibility using commit types and changed paths.
-3. Commits are bundled into weekly windows.
-4. Each bundle is turned into a title, summary, highlights, themes, and source receipts.
+3. Disco groups those commits either by deploy or by weekly digest, depending on config.
+4. Each entry is turned into a title, summary, themes, and optional source receipts.
 5. The generated feed is written to `src/data/generated-updates.json`.
 6. The web app renders the feed as a public changelog surface.
 

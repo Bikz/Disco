@@ -8,19 +8,21 @@ export function UpdateCard({ entry }: UpdateCardProps) {
   return (
     <article className="update-card">
       <div className="update-card__topline">
-        <span className="timeline-label">{entry.windowLabel}</span>
-        <span>{formatDate(entry.shippedAt)}</span>
+        <span className="timeline-label">{entry.kind}</span>
+        <span>{formatDateTime(entry.shippedAt)}</span>
       </div>
       <h3>{entry.title}</h3>
       <p className="update-card__summary">{entry.summary}</p>
-      <ul className="highlight-list">
-        {entry.highlights.map((highlight) => (
-          <li key={highlight.headline}>
-            <strong>{highlight.headline}</strong>
-            <span>{highlight.detail}</span>
-          </li>
-        ))}
-      </ul>
+      {entry.highlights.length > 0 ? (
+        <ul className="highlight-list">
+          {entry.highlights.map((highlight) => (
+            <li key={highlight.headline}>
+              <strong>{highlight.headline}</strong>
+              <span>{highlight.detail}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <div className="update-card__footer">
         <div className="chip-row">
           {entry.themes.map((theme) => (
@@ -34,10 +36,12 @@ export function UpdateCard({ entry }: UpdateCardProps) {
   );
 }
 
-function formatDate(value: string) {
+function formatDateTime(value: string) {
   return new Intl.DateTimeFormat('en', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
   }).format(new Date(value));
 }
