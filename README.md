@@ -44,6 +44,7 @@ Useful commands:
 
 ```bash
 bun run generate:dealscan
+bun run export:dealscan:web
 bun run typecheck
 bun run lint
 bun run build
@@ -76,6 +77,10 @@ Example:
 4. Each bundle is turned into a title, summary, highlights, themes, and source receipts.
 5. The generated feed is written to `src/data/generated-updates.json`.
 6. The web app renders the feed as a public changelog surface.
+
+For DealScan specifically, `bun run export:dealscan:web` writes a backfilled feed directly to:
+
+`../DealScan/apps/web/src/data/changelog-feed.json`
 
 ## Recommended next steps
 

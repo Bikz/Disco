@@ -75,6 +75,7 @@ async function main() {
   const commits = await collectCommits(repoPath, config);
   const visibleCommits = commits.filter(isCustomerVisible);
   const entries = bundleCommits(visibleCommits, config);
+  const outputPath = resolveOutputPath();
 
   const payload = {
     product: {
@@ -91,10 +92,6 @@ async function main() {
     entries,
   };
 
-  const outputPath = path.join(
-    process.cwd(),
-    'src/data/generated-updates.json',
-  );
   await mkdir(path.dirname(outputPath), { recursive: true });
   await writeFile(outputPath, JSON.stringify(payload, null, 2));
 
@@ -105,14 +102,6 @@ async function main() {
 
 async function loadConfig(): Promise<DiscoConfig> {
   const repoArg = parseFlag('--repo');
-  if (repoArg) {
-    return {
-      ...DEFAULT_CONFIG,
-      repoPath: repoArg,
-      productName: inferProductName(repoArg),
-    };
-  }
-
   const explicitConfigPath = path.join(process.cwd(), 'disco.config.json');
   const exampleConfigPath = path.join(
     process.cwd(),
@@ -122,7 +111,7 @@ async function loadConfig(): Promise<DiscoConfig> {
   for (const candidate of [explicitConfigPath, exampleConfigPath]) {
     try {
       const json = JSON.parse(await readFile(candidate, 'utf8'));
-      return {
+      const merged = {
         ...DEFAULT_CONFIG,
         ...json,
         bundling: {
@@ -130,6 +119,7 @@ async function loadConfig(): Promise<DiscoConfig> {
           ...(json.bundling ?? {}),
         },
       };
+      return applyCliOverrides(merged, repoArg);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         continue;
@@ -139,11 +129,20 @@ async function loadConfig(): Promise<DiscoConfig> {
     }
   }
 
-  return DEFAULT_CONFIG;
+  return applyCliOverrides(DEFAULT_CONFIG, repoArg);
 }
 
 function resolveRepoPath(config: DiscoConfig) {
   return path.resolve(process.cwd(), config.repoPath);
+}
+
+function resolveOutputPath() {
+  const outArg = parseFlag('--out');
+  if (outArg) {
+    return path.resolve(process.cwd(), outArg);
+  }
+
+  return path.join(process.cwd(), 'src/data/generated-updates.json');
 }
 
 async function collectCommits(
@@ -685,6 +684,39 @@ function parseFlag(flag: string) {
 
 function inferProductName(repoPath: string) {
   return path.basename(path.resolve(process.cwd(), repoPath));
+}
+
+function parseNumberFlag(flag: string) {
+  const value = parseFlag(flag);
+  if (!value) {
+    return null;
+  }
+
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function applyCliOverrides(
+  config: DiscoConfig,
+  repoArg: string | null,
+): DiscoConfig {
+  const repoPath = repoArg ?? config.repoPath;
+  const productName =
+    parseFlag('--product-name') ??
+    (repoArg ? inferProductName(repoArg) : config.productName);
+  const days = parseNumberFlag('--days');
+  const maxEntries = parseNumberFlag('--max-entries');
+
+  return {
+    ...config,
+    repoPath,
+    productName,
+    bundling: {
+      ...config.bundling,
+      ...(days ? { days } : {}),
+      ...(maxEntries ? { maxEntries } : {}),
+    },
+  };
 }
 
 main().catch((error) => {
