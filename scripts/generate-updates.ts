@@ -163,7 +163,6 @@ async function collectCommits(
       `--since=${days}.days`,
       `--max-count=${maxCount}`,
       `--pretty=format:${format}`,
-      '--name-only',
       '--no-merges',
     ],
     { encoding: 'utf8' },
@@ -173,15 +172,20 @@ async function collectCommits(
     throw new Error(result.stderr || `git log failed for ${repoPath}`);
   }
 
-  return result.stdout
+  const commits = result.stdout
     .split('\x1e')
     .map((entry) => entry.trim())
     .filter(Boolean)
     .map(parseCommitRecord);
+
+  return commits.map((commit) => ({
+    ...commit,
+    files: listCommitFiles(repoPath, commit.hash),
+  }));
 }
 
 function parseCommitRecord(rawRecord: string): GitCommit {
-  const [meta, ...fileLines] = rawRecord.split('\n');
+  const [meta] = rawRecord.split('\n');
   const [hash, subject, author, committedAt, body] = meta.split('\x1f');
   const { type, scope } = parseSubject(subject);
 
@@ -191,10 +195,27 @@ function parseCommitRecord(rawRecord: string): GitCommit {
     body: body?.trim() ?? '',
     author,
     committedAt,
-    files: fileLines.map((line) => line.trim()).filter(Boolean),
+    files: [],
     type,
     scope,
   };
+}
+
+function listCommitFiles(repoPath: string, hash: string) {
+  const result = spawnSync(
+    'git',
+    ['-C', repoPath, 'show', '--pretty=format:', '--name-only', hash],
+    { encoding: 'utf8' },
+  );
+
+  if (result.status !== 0) {
+    return [];
+  }
+
+  return result.stdout
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
 }
 
 function parseSubject(subject: string) {
@@ -366,78 +387,262 @@ function inferShippingIntensity(size: number) {
 }
 
 function buildTitle(themes: string[], momentum: 'quiet' | 'steady' | 'loud') {
-  const lead = themes[0] ?? 'Product';
+  const lead = themes.slice(0, 2).join(' + ') || 'Product';
   if (momentum === 'loud') {
-    return `${lead} moved faster and got sharper`;
+    return `${lead} shipped in a big batch`;
   }
   if (momentum === 'quiet') {
-    return `${lead} picked up a few careful wins`;
+    return `${lead} got a careful polish pass`;
   }
-  return `${lead} got steadier this stretch`;
+  return `${lead} got a steadier round of polish`;
 }
 
 function buildSummary(themes: string[], commits: GitCommit[]) {
   const area =
-    themes.length > 0 ? themes.join(', ') : 'customer-facing product work';
+    themes.length > 0
+      ? `${themes.slice(0, 2).join(' and ').toLowerCase()} work`
+      : 'customer-facing product work';
   const featCount = commits.filter((commit) => commit.type === 'feat').length;
   const fixCount = commits.filter((commit) => commit.type === 'fix').length;
 
   if (featCount > fixCount) {
-    return `This batch leaned into ${area.toLowerCase()}, with more visible product improvements than behind-the-scenes cleanup.`;
+    return `This stretch centered on ${area}, bundling ${commits.length} customer-visible commits into a release-free batch of fresh product movement.`;
   }
 
-  return `This batch focused on ${area.toLowerCase()}, smoothing rough edges and making shipped flows feel more dependable.`;
+  return `This stretch centered on ${area}, bundling ${commits.length} customer-visible commits into a release-free batch of polish and reliability work.`;
 }
 
 function rewriteHeadline(commit: GitCommit) {
-  const subject = cleanupMessage(commit.subject);
-
-  if (commit.type === 'feat') {
-    return capitalize(`Added ${subject}`);
-  }
-
-  if (commit.type === 'fix') {
-    return capitalize(`Improved ${subject}`);
-  }
-
-  if (commit.type === 'perf') {
-    return capitalize(`Made ${subject} faster`);
-  }
-
-  return capitalize(subject);
+  return deriveNarrative(commit).headline;
 }
 
 function rewriteDetail(commit: GitCommit) {
-  const scope = commit.scope ? `${commit.scope} ` : '';
-  const subject = cleanupMessage(commit.subject);
+  const narrative = deriveNarrative(commit);
+  const scope = describeScope(commit.scope);
 
   if (commit.type === 'feat') {
-    return `The ${scope}surface picked up a more complete version of ${subject}, making the shipped experience easier to notice and use.`;
+    return `On the ${scope} surface, ${narrative.clause}.`;
   }
 
   if (commit.type === 'fix') {
-    return `We tightened the ${scope}experience around ${subject}, reducing friction in the moments users were most likely to feel it.`;
+    return `On the ${scope} surface, ${narrative.clause}, which makes the shipped flow feel steadier.`;
   }
 
   if (commit.type === 'perf') {
-    return `Performance work landed around ${subject}, keeping the ${scope}experience snappier under real usage.`;
+    return `On the ${scope} surface, ${narrative.clause}, which keeps the experience snappier under real usage.`;
   }
 
-  return `This shipped work touched ${subject} and contributes to the overall polish of the product.`;
+  return `On the ${scope} surface, ${narrative.clause}.`;
 }
 
 function cleanupMessage(subject: string) {
   const withoutPrefix = subject.replace(/^[a-zA-Z]+(?:\([^)]+\))?!?: /, '');
   return withoutPrefix
-    .replaceAll('-', ' ')
     .replaceAll(/_/g, ' ')
+    .replace(/\bdrag-drop\b/gi, 'drag and drop')
+    .replace(/\bone-click\b/gi, 'one-click')
     .replace(/\bapi\b/gi, 'API')
     .replace(/\bui\b/gi, 'UI')
+    .replace(/\bcim\b/gi, 'CIM')
     .trim();
 }
 
 function capitalize(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function deriveNarrative(commit: GitCommit) {
+  const message = cleanupMessage(commit.subject).toLowerCase();
+  let headline = message;
+  let clause = message;
+
+  const rules: Array<{
+    regex: RegExp;
+    build: (match: RegExpExecArray) => { headline: string; clause: string };
+  }> = [
+    {
+      regex: /^render (.+) as (.+)$/,
+      build: (match) => ({
+        headline: `${match[1]} now render as ${match[2]}`,
+        clause: `${match[1]} now render as ${match[2]}`,
+      }),
+    },
+    {
+      regex: /^streamline (.+)$/,
+      build: (match) => ({
+        headline: `${match[1]} feels smoother`,
+        clause: `${match[1]} feels smoother`,
+      }),
+    },
+    {
+      regex: /^clarify (.+)$/,
+      build: (match) => ({
+        headline: `${match[1]} ${chooseBeVerb(match[1])} clearer`,
+        clause: `${match[1]} ${chooseBeVerb(match[1])} clearer`,
+      }),
+    },
+    {
+      regex: /^improve (.+) readability$/,
+      build: (match) => ({
+        headline: `${match[1]} is easier to read`,
+        clause: `${match[1]} is easier to read`,
+      }),
+    },
+    {
+      regex: /^improve (.+)$/,
+      build: (match) => ({
+        headline: `${match[1]} feels better`,
+        clause: `${match[1]} feels better`,
+      }),
+    },
+    {
+      regex: /^auto-?open (.+)$/,
+      build: (match) => ({
+        headline: `${match[1]} now opens automatically`,
+        clause: `${match[1]} now opens automatically`,
+      }),
+    },
+    {
+      regex: /^make (.+) configurable$/,
+      build: (match) => ({
+        headline: `${match[1]} can now be configured`,
+        clause: `${match[1]} can now be configured`,
+      }),
+    },
+    {
+      regex: /^expose (.+) in (.+)$/,
+      build: (match) => ({
+        headline: `${match[1]} now show up in ${match[2]}`,
+        clause: `${match[1]} now show up in ${match[2]}`,
+      }),
+    },
+    {
+      regex: /^add (.+)$/,
+      build: (match) => ({
+        headline: `added ${match[1]}`,
+        clause: `there is now ${match[1]}`,
+      }),
+    },
+    {
+      regex: /^auto-scroll (.+)$/,
+      build: (match) => ({
+        headline: `${match[1]} now auto-scrolls`,
+        clause: `${match[1]} now auto-scrolls`,
+      }),
+    },
+    {
+      regex: /^implement (.+)$/,
+      build: (match) => ({
+        headline: `added ${match[1]}`,
+        clause: `there is now ${match[1]}`,
+      }),
+    },
+    {
+      regex: /^recover (.+)$/,
+      build: (match) => ({
+        headline: `${match[1]} recovers more reliably`,
+        clause: `${match[1]} recovers more reliably`,
+      }),
+    },
+    {
+      regex: /^restore (.+)$/,
+      build: (match) => ({
+        headline: `${match[1]} is restored`,
+        clause: `${match[1]} is restored`,
+      }),
+    },
+    {
+      regex: /^increase (.+)$/,
+      build: (match) => ({
+        headline: `raised ${match[1]}`,
+        clause: `${match[1]} is raised`,
+      }),
+    },
+    {
+      regex: /^merge (.+)$/,
+      build: (match) => ({
+        headline: `combined ${match[1]}`,
+        clause: `${match[1]} is consolidated`,
+      }),
+    },
+    {
+      regex: /^keep (.+)$/,
+      build: (match) => ({
+        headline: `${match[1]} stays focused`,
+        clause: `${match[1]} stays focused`,
+      }),
+    },
+    {
+      regex: /^stop (.+)$/,
+      build: (match) => ({
+        headline: `${match[1]} no longer gets in the way`,
+        clause: `${match[1]} no longer gets in the way`,
+      }),
+    },
+  ];
+
+  for (const rule of rules) {
+    const match = rule.regex.exec(message);
+    if (match) {
+      const result = rule.build(match);
+      headline = result.headline;
+      clause = result.clause;
+      break;
+    }
+  }
+
+  if (headline === message && commit.type === 'feat') {
+    headline = `added ${message}`;
+    clause = `there is now ${message}`;
+  } else if (headline === message && commit.type === 'fix') {
+    headline = message;
+    clause = `${message} now works more reliably`;
+  }
+
+  return {
+    headline: restoreProductCasing(capitalize(headline)),
+    clause: restoreProductCasing(clause),
+  };
+}
+
+function describeScope(scope: string | null) {
+  if (scope === 'web') {
+    return 'web app';
+  }
+  if (scope === 'api') {
+    return 'analysis pipeline';
+  }
+  if (scope === 'upload') {
+    return 'upload flow';
+  }
+  if (scope === 'companies') {
+    return 'company workflow';
+  }
+  if (scope === 'monitoring') {
+    return 'monitoring';
+  }
+  if (scope === 'auth') {
+    return 'sign-in';
+  }
+  if (scope === 'pipeline') {
+    return 'pipeline';
+  }
+  return 'product';
+}
+
+function chooseBeVerb(value: string) {
+  return /\b(actions|states|tabs|thresholds|tiles|blockers)\b/.test(value)
+    ? 'are'
+    : 'is';
+}
+
+function restoreProductCasing(value: string) {
+  return value
+    .replace(/\bdealscan\b/gi, 'DealScan')
+    .replace(/\bgemini\b/gi, 'Gemini')
+    .replace(/\bjson\b/g, 'JSON')
+    .replace(/\bcsv\b/g, 'CSV')
+    .replace(/\bcim\b/gi, 'CIM');
 }
 
 function describeWindow(index: number) {

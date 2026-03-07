@@ -2,82 +2,229 @@
   "product": {
     "name": "DealScan",
     "targetRepo": "../DealScan",
-    "generatedAt": "2026-03-07T00:00:00.000Z"
+    "generatedAt": "2026-03-07T21:28:14.494Z"
   },
   "overview": {
-    "entries": 2,
-    "commitsConsidered": 12,
-    "customerVisibleCommits": 7,
-    "shippingIntensity": "steady"
+    "entries": 4,
+    "commitsConsidered": 112,
+    "customerVisibleCommits": 86,
+    "shippingIntensity": "loud"
   },
   "entries": [
     {
-      "id": "2026-03-07-pipeline-reliability",
-      "title": "Pipeline reliability got sharper",
-      "summary": "We tightened the parts of DealScan that recover from flaky analysis runs and stale app states so operators spend less time babysitting the system.",
-      "shippedAt": "2026-03-07T00:00:00.000Z",
+      "id": "2026-W10-dashboard-experience-data-pipeline",
+      "title": "Dashboard + Experience shipped in a big batch",
+      "summary": "This stretch centered on dashboard and experience work, bundling 53 customer-visible commits into a release-free batch of polish and reliability work.",
+      "shippedAt": "2026-03-07T16:07:11-05:00",
       "windowLabel": "This week",
       "momentum": "loud",
-      "themes": ["Reliability", "Operations"],
+      "themes": ["Dashboard", "Experience", "Data pipeline"],
       "highlights": [
         {
-          "headline": "Recovered interrupted analysis work more gracefully",
-          "detail": "The worker and job lifecycle now repair recoverable failures instead of leaving teams with half-finished runs."
+          "headline": "Summary-only tiles now render as prose",
+          "detail": "On the web app surface, summary-only tiles now render as prose, which makes the shipped flow feel steadier."
         },
         {
-          "headline": "Smoothed out stale post-deploy experiences",
-          "detail": "The web app is more resilient when a deploy lands while someone still has an older tab open."
+          "headline": "Analysis completion flow feels smoother",
+          "detail": "On the web app surface, analysis completion flow feels smoother, which makes the shipped flow feel steadier."
+        },
+        {
+          "headline": "Degraded analysis recovery actions are clearer",
+          "detail": "On the web app surface, degraded analysis recovery actions are clearer, which makes the shipped flow feel steadier."
+        },
+        {
+          "headline": "Auth panel is easier to read",
+          "detail": "On the web app surface, auth panel is easier to read, which makes the shipped flow feel steadier."
         }
       ],
       "sources": [
         {
-          "hash": "4c259e4",
-          "subject": "feat(api): auto-repair recoverable analysis failures",
-          "committedAt": "2026-03-06T00:00:00.000Z",
-          "type": "feat",
-          "scope": "api"
+          "hash": "69b5c14",
+          "subject": "fix(web): render summary-only tiles as prose",
+          "committedAt": "2026-03-07T16:07:11-05:00",
+          "type": "fix",
+          "scope": "web"
         },
         {
-          "hash": "57ed75e",
-          "subject": "fix(web): recover stale chunk loads after deploy",
-          "committedAt": "2026-03-05T00:00:00.000Z",
+          "hash": "065d647",
+          "subject": "fix(web): streamline analysis completion flow",
+          "committedAt": "2026-03-07T14:55:28-05:00",
+          "type": "fix",
+          "scope": "web"
+        },
+        {
+          "hash": "9c05b72",
+          "subject": "fix(web): clarify degraded analysis recovery actions",
+          "committedAt": "2026-03-06T19:12:07-05:00",
+          "type": "fix",
+          "scope": "web"
+        },
+        {
+          "hash": "f9121d1",
+          "subject": "fix(web): improve auth panel readability",
+          "committedAt": "2026-03-06T18:17:26-05:00",
           "type": "fix",
           "scope": "web"
         }
       ]
     },
     {
-      "id": "2026-02-28-dashboard-resilience",
-      "title": "The dashboard became more dependable",
-      "summary": "A run of front-end and contracts work focused on making exports, prompt rendering, and degraded states feel steadier in the moments users notice most.",
-      "shippedAt": "2026-02-28T00:00:00.000Z",
+      "id": "2026-W09-dashboard-reliability-product",
+      "title": "Dashboard + Reliability shipped in a big batch",
+      "summary": "This stretch centered on dashboard and reliability work, bundling 9 customer-visible commits into a release-free batch of fresh product movement.",
+      "shippedAt": "2026-02-23T01:57:38-05:00",
       "windowLabel": "Last week",
-      "momentum": "steady",
-      "themes": ["Dashboard", "Exports"],
+      "momentum": "loud",
+      "themes": ["Dashboard", "Reliability", "Product"],
       "highlights": [
         {
-          "headline": "Hardened exports and reporting paths",
-          "detail": "Reporting flows now hold up better when data is incomplete or comes back in unexpected formats."
+          "headline": "Added rendering and empty states for the new 10 DealScan dashboard tabs",
+          "detail": "On the product surface, there is now rendering and empty states for the new 10 DealScan dashboard tabs."
         },
         {
-          "headline": "Tightened prompt rendering behavior",
-          "detail": "Prompt-driven views now fail more gracefully instead of leaving broken or confusing surfaces behind."
+          "headline": "Raised max output tokens from 8192 to 32768 for Gemini 3.0 compatibility",
+          "detail": "On the product surface, max output tokens from 8192 to 32768 for Gemini 3.0 compatibility is raised."
+        },
+        {
+          "headline": "Resolve prompt execution failures for JSON schema with tools and conflicting CSV vs JSON table instructions",
+          "detail": "On the product surface, resolve prompt execution failures for JSON schema with tools and conflicting CSV vs JSON table instructions now works more reliably, which makes the shipped flow feel steadier."
+        },
+        {
+          "headline": "Combined industry vertical model prompt into detailed summary to prevent serial execution delays",
+          "detail": "On the product surface, industry vertical model prompt into detailed summary to prevent serial execution delays is consolidated."
         }
       ],
       "sources": [
         {
-          "hash": "2a5a539",
-          "subject": "fix(web): harden dashboard exports and degraded states",
-          "committedAt": "2026-02-27T00:00:00.000Z",
-          "type": "fix",
-          "scope": "web"
+          "hash": "7353b3f",
+          "subject": "feat: implement rendering and empty states for the new 10 DealScan Dashboard tabs",
+          "committedAt": "2026-02-23T01:57:38-05:00",
+          "type": "feat",
+          "scope": null
         },
         {
-          "hash": "82877e1",
-          "subject": "Fix prompt rendering and exports",
-          "committedAt": "2026-02-26T00:00:00.000Z",
+          "hash": "95f8f84",
+          "subject": "feat: increase max output tokens from 8192 to 32768 for Gemini 3.0 compatibility",
+          "committedAt": "2026-02-23T01:51:12-05:00",
+          "type": "feat",
+          "scope": null
+        },
+        {
+          "hash": "f942038",
+          "subject": "fix: resolve prompt execution failures for JSON schema with tools and conflicting CSV vs JSON table instructions",
+          "committedAt": "2026-02-23T01:41:00-05:00",
           "type": "fix",
           "scope": null
+        },
+        {
+          "hash": "1b9db03",
+          "subject": "refactor: merge industry vertical model prompt into detailed summary to prevent serial execution delays",
+          "committedAt": "2026-02-23T01:32:28-05:00",
+          "type": "refactor",
+          "scope": null
+        }
+      ]
+    },
+    {
+      "id": "2026-W08-dashboard-experience-reliability",
+      "title": "Dashboard + Experience shipped in a big batch",
+      "summary": "This stretch centered on dashboard and experience work, bundling 21 customer-visible commits into a release-free batch of fresh product movement.",
+      "shippedAt": "2026-02-22T18:51:40-05:00",
+      "windowLabel": "3 weeks back",
+      "momentum": "loud",
+      "themes": ["Dashboard", "Experience", "Reliability"],
+      "highlights": [
+        {
+          "headline": "Added direct page drag and drop and one-click picker",
+          "detail": "On the upload flow surface, there is now direct page drag and drop and one-click picker."
+        },
+        {
+          "headline": "Company onboarding to single upload surface stays focused",
+          "detail": "On the upload flow surface, company onboarding to single upload surface stays focused, which makes the shipped flow feel steadier."
+        },
+        {
+          "headline": "Selection render loop and harden delete cascade no longer gets in the way",
+          "detail": "On the company workflow surface, selection render loop and harden delete cascade no longer gets in the way, which makes the shipped flow feel steadier."
+        },
+        {
+          "headline": "New company upload and add drag and drop CIM now opens automatically",
+          "detail": "On the company workflow surface, new company upload and add drag and drop CIM now opens automatically."
+        }
+      ],
+      "sources": [
+        {
+          "hash": "3bf01ae",
+          "subject": "feat(upload): direct page drag-drop and one-click picker",
+          "committedAt": "2026-02-22T18:51:40-05:00",
+          "type": "feat",
+          "scope": "upload"
+        },
+        {
+          "hash": "ae9cf0d",
+          "subject": "fix(upload): keep company onboarding to single upload surface",
+          "committedAt": "2026-02-22T18:43:09-05:00",
+          "type": "fix",
+          "scope": "upload"
+        },
+        {
+          "hash": "5a68dc7",
+          "subject": "fix(companies): stop selection render loop and harden delete cascade",
+          "committedAt": "2026-02-22T18:24:56-05:00",
+          "type": "fix",
+          "scope": "companies"
+        },
+        {
+          "hash": "afcfcdf",
+          "subject": "feat(companies): auto-open new company upload and add drag-drop CIM",
+          "committedAt": "2026-02-22T18:21:43-05:00",
+          "type": "feat",
+          "scope": "companies"
+        }
+      ]
+    },
+    {
+      "id": "2026-W07-monitoring-experience",
+      "title": "Monitoring + Experience got a steadier round of polish",
+      "summary": "This stretch centered on monitoring and experience work, bundling 3 customer-visible commits into a release-free batch of fresh product movement.",
+      "shippedAt": "2026-02-12T16:53:18-08:00",
+      "windowLabel": "4 weeks back",
+      "momentum": "steady",
+      "themes": ["Monitoring", "Experience"],
+      "highlights": [
+        {
+          "headline": "Journey severity thresholds now show up in public status",
+          "detail": "On the monitoring surface, journey severity thresholds now show up in public status."
+        },
+        {
+          "headline": "Journey severity thresholds can now be configured",
+          "detail": "On the monitoring surface, journey severity thresholds can now be configured."
+        },
+        {
+          "headline": "Stats to journey blockers on deep links now auto-scrolls",
+          "detail": "On the web app surface, stats to journey blockers on deep links now auto-scrolls."
+        }
+      ],
+      "sources": [
+        {
+          "hash": "ba96860",
+          "subject": "feat(monitoring): expose journey severity thresholds in public status",
+          "committedAt": "2026-02-12T16:53:18-08:00",
+          "type": "feat",
+          "scope": "monitoring"
+        },
+        {
+          "hash": "b6591dc",
+          "subject": "feat(monitoring): make journey severity thresholds configurable",
+          "committedAt": "2026-02-12T16:52:07-08:00",
+          "type": "feat",
+          "scope": "monitoring"
+        },
+        {
+          "hash": "dae6330",
+          "subject": "feat(web): auto-scroll stats to journey blockers on deep links",
+          "committedAt": "2026-02-12T16:50:43-08:00",
+          "type": "feat",
+          "scope": "web"
         }
       ]
     }

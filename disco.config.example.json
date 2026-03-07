@@ -1,7 +1,7 @@
 {
-  "productName": "DealScan",
-  "repoPath": "../DealScan",
-  "siteUrl": "https://dealscan.io",
+  "productName": "Your Product",
+  "repoPath": "../your-repo",
+  "siteUrl": "https://your-site.com",
   "bundling": {
     "mode": "weekly",
     "days": 56,
