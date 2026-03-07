@@ -2,7 +2,7 @@
   "product": {
     "name": "DealScan",
     "targetRepo": "../DealScan",
-    "generatedAt": "2026-03-07T21:28:14.494Z"
+    "generatedAt": "2026-03-07T22:31:44.417Z"
   },
   "overview": {
     "entries": 4,
@@ -13,13 +13,17 @@
   "entries": [
     {
       "id": "2026-W10-dashboard-experience-data-pipeline",
-      "title": "Dashboard + Experience shipped in a big batch",
-      "summary": "This stretch centered on dashboard and experience work, bundling 53 customer-visible commits into a release-free batch of polish and reliability work.",
-      "shippedAt": "2026-03-07T16:07:11-05:00",
+      "title": "Dashboard and Experience updates",
+      "summary": "This period focused on dashboard and experience work, with 54 customer-visible changes improving quality and day-to-day workflows.",
+      "shippedAt": "2026-03-07T17:09:06-05:00",
       "windowLabel": "This week",
       "momentum": "loud",
       "themes": ["Dashboard", "Experience", "Data pipeline"],
       "highlights": [
+        {
+          "headline": "Public changelog page is now live",
+          "detail": "On the web app surface, public changelog page is now live."
+        },
         {
           "headline": "Summary-only tiles now render as prose",
           "detail": "On the web app surface, summary-only tiles now render as prose, which makes the shipped flow feel steadier."
@@ -31,13 +35,16 @@
         {
           "headline": "Degraded analysis recovery actions are clearer",
           "detail": "On the web app surface, degraded analysis recovery actions are clearer, which makes the shipped flow feel steadier."
-        },
-        {
-          "headline": "Auth panel is easier to read",
-          "detail": "On the web app surface, auth panel is easier to read, which makes the shipped flow feel steadier."
         }
       ],
       "sources": [
+        {
+          "hash": "66a5023",
+          "subject": "feat(web): launch public changelog page",
+          "committedAt": "2026-03-07T17:09:06-05:00",
+          "type": "feat",
+          "scope": "web"
+        },
         {
           "hash": "69b5c14",
           "subject": "fix(web): render summary-only tiles as prose",
@@ -58,20 +65,13 @@
           "committedAt": "2026-03-06T19:12:07-05:00",
           "type": "fix",
           "scope": "web"
-        },
-        {
-          "hash": "f9121d1",
-          "subject": "fix(web): improve auth panel readability",
-          "committedAt": "2026-03-06T18:17:26-05:00",
-          "type": "fix",
-          "scope": "web"
         }
       ]
     },
     {
       "id": "2026-W09-dashboard-reliability-product",
-      "title": "Dashboard + Reliability shipped in a big batch",
-      "summary": "This stretch centered on dashboard and reliability work, bundling 9 customer-visible commits into a release-free batch of fresh product movement.",
+      "title": "Dashboard and Reliability updates",
+      "summary": "This period focused on dashboard and reliability work, with 9 customer-visible changes landing across the product.",
       "shippedAt": "2026-02-23T01:57:38-05:00",
       "windowLabel": "Last week",
       "momentum": "loud",
@@ -127,8 +127,8 @@
     },
     {
       "id": "2026-W08-dashboard-experience-reliability",
-      "title": "Dashboard + Experience shipped in a big batch",
-      "summary": "This stretch centered on dashboard and experience work, bundling 21 customer-visible commits into a release-free batch of fresh product movement.",
+      "title": "Dashboard and Experience updates",
+      "summary": "This period focused on dashboard and experience work, with 21 customer-visible changes landing across the product.",
       "shippedAt": "2026-02-22T18:51:40-05:00",
       "windowLabel": "3 weeks back",
       "momentum": "loud",
@@ -183,13 +183,13 @@
       ]
     },
     {
-      "id": "2026-W07-monitoring-experience",
-      "title": "Monitoring + Experience got a steadier round of polish",
-      "summary": "This stretch centered on monitoring and experience work, bundling 3 customer-visible commits into a release-free batch of fresh product movement.",
+      "id": "2026-W07-monitoring",
+      "title": "Monitoring updates",
+      "summary": "This period focused on monitoring work, with 2 customer-visible changes landing across the product.",
       "shippedAt": "2026-02-12T16:53:18-08:00",
       "windowLabel": "4 weeks back",
-      "momentum": "steady",
-      "themes": ["Monitoring", "Experience"],
+      "momentum": "quiet",
+      "themes": ["Monitoring"],
       "highlights": [
         {
           "headline": "Journey severity thresholds now show up in public status",
@@ -198,10 +198,6 @@
         {
           "headline": "Journey severity thresholds can now be configured",
           "detail": "On the monitoring surface, journey severity thresholds can now be configured."
-        },
-        {
-          "headline": "Stats to journey blockers on deep links now auto-scrolls",
-          "detail": "On the web app surface, stats to journey blockers on deep links now auto-scrolls."
         }
       ],
       "sources": [
@@ -218,13 +214,6 @@
           "committedAt": "2026-02-12T16:52:07-08:00",
           "type": "feat",
           "scope": "monitoring"
-        },
-        {
-          "hash": "dae6330",
-          "subject": "feat(web): auto-scroll stats to journey blockers on deep links",
-          "committedAt": "2026-02-12T16:50:43-08:00",
-          "type": "feat",
-          "scope": "web"
         }
       ]
     }

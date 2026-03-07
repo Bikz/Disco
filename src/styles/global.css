@@ -88,12 +88,60 @@ select {
   );
 }
 
-.hero,
-.console,
+.page-header,
 .timeline,
 .section-heading {
   width: min(1120px, 100%);
   margin: 0 auto;
+}
+
+.page-header {
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+
+.page-header__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  color: var(--lime);
+}
+
+.page-header__eyebrow::before {
+  content: "";
+  width: 28px;
+  height: 1px;
+  background: currentColor;
+}
+
+.page-header h1 {
+  margin: 18px 0 0;
+  max-width: 14ch;
+  font-size: clamp(2.8rem, 8vw, 5.8rem);
+  line-height: 0.98;
+  letter-spacing: -0.05em;
+}
+
+.page-header p {
+  max-width: 52ch;
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+.page-header__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .hero {
@@ -256,6 +304,10 @@ select {
   text-transform: uppercase;
 }
 
+.timeline-label {
+  color: var(--lime);
+}
+
 .theme-chip {
   background: rgba(255, 255, 255, 0.06);
   color: var(--text);
@@ -300,6 +352,7 @@ select {
 .timeline {
   display: grid;
   gap: 18px;
+  margin-top: 18px;
 }
 
 .update-card {

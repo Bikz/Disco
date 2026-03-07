@@ -6,6 +6,7 @@ interface DiscoConfig {
   productName: string;
   repoPath: string;
   siteUrl?: string;
+  includeSources?: boolean;
   bundling?: {
     mode?: 'weekly';
     days?: number;
@@ -45,6 +46,7 @@ interface DiscoEntry {
 const DEFAULT_CONFIG: DiscoConfig = {
   productName: 'Disco Demo',
   repoPath: '../DealScan',
+  includeSources: true,
   bundling: {
     mode: 'weekly',
     days: 56,
@@ -275,13 +277,14 @@ function bundleCommits(
   return [...groups.entries()]
     .sort((a, b) => (a[0] < b[0] ? 1 : -1))
     .slice(0, maxEntries)
-    .map(([key, group], index) => buildEntry(key, group, index));
+    .map(([key, group], index) => buildEntry(key, group, index, config));
 }
 
 function buildEntry(
   groupKey: string,
   commits: GitCommit[],
   index: number,
+  config: DiscoConfig,
 ): DiscoEntry {
   const ordered = [...commits].sort((a, b) =>
     a.committedAt < b.committedAt ? 1 : -1,
@@ -303,13 +306,16 @@ function buildEntry(
       headline: rewriteHeadline(commit),
       detail: rewriteDetail(commit),
     })),
-    sources: customerCommits.map((commit) => ({
-      hash: commit.hash.slice(0, 7),
-      subject: commit.subject,
-      committedAt: commit.committedAt,
-      type: commit.type,
-      scope: commit.scope,
-    })),
+    sources:
+      config.includeSources === false
+        ? []
+        : customerCommits.map((commit) => ({
+            hash: commit.hash.slice(0, 7),
+            subject: commit.subject,
+            committedAt: commit.committedAt,
+            type: commit.type,
+            scope: commit.scope,
+          })),
   };
 }
 
@@ -386,14 +392,13 @@ function inferShippingIntensity(size: number) {
 }
 
 function buildTitle(themes: string[], momentum: 'quiet' | 'steady' | 'loud') {
-  const lead = themes.slice(0, 2).join(' + ') || 'Product';
-  if (momentum === 'loud') {
-    return `${lead} shipped in a big batch`;
+  const lead = formatThemeTitle(themes);
+
+  if (momentum === 'steady') {
+    return `${lead} improvements`;
   }
-  if (momentum === 'quiet') {
-    return `${lead} got a careful polish pass`;
-  }
-  return `${lead} got a steadier round of polish`;
+
+  return `${lead} updates`;
 }
 
 function buildSummary(themes: string[], commits: GitCommit[]) {
@@ -405,10 +410,10 @@ function buildSummary(themes: string[], commits: GitCommit[]) {
   const fixCount = commits.filter((commit) => commit.type === 'fix').length;
 
   if (featCount > fixCount) {
-    return `This stretch centered on ${area}, bundling ${commits.length} customer-visible commits into a release-free batch of fresh product movement.`;
+    return `This period focused on ${area}, with ${commits.length} customer-visible changes landing across the product.`;
   }
 
-  return `This stretch centered on ${area}, bundling ${commits.length} customer-visible commits into a release-free batch of polish and reliability work.`;
+  return `This period focused on ${area}, with ${commits.length} customer-visible changes improving quality and day-to-day workflows.`;
 }
 
 function rewriteHeadline(commit: GitCommit) {
@@ -520,6 +525,13 @@ function deriveNarrative(commit: GitCommit) {
       build: (match) => ({
         headline: `added ${match[1]}`,
         clause: `there is now ${match[1]}`,
+      }),
+    },
+    {
+      regex: /^launch (.+)$/,
+      build: (match) => ({
+        headline: `${match[1]} is now live`,
+        clause: `${match[1]} is now live`,
       }),
     },
     {
@@ -711,12 +723,31 @@ function applyCliOverrides(
     ...config,
     repoPath,
     productName,
+    includeSources: !hasFlag('--omit-sources'),
     bundling: {
       ...config.bundling,
       ...(days ? { days } : {}),
       ...(maxEntries ? { maxEntries } : {}),
     },
   };
+}
+
+function hasFlag(flag: string) {
+  return process.argv.includes(flag);
+}
+
+function formatThemeTitle(themes: string[]) {
+  const visibleThemes = themes.slice(0, 2);
+
+  if (visibleThemes.length === 0) {
+    return 'Product';
+  }
+
+  if (visibleThemes.length === 1) {
+    return visibleThemes[0];
+  }
+
+  return `${visibleThemes[0]} and ${visibleThemes[1]}`;
 }
 
 main().catch((error) => {
