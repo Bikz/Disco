@@ -16,6 +16,7 @@
     "export:dealscan:web": "bun run ./scripts/generate-updates.ts --repo ../DealScan --product-name DealScan --mode deploy --days 150 --max-entries 240 --omit-sources --out ../DealScan/apps/web/src/data/changelog-feed.json && bunx @biomejs/biome format --write ../DealScan/apps/web/src/data/changelog-feed.json"
   },
   "dependencies": {
+    "openai": "^6.27.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
   },

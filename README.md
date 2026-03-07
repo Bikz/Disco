@@ -1,14 +1,14 @@
 # Disco
 
-Disco turns shipped git history into a customer-facing changelog for teams that continuously deploy and do not cut formal releases.
+Disco turns shipped git history into a polished, AI-powered customer-facing changelog for teams that continuously deploy.
 
 Instead of asking teams to manufacture release notes after the fact, Disco:
 
-- reads recent commit history from a target repo
-- filters for customer-visible work
-- turns each shipped deploy into a changelog entry by default
-- rewrites those entries into product-language summaries
-- renders the result as a polished public changelog UI
+- reads your recent commit history directly from a target repository
+- filters out internal churn (e.g., `chore`, `docs`, test files) to find customer-visible work
+- clusters shipped commits by calendar day
+- feeds the raw commit subjects to an LLM (OpenAI) to generate punchy, human-sounding summaries and day intros
+- outputs a clean JSON feed ready to be consumed by your product's frontend
 
 ## Why this exists
 
@@ -19,42 +19,33 @@ Disco is opinionated around a different workflow:
 - deployments are continuous
 - the changelog should reflect what actually shipped
 - the audience is customers, not developers
-- raw commits are receipts, not the primary story
+- raw commits are receipts, not the primary story, so AI is used to translate them into product language
 
-## Current MVP
+## Current Implementation
 
-The current Disco repo includes:
+The Disco repo includes:
 
-- a standalone Bun + Vite + React app
-- a git ingestion script at `scripts/generate-updates.ts`
-- a generated feed at `src/data/generated-updates.json`
-- a branded Disco UI that renders those update entries
+- a standalone Bun + Vite + React app (currently acting primarily as the engine)
+- a git ingestion and AI-enrichment script at `scripts/generate-updates.ts`
+- a generated feed output, typically written to the target project (e.g., DealScan)
 
-Today the rewrite layer is heuristic. It already produces useful output for repositories with decent commit hygiene, and it is designed so an LLM pass can be added later without changing the publishing model.
+The rewrite layer uses `gpt-4o-mini` to inject personality, avoid buzzwords, and create a cohesive narrative for each day's updates.
 
-## Commands
+## Setup & Configuration
 
-```bash
-bun install
-bun run generate
-bun run dev
-```
+### Environment Variables
 
-Useful commands:
+Disco requires an OpenAI API key to run the AI enrichment pass. Create a `.env.local` or use `.envrc` (if using `direnv`):
 
 ```bash
-bun run generate:dealscan
-bun run export:dealscan:web
-bun run typecheck
-bun run lint
-bun run build
+export OPENAI_API_KEY="sk-..."
 ```
 
-## Config
+### Configuration File 
 
-Create a local `disco.config.json` from `disco.config.example.json`.
+Create a local `disco.config.json` (you can copy `disco.config.example.json`).
 
-Example:
+Example connecting Disco to an adjacent repository:
 
 ```json
 {
@@ -63,33 +54,36 @@ Example:
   "siteUrl": "https://dealscan.io",
   "bundling": {
     "mode": "deploy",
-    "days": 150,
-    "maxEntries": 60
+    "days": 3650,
+    "maxEntries": 250
   }
 }
+```
+
+*Note: `disco.config.json` is intentionally gitignored so each developer or environment can configure it for their local setup.*
+
+## Commands
+
+Install dependencies:
+```bash
+bun install
+```
+
+Generate the changelog feed for your configured repo:
+```bash
+bun run generate
+```
+
+For DealScan specifically (writes the backfilled feed directly to the web app):
+```bash
+bun run export:dealscan:web
 ```
 
 ## How the pipeline works
 
 1. `git log` collects recent commits from the configured repo.
-2. Disco scores commits for customer visibility using commit types and changed paths.
-3. Disco groups those commits either by deploy or by weekly digest, depending on config.
-4. Each entry is turned into a title, summary, themes, and optional source receipts.
-5. The generated feed is written to `src/data/generated-updates.json`.
-6. The web app renders the feed as a public changelog surface.
-
-For DealScan specifically, `bun run export:dealscan:web` writes a backfilled feed directly to:
-
-`../DealScan/apps/web/src/data/changelog-feed.json`
-
-## Recommended next steps
-
-- trigger generation from a successful production deploy instead of just on push
-- add an optional LLM rewrite pass for sharper customer language
-- add RSS, email digests, and embeddable widgets
-- support GitHub App auth so Disco can run as a hosted product
-
-## Notes
-
-- `disco.config.json` is intentionally ignored so each machine can point Disco at a different repo.
-- The checked-in generated feed is demo output. Re-run `bun run generate` whenever you want to refresh the changelog from the target repo.
+2. Disco scores commits for customer visibility using regex heuristics on commit types and changed paths.
+3. Disco bundles those commits (typically by calendar day for `deploy` mode).
+4. The `enrichWithAI()` pass batches the day's commits and sends them to OpenAI, generating a `dayTitle`, a `dayDescription` intro paragraph, and rewritten bullet points.
+5. The generated feed is written out as JSON.
+6. The target product (e.g. DealScan's `ChangelogPage.tsx`) imports and renders the resulting JSON feed.

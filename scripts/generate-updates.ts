@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import OpenAI from 'openai';
 
 type BundlingMode = 'deploy' | 'weekly';
 type DiscoEntryKind = 'Improvement' | 'New' | 'Performance';
@@ -36,6 +37,8 @@ interface DiscoEntry {
   kind: DiscoEntryKind;
   themes: string[];
   highlights: Array<{ headline: string; detail: string }>;
+  dayTitle?: string;
+  dayDescription?: string;
   sources: Array<{
     hash: string;
     subject: string;
@@ -132,6 +135,7 @@ async function main() {
   const commits = await collectCommits(repoPath, config);
   const visibleCommits = commits.filter(isCustomerVisible);
   const entries = bundleCommits(visibleCommits, config);
+  await enrichWithAI(entries, config);
   const outputPath = resolveOutputPath();
 
   const payload = {
@@ -368,6 +372,140 @@ function isUserFacingRefactor(value: string) {
   return USER_FACING_REFACTOR_HINTS.test(value);
 }
 
+// ---------------------------------------------------------------------------
+// AI enrichment
+// ---------------------------------------------------------------------------
+
+const AI_SYSTEM_PROMPT = `You write the public changelog for DealScan — a deal intelligence platform that helps private equity and M&A teams analyze CIMs and run due diligence faster.
+
+Your job is to take a list of shipped changes for a given day and rewrite them in a way that feels like a thoughtful human product person wrote it — someone who's proud of the work, speaks plainly, and skips the buzzwords.
+
+Guidelines:
+- Sound like a real person, not a press release. No "we're excited to", "delighted to", or "thrilled".
+- Be concrete. Don't say "improved reliability" — say what actually changed and why it matters to someone analyzing a CIM.
+- Use active voice. Short sentences. No filler.
+- Keep each bullet to 1–2 sentences max.
+- The dayTitle should be ≤8 words, punchy, and describe the overall theme of the day.
+- The dayDescription should be 1–2 sentences that frame the day's updates like a release intro. Make it feel alive.
+- Preserve the meaning of each entry — don't invent features that weren't shipped.
+- Items about fixing crashes, rendering bugs, or reliability are still worth mentioning — just be specific.
+- DealScan-specific vocabulary: CIM (deal document), analysis run, prompt, dashboard, pipeline, deal workflow, exports.`;
+
+async function enrichWithAI(
+  entries: DiscoEntry[],
+  _config: DiscoConfig,
+): Promise<void> {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    console.log('No OPENAI_API_KEY found — skipping AI enrichment.');
+    return;
+  }
+
+  const client = new OpenAI({ apiKey });
+
+  // Group entries by calendar day
+  const dayMap = new Map<string, DiscoEntry[]>();
+  for (const entry of entries) {
+    const key = getDayKey(entry.shippedAt);
+    const group = dayMap.get(key) ?? [];
+    group.push(entry);
+    dayMap.set(key, group);
+  }
+
+  console.log(`Enriching ${dayMap.size} day groups with AI...`);
+
+  // Process days in parallel (up to 5 at a time to avoid rate limits)
+  const dayKeys = [...dayMap.keys()];
+  const chunkSize = 5;
+
+  for (let i = 0; i < dayKeys.length; i += chunkSize) {
+    const chunk = dayKeys.slice(i, i + chunkSize);
+    await Promise.all(
+      chunk.map(async (dayKey) => {
+        const group = dayMap.get(dayKey)!;
+        try {
+          await enrichDayGroup(client, dayKey, group);
+        } catch (err) {
+          console.warn(`AI enrichment failed for ${dayKey}:`, err);
+        }
+      }),
+    );
+  }
+
+  console.log('AI enrichment complete.');
+}
+
+interface AIDayResult {
+  dayTitle: string;
+  dayDescription: string;
+  entries: Array<{ id: string; title: string; summary: string }>;
+}
+
+async function enrichDayGroup(
+  client: OpenAI,
+  dayKey: string,
+  entries: DiscoEntry[],
+): Promise<void> {
+  // Deduplicate by title to keep the prompt clean
+  const seen = new Set<string>();
+  const uniqueEntries = entries.filter((e) => {
+    const key = e.title.toLowerCase().trim();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  const userMessage = `Date: ${dayKey}\n\nChanges shipped today:\n${uniqueEntries
+    .map(
+      (e, i) =>
+        `${i + 1}. [id: ${e.id.slice(0, 7)}] ${e.title} — ${e.summary}`,
+    )
+    .join('\n')}\n\nRespond with a JSON object matching this shape exactly:\n{\n  "dayTitle": "string",\n  "dayDescription": "string",\n  "entries": [{ "id": "string (7-char hash prefix)", "title": "string", "summary": "string" }]\n}`;
+
+  const response = await client.responses.create({
+    model: 'gpt-4o-mini',
+    instructions: AI_SYSTEM_PROMPT,
+    input: userMessage,
+    text: {
+      format: {
+        type: 'json_object',
+      },
+    },
+  });
+
+  const raw = response.output_text;
+  if (!raw) return;
+
+  let result: AIDayResult;
+  try {
+    result = JSON.parse(raw) as AIDayResult;
+  } catch {
+    console.warn(`Failed to parse AI response for ${dayKey}`);
+    return;
+  }
+
+  // Apply dayTitle and dayDescription to all entries in the day (including dupes)
+  for (const entry of entries) {
+    if (result.dayTitle) entry.dayTitle = result.dayTitle;
+    if (result.dayDescription) entry.dayDescription = result.dayDescription;
+  }
+
+  // Apply rewritten title/summary to matching entries by id prefix
+  if (Array.isArray(result.entries)) {
+    for (const aiEntry of result.entries) {
+      const match = entries.find((e) => e.id.startsWith(aiEntry.id));
+      if (match && aiEntry.title) {
+        match.title = aiEntry.title;
+        match.summary = aiEntry.summary;
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Bundling
+// ---------------------------------------------------------------------------
+
 function bundleCommits(
   commits: GitCommit[],
   config: DiscoConfig,
@@ -379,9 +517,11 @@ function bundleCommits(
     return bundleWeekly(commits, config, maxEntries);
   }
 
-  return commits
+  const entries = commits
     .slice(0, maxEntries)
     .map((commit) => buildDeployEntry(commit, config));
+  stampDayTitles(entries);
+  return entries;
 }
 
 function bundleWeekly(
@@ -422,14 +562,14 @@ function buildDeployEntry(commit: GitCommit, config: DiscoConfig): DiscoEntry {
       config.includeSources === false
         ? []
         : [
-            {
-              hash: commit.hash.slice(0, 7),
-              subject: commit.subject,
-              committedAt: commit.committedAt,
-              type: commit.type,
-              scope: commit.scope,
-            },
-          ],
+          {
+            hash: commit.hash.slice(0, 7),
+            subject: commit.subject,
+            committedAt: commit.committedAt,
+            type: commit.type,
+            scope: commit.scope,
+          },
+        ],
   };
 }
 
@@ -469,13 +609,92 @@ function buildWeeklyEntry(
       config.includeSources === false
         ? []
         : leadCommits.map((commit) => ({
-            hash: commit.hash.slice(0, 7),
-            subject: commit.subject,
-            committedAt: commit.committedAt,
-            type: commit.type,
-            scope: commit.scope,
-          })),
+          hash: commit.hash.slice(0, 7),
+          subject: commit.subject,
+          committedAt: commit.committedAt,
+          type: commit.type,
+          scope: commit.scope,
+        })),
   };
+}
+
+function getDayKey(isoDate: string): string {
+  const d = new Date(isoDate);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Build a friendly group title for a day's worth of entries. */
+function buildDayTitle(entries: DiscoEntry[]): string {
+  // Collect unique themes across all entries (order by frequency)
+  const themeCounts = new Map<string, number>();
+  for (const e of entries) {
+    for (const t of e.themes) {
+      themeCounts.set(t, (themeCounts.get(t) ?? 0) + 1);
+    }
+  }
+  const topThemes = [...themeCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([t]) => t);
+
+  const hasNew = entries.some((e) => e.kind === 'New');
+  const hasPerf = entries.some((e) => e.kind === 'Performance');
+  const allImprovement = entries.every((e) => e.kind === 'Improvement');
+
+  const areaPhrase =
+    topThemes.length === 1
+      ? topThemes[0]
+      : topThemes.length === 2
+        ? `${topThemes[0]} and ${topThemes[1]}`
+        : `${topThemes[0]}, ${topThemes[1]}, and ${topThemes[2]}`;
+
+  if (hasNew && entries.length === 1) {
+    return entries[0].title;
+  }
+
+  if (hasNew) {
+    return `New capabilities shipped for ${areaPhrase}`;
+  }
+
+  if (hasPerf) {
+    return `${areaPhrase} got faster`;
+  }
+
+  if (allImprovement) {
+    return `${areaPhrase} improved`;
+  }
+
+  return `Updates to ${areaPhrase}`;
+}
+
+/**
+ * For deploy-mode entries, group by calendar day and write a shared
+ * `dayTitle` onto each entry so the frontend can display one heading
+ * per day group.
+ */
+function stampDayTitles(entries: DiscoEntry[]): void {
+  // Group entries by calendar day (in the entry's local offset)
+  const dayMap = new Map<string, DiscoEntry[]>();
+  for (const entry of entries) {
+    const key = getDayKey(entry.shippedAt);
+    const group = dayMap.get(key) ?? [];
+    group.push(entry);
+    dayMap.set(key, group);
+  }
+
+  // Compute and stamp dayTitle onto every entry in each group
+  for (const group of dayMap.values()) {
+    // Deduplicate by title before generating the group label
+    const dedupedTitles = new Set(group.map((e) => e.title.toLowerCase()));
+    const isAllSame = dedupedTitles.size === 1 && group.length > 1;
+
+    // If every entry on this day has the same title, the group title
+    // IS the entry title — no need for a separate label
+    const dayTitle = isAllSame ? group[0].title : buildDayTitle(group);
+    for (const entry of group) {
+      entry.dayTitle = dayTitle;
+    }
+  }
 }
 
 function buildWeeklySummary(themes: string[], commits: GitCommit[]) {

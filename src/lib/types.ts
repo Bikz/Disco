@@ -21,6 +21,7 @@ export interface DiscoEntry {
   kind: DiscoEntryKind;
   themes: string[];
   highlights: DiscoHighlight[];
+  dayTitle?: string;
   sources: DiscoSourceCommit[];
 }
 
