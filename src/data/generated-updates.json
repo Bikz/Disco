@@ -2,16 +2,34 @@
   "product": {
     "name": "DealScan",
     "targetRepo": "../DealScan",
-    "generatedAt": "2026-03-07T22:55:49.818Z"
+    "generatedAt": "2026-03-07T23:04:04.335Z"
   },
   "overview": {
     "entries": 60,
     "commitsConsidered": 240,
-    "customerVisibleCommits": 148,
+    "customerVisibleCommits": 121,
     "shippingIntensity": "loud",
     "mode": "deploy"
   },
   "entries": [
+    {
+      "id": "bc0b47d951543574f06137697534c2a251a3c9a8",
+      "title": "Analysis runs are more reliable",
+      "summary": "DealScan now handles more behind-the-scenes analysis edge cases cleanly. That makes the analysis workflow more dependable when work falls off the happy path.",
+      "shippedAt": "2026-03-07T17:55:45-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard", "Analysis", "Reliability"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "bc0b47d",
+          "subject": "fix(ui): hide internal analysis repair messages and fix raw JSON rendering in prompt cards",
+          "committedAt": "2026-03-07T17:55:45-05:00",
+          "type": "fix",
+          "scope": "ui"
+        }
+      ]
+    },
     {
       "id": "e9d995d039c4313cee19d87eb58f8688dce9cb0f",
       "title": "The changelog is easier to browse",
@@ -135,42 +153,6 @@
           "committedAt": "2026-03-06T17:15:06-05:00",
           "type": "fix",
           "scope": "web"
-        }
-      ]
-    },
-    {
-      "id": "3d7b16e197f95c99ebc1f3fc074f85a63f65762a",
-      "title": "Analysis outputs stay intact during recovery",
-      "summary": "Analysis outputs are now preserved during repair. That means useful progress is less likely to disappear when DealScan needs to repair work in the background.",
-      "shippedAt": "2026-03-06T17:14:43-05:00",
-      "kind": "Improvement",
-      "themes": ["Analysis", "Status", "Reliability"],
-      "highlights": [],
-      "sources": [
-        {
-          "hash": "3d7b16e",
-          "subject": "fix(api): preserve prompt outputs during repair",
-          "committedAt": "2026-03-06T17:14:43-05:00",
-          "type": "fix",
-          "scope": "api"
-        }
-      ]
-    },
-    {
-      "id": "4c259e4c6227487f7e0329287633b03d49fbc1ec",
-      "title": "Recoverable analysis failures can recover automatically",
-      "summary": "DealScan can now auto-repair recoverable analysis failures in the background. That reduces the amount of manual cleanup needed when a run hits a recoverable issue.",
-      "shippedAt": "2026-03-06T16:06:33-05:00",
-      "kind": "New",
-      "themes": ["Analysis", "Status", "Reliability"],
-      "highlights": [],
-      "sources": [
-        {
-          "hash": "4c259e4",
-          "subject": "feat(api): auto-repair recoverable analysis failures",
-          "committedAt": "2026-03-06T16:06:33-05:00",
-          "type": "feat",
-          "scope": "api"
         }
       ]
     },
@@ -338,8 +320,8 @@
     },
     {
       "id": "2c34aa134d3c001d5c929a84567ab4d848882105",
-      "title": "Prompt tile render fallbacks is more resilient",
-      "summary": "Prompt tile render fallbacks is now more resilient in edge cases. That makes the analysis workflow more dependable when work falls off the happy path.",
+      "title": "Prompt tile render fallbacks are more resilient",
+      "summary": "Prompt tile render fallbacks are now more resilient in edge cases. That makes the analysis workflow more dependable when work falls off the happy path.",
       "shippedAt": "2026-03-06T03:15:23-05:00",
       "kind": "Improvement",
       "themes": ["Dashboard", "Analysis", "Reliability"],
@@ -356,8 +338,8 @@
     },
     {
       "id": "3b63379bf62c5ad6c357318a672af489bd3d6e95",
-      "title": "Pipeline selection and sorting behaves more consistently",
-      "summary": "Pipeline selection and sorting behaves more consistently across refreshes and state changes. That makes the deal workflow easier to scan and move through.",
+      "title": "Pipeline selection and sorting behave more consistently",
+      "summary": "Pipeline selection and sorting behave more consistently across refreshes and state changes. That makes the deal workflow easier to scan and move through.",
       "shippedAt": "2026-03-06T03:06:51-05:00",
       "kind": "Improvement",
       "themes": ["Dashboard", "Analysis", "Workflows"],
@@ -428,7 +410,7 @@
     },
     {
       "id": "5e080f58ef1acb756347f0a6b4303648401529c0",
-      "title": "Document context start faster",
+      "title": "Document context starts faster",
       "summary": "DealScan now prewarms and reuses document context before more work begins. That cuts repeated setup overhead and helps larger documents move through analysis faster.",
       "shippedAt": "2026-03-06T01:46:39-05:00",
       "kind": "New",
@@ -476,24 +458,6 @@
           "subject": "fix(api): export explicit gemini model resolver",
           "committedAt": "2026-03-05T20:36:01-05:00",
           "type": "fix",
-          "scope": "api"
-        }
-      ]
-    },
-    {
-      "id": "c796aced8f6eeb6c84ebb3efd8806fe28200598b",
-      "title": "New uploads capability",
-      "summary": "DealScan now brings expose analysis reliability metrics into the document workflow. That expands what you can do inside the document workflow.",
-      "shippedAt": "2026-03-05T20:19:29-05:00",
-      "kind": "New",
-      "themes": ["Uploads", "Analysis", "Status"],
-      "highlights": [],
-      "sources": [
-        {
-          "hash": "c796ace",
-          "subject": "feat(api): expose analysis reliability metrics",
-          "committedAt": "2026-03-05T20:19:29-05:00",
-          "type": "feat",
           "scope": "api"
         }
       ]
@@ -644,8 +608,8 @@
     },
     {
       "id": "13d6b36f5bece328a307db4c05b3fe5ea8e6dbec",
-      "title": "More reliable deal workflow",
-      "summary": "DealScan now smooths out compact dashboard header layout in the deal workflow. That makes the deal workflow easier to scan and move through.",
+      "title": "Dashboard header layout feels tighter",
+      "summary": "Dashboard header layout now uses a more compact layout. That keeps the interface easier to scan without taking useful controls away.",
       "shippedAt": "2026-03-04T01:52:10-05:00",
       "kind": "Improvement",
       "themes": ["Dashboard", "Workflows"],
@@ -680,8 +644,8 @@
     },
     {
       "id": "86b8504e70284cc75f86590d5d5a65142e34fdf1",
-      "title": "Dashboard header and document actions feels smoother",
-      "summary": "The dashboard header and document actions now moves more cleanly from one step to the next. That makes the document workflow easier to scan and move through.",
+      "title": "Dashboard header and document actions feel smoother",
+      "summary": "The dashboard header and document actions now move more cleanly from one step to the next. That makes the document workflow easier to scan and move through.",
       "shippedAt": "2026-03-04T00:49:57-05:00",
       "kind": "Improvement",
       "themes": ["Dashboard", "Uploads", "Workflows"],
@@ -1089,6 +1053,42 @@
           "committedAt": "2026-02-22T18:16:17-05:00",
           "type": "fix",
           "scope": "companies"
+        }
+      ]
+    },
+    {
+      "id": "439893624fd2ecf17414e4e1fd9e20002b6e5389",
+      "title": "Green lint and tests across web/api are back",
+      "summary": "Green lint and tests across web/api are now restored in the product. That makes the dashboard more dependable when work falls off the happy path.",
+      "shippedAt": "2026-02-22T18:05:41-05:00",
+      "kind": "Improvement",
+      "themes": ["Dashboard"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "4398936",
+          "subject": "fix(checks): restore green lint and tests across web/api",
+          "committedAt": "2026-02-22T18:05:41-05:00",
+          "type": "fix",
+          "scope": "checks"
+        }
+      ]
+    },
+    {
+      "id": "3a3b0a5f0118aee981e2b1e8f18a165875e4fc16",
+      "title": "New deal workflow capability",
+      "summary": "DealScan now brings persist ICP template updates and unify dashboard context edits into the deal workflow. That makes the deal workflow easier to scan and move through.",
+      "shippedAt": "2026-02-22T16:30:53-05:00",
+      "kind": "New",
+      "themes": ["Dashboard", "Workflows"],
+      "highlights": [],
+      "sources": [
+        {
+          "hash": "3a3b0a5",
+          "subject": "feat(context): persist icp template updates and unify dashboard context edits",
+          "committedAt": "2026-02-22T16:30:53-05:00",
+          "type": "feat",
+          "scope": "context"
         }
       ]
     }

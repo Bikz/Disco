@@ -58,7 +58,7 @@ const DEFAULT_CONFIG: DiscoConfig = {
   includeSources: true,
   bundling: {
     mode: 'deploy',
-    days: 120,
+    days: 150,
     maxEntries: 36,
   },
 };
@@ -94,8 +94,37 @@ const NON_CUSTOMER_PATH_HINTS = [
 const USER_FACING_REFACTOR_HINTS =
   /(dashboard|layout|navigation|section nav|header|footer|summary|tab|compare|landing|onboarding|upload|chat|auth|status bar|banner|empty state|workflow|deal creation)/i;
 const INTERNAL_SUBJECT_HINTS =
-  /\b(railway|prisma|pgbouncer|telemetry|health checks?|monitoring config|schema refs?|metadata|resolver|verifier|migration|playbook|tracker)\b/i;
+  /\b(railway|prisma|pgbouncer|telemetry|metrics?|monitoring|journey|health checks?|monitoring config|schema refs?|metadata|resolver|verifier|migration|playbook|tracker)\b/i;
 const INTERNAL_PATH_HINTS = ['apps/api/prisma', 'packages/contracts'];
+const EXCLUDED_SUBJECT_HINTS = [
+  /\bdebug(?:ging)?\b/i,
+  /\blogging\b/i,
+  /\bcleanup\b/i,
+  /\binitialize\b/i,
+  /\bimport .+ history\b/i,
+  /\brequirements\.txt\b/i,
+  /\bworker build\b/i,
+  /\btypescript errors?\b/i,
+  /\benvschema\b/i,
+  /\buuid generation\b/i,
+  /\bduplicate files\b/i,
+  /\badmin authorization\b/i,
+  /\brole verification\b/i,
+  /\bstorage bucket\b/i,
+  /\bopenapi\b/i,
+  /\bcors\b/i,
+  /\bhelmet\b/i,
+  /\blocalhost\b/i,
+  /\btypescript\b/i,
+  /\bpython syntax\b/i,
+  /\bdirname\b/i,
+  /\bdb\.py\b/i,
+  /\bworker bucket\b/i,
+  /\bnyc3\b/i,
+  /\btoken fetch\b/i,
+  /\bprompt crud\b/i,
+  /\bapi endpoints?\b/i,
+];
 
 async function main() {
   const config = await loadConfig();
@@ -268,6 +297,14 @@ function isCustomerVisible(commit: GitCommit) {
     return false;
   }
 
+  if (
+    commit.subject.length > 160 ||
+    (commit.subject.match(/\b(?:feat|fix|refactor|chore|docs|test)\(/g) ?? [])
+      .length > 1
+  ) {
+    return false;
+  }
+
   const searchable = `${commit.subject} ${commit.files.join(' ')}`;
 
   if (looksInternal(commit, searchable)) {
@@ -296,6 +333,10 @@ function isCustomerVisible(commit: GitCommit) {
 }
 
 function looksInternal(commit: GitCommit, searchable: string) {
+  if (EXCLUDED_SUBJECT_HINTS.some((hint) => hint.test(commit.subject))) {
+    return true;
+  }
+
   if (
     INTERNAL_SUBJECT_HINTS.test(searchable) &&
     !hasVisibleException(searchable)
@@ -493,8 +534,64 @@ function rewriteSpecificCommit(normalized: string): NarrativeDraft | null {
     build(/^streamline (.+)$/, (match) => {
       const target = humanizeTarget(match[1]);
       return {
-        title: `${target} feels smoother`,
-        changeSentence: `The ${target} now moves more cleanly from one step to the next`,
+        title: `${target} ${chooseFeelVerb(target)} smoother`,
+        changeSentence: `The ${target} now ${chooseMoveVerb(target)} more cleanly from one step to the next`,
+      };
+    }) ??
+    build(/^expose (.+) in (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      const surface = humanizeTarget(match[2]);
+      return {
+        title: `${target} ${chooseShowVerb(target)} up in ${surface}`,
+        changeSentence: `${capitalizeSentence(target)} now ${chooseShowVerb(target)} up in ${surface}`,
+      };
+    }) ??
+    build(/^include (.+) in (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      const surface = humanizeTarget(match[2]);
+      return {
+        title: `${target} ${chooseShowVerb(target)} up in ${surface}`,
+        changeSentence: `${capitalizeSentence(target)} now ${chooseShowVerb(target)} up in ${surface}`,
+      };
+    }) ??
+    build(/^show (.+) in (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      const surface = humanizeTarget(match[2]);
+      return {
+        title: `${target} ${chooseShowVerb(target)} up in ${surface}`,
+        changeSentence: `${capitalizeSentence(target)} now ${chooseShowVerb(target)} up in ${surface}`,
+      };
+    }) ??
+    build(/^link (.+) to (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      const destination = humanizeTarget(match[2]);
+      return {
+        title: `${target} link more directly`,
+        changeSentence: `${capitalizeSentence(target)} now link directly to ${destination}`,
+      };
+    }) ??
+    build(/^deep-link (.+) into (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      const destination = humanizeTarget(match[2]);
+      return {
+        title: `${target} open in context`,
+        changeSentence: `${capitalizeSentence(target)} now deep-link into ${destination}`,
+      };
+    }) ??
+    build(/^auto-scroll (.+) to (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      const destination = humanizeTarget(match[2]);
+      return {
+        title: `${target} scroll straight to ${destination}`,
+        changeSentence: `${capitalizeSentence(target)} now auto-scroll to ${destination}`,
+      };
+    }) ??
+    build(/^prioritize (.+) by (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      const priority = humanizeTarget(match[2]);
+      return {
+        title: `${target} are ranked more clearly`,
+        changeSentence: `${capitalizeSentence(target)} are now prioritized by ${priority}`,
       };
     }) ??
     build(/^clarify (.+)$/, (match) => {
@@ -628,10 +725,19 @@ function rewriteSpecificCommit(normalized: string): NarrativeDraft | null {
     build(/^prewarm and reuse (.+)$/, (match) => {
       const target = humanizeTarget(match[1]);
       return {
-        title: `${target} start faster`,
+        title: `${target} ${chooseStartVerb(target)} faster`,
         changeSentence: `DealScan now prewarms and reuses ${target} before more work begins`,
         impactSentence:
           'That cuts repeated setup overhead and helps larger documents move through analysis faster.',
+      };
+    }) ??
+    build(/^compact (.+)$/, (match) => {
+      const target = humanizeTarget(match[1]);
+      return {
+        title: `${target} feels tighter`,
+        changeSentence: `${capitalizeSentence(target)} now uses a more compact layout`,
+        impactSentence:
+          'That keeps the interface easier to scan without taking useful controls away.',
       };
     }) ??
     build(/^move section nav to right-side scroll rail$/, () => ({
@@ -1185,7 +1291,7 @@ function articleForArea(area: string) {
 }
 
 function chooseBeVerb(value: string) {
-  return /\b(actions|states|tabs|thresholds|tiles|blockers|panels|controls|outputs)\b/.test(
+  return /\b(actions|states|tabs|thresholds|tiles|blockers|panels|controls|outputs|fallbacks)\b/.test(
     value,
   )
     ? 'are'
@@ -1193,7 +1299,7 @@ function chooseBeVerb(value: string) {
 }
 
 function chooseHaveVerb(value: string) {
-  return /\b(actions|states|tabs|thresholds|tiles|blockers|panels|controls|outputs)\b/.test(
+  return /\b(actions|states|tabs|thresholds|tiles|blockers|panels|controls|outputs|fallbacks)\b/.test(
     value,
   )
     ? 'have'
@@ -1201,11 +1307,43 @@ function chooseHaveVerb(value: string) {
 }
 
 function chooseBehaveVerb(value: string) {
-  return /\b(actions|states|tabs|thresholds|tiles|blockers|panels|controls|outputs|exports|sortings)\b/.test(
+  return /\b(actions|states|tabs|thresholds|tiles|blockers|panels|controls|outputs|exports|fallbacks|sorting)\b/.test(
     value,
   )
     ? 'behave'
     : 'behaves';
+}
+
+function chooseFeelVerb(value: string) {
+  return /\b(actions|states|tabs|thresholds|tiles|blockers|panels|controls|outputs|fallbacks|documents)\b/.test(
+    value,
+  )
+    ? 'feel'
+    : 'feels';
+}
+
+function chooseMoveVerb(value: string) {
+  return /\b(actions|states|tabs|thresholds|tiles|blockers|panels|controls|outputs|fallbacks|documents)\b/.test(
+    value,
+  )
+    ? 'move'
+    : 'moves';
+}
+
+function chooseStartVerb(value: string) {
+  return /\b(actions|states|tabs|thresholds|tiles|blockers|panels|controls|outputs|fallbacks|documents|prompts|categories)\b/.test(
+    value,
+  )
+    ? 'start'
+    : 'starts';
+}
+
+function chooseShowVerb(value: string) {
+  return /\b(actions|states|tabs|thresholds|tiles|blockers|panels|controls|outputs|fallbacks|documents|prompts|categories|flags)\b/.test(
+    value,
+  )
+    ? 'show'
+    : 'shows';
 }
 
 function finalizeTitle(value: string) {

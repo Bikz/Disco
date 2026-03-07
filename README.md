@@ -63,7 +63,7 @@ Example:
   "siteUrl": "https://dealscan.io",
   "bundling": {
     "mode": "deploy",
-    "days": 180,
+    "days": 150,
     "maxEntries": 60
   }
 }

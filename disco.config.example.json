@@ -4,7 +4,7 @@
   "siteUrl": "https://your-site.com",
   "bundling": {
     "mode": "deploy",
-    "days": 180,
+    "days": 150,
     "maxEntries": 60
   }
 }
