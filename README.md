@@ -54,6 +54,13 @@ The config now covers:
 - output surfaces
 - review and writeback preferences
 
+Default writeback artifacts:
+
+- `src/data/generated-updates.json` for the public feed
+- `disco.entries.json` as the canonical approved-entry artifact
+- `disco.entries.yaml` as the derived human-friendly mirror
+- `.disco/cloud-state.json` for local Disco Cloud state
+
 ### Environment Variables
 
 AI enrichment:
@@ -94,6 +101,10 @@ For the local Disco Cloud backend prototype, run:
 ```bash
 bun run api
 ```
+
+When a draft is approved through the local API, Disco now persists cloud state,
+regenerates the approved-entry artifacts, rebuilds the public feed, and creates
+a local Git commit on the configured writeback branch.
 
 ## Feed Model
 

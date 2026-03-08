@@ -1,6 +1,10 @@
+export type { CloudSnapshot } from '../core/cloud-store';
 export type {
+  ApprovedDiscoEntry,
+  ApprovedEntriesDocument,
   BundlingMode,
   CloudProject,
+  CloudState,
   DeployEvent,
   DeployMode,
   DeployProvider,
@@ -19,5 +23,6 @@ export type {
   ReviewDecision,
   ReviewMode,
   Workspace,
+  WritebackResult,
   WritebackStrategy,
 } from '../core/types';

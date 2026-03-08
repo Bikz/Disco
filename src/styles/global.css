@@ -467,6 +467,21 @@ select {
   margin-top: 14px;
 }
 
+.writeback-card {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.writeback-card span {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
 .widget-preview strong,
 .review-summary__item strong {
   display: block;

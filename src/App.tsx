@@ -14,7 +14,7 @@ import {
 } from './core/output';
 import { deployProviderCatalog, repoProviderCatalog } from './core/providers';
 import { discoCloudProject, discoFeed } from './data/disco-cloud';
-import type { CloudProject, DiscoFeed } from './lib/types';
+import type { CloudProject, CloudSnapshot, DiscoFeed } from './lib/types';
 
 export default function App() {
   const [feed, setFeed] = useState<DiscoFeed>(discoFeed);
@@ -23,6 +23,7 @@ export default function App() {
     'loading' | 'connected' | 'fallback'
   >('loading');
   const [mutating, setMutating] = useState(false);
+  const [writeback, setWriteback] = useState<CloudSnapshot['writeback']>();
 
   useEffect(() => {
     let cancelled = false;
@@ -36,6 +37,7 @@ export default function App() {
         startTransition(() => {
           setFeed(snapshot.feed);
           setProject(snapshot.project);
+          setWriteback(snapshot.writeback);
           setApiStatus('connected');
         });
       })
@@ -147,6 +149,14 @@ export default function App() {
                 title="Latest draft"
                 detail={latestDraft ? latestDraft.title : 'No pending drafts'}
               />
+              <SignalRow
+                title="Latest publish"
+                detail={
+                  feed.project.publishedAt
+                    ? formatDate(feed.project.publishedAt)
+                    : 'Not published yet'
+                }
+              />
               {latestDraft ? (
                 <button
                   className="control-bar__button control-bar__button--ghost"
@@ -160,6 +170,21 @@ export default function App() {
                 </button>
               ) : null}
             </div>
+            {writeback ? (
+              <div className="writeback-card">
+                <strong>Writeback result</strong>
+                <span>Branch: {writeback.branch}</span>
+                <span>Commit: {writeback.commitSha ?? 'No new commit'}</span>
+                <span>Published: {formatDate(writeback.publishedAt)}</span>
+                <div className="chip-row">
+                  {writeback.writtenPaths.map((entryPath) => (
+                    <span className="theme-chip" key={entryPath}>
+                      {entryPath.split('/').at(-1) ?? entryPath}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </aside>
         </div>
       </section>
@@ -294,15 +319,14 @@ export default function App() {
     </main>
   );
 
-  async function mutate(
-    fn: () => Promise<{ feed: DiscoFeed; project: CloudProject }>,
-  ) {
+  async function mutate(fn: () => Promise<CloudSnapshot>) {
     setMutating(true);
 
     try {
       const snapshot = await fn();
       setFeed(snapshot.feed);
       setProject(snapshot.project);
+      setWriteback(snapshot.writeback);
       setApiStatus('connected');
     } catch {
       setApiStatus('fallback');
