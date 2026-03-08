@@ -906,6 +906,26 @@ select {
   margin-top: 18px;
 }
 
+.hosted-follow-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.hosted-follow-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 7px 11px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
 .hosted-day__header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 220px;

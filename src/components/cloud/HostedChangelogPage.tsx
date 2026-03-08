@@ -8,6 +8,7 @@ export function HostedChangelogPage(props: {
   hosted: HostedSurfaceModel;
 }) {
   const groupedEntries = groupEntriesByDay(props.feed.entries);
+  const followMeta = resolveFollowMeta(props.hosted);
   const primaryDomain =
     props.hosted.publishing.customDomain ??
     (props.hosted.publishing.subdomain
@@ -119,6 +120,20 @@ export function HostedChangelogPage(props: {
           <span className="page-header__eyebrow">Follow</span>
           <h2>{props.hosted.content.follow.label}</h2>
           <p>{props.hosted.content.follow.text}</p>
+          <div className="hosted-follow-meta">
+            {followMeta.subscriberLabel ? (
+              <span className="hosted-follow-pill">
+                {followMeta.subscriberLabel}
+              </span>
+            ) : null}
+            {followMeta.statusLabel ? (
+              <span
+                className={`channel-status-pill channel-status-pill--${followMeta.statusTone}`}
+              >
+                {followMeta.statusLabel}
+              </span>
+            ) : null}
+          </div>
           {props.hosted.content.follow.url ? (
             <a
               className="control-bar__link hosted-follow-card__cta"
@@ -185,4 +200,96 @@ function DomainChip({ label, value }: { label: string; value?: string }) {
       <strong>{value}</strong>
     </div>
   );
+}
+
+function resolveFollowMeta(hosted: HostedSurfaceModel) {
+  const followRecord = hosted.content.follow as unknown as Record<
+    string,
+    unknown
+  >;
+  const subscriberCount = readNumber(followRecord, [
+    'subscriberCount',
+    'followers',
+    'followersCount',
+  ]);
+  const isFollowing = readBoolean(followRecord, [
+    'isFollowing',
+    'following',
+    'isSubscribed',
+    'subscribed',
+  ]);
+  const explicitStatus = readString(followRecord, [
+    'statusLabel',
+    'followStatus',
+    'subscriptionStatus',
+  ]);
+
+  return {
+    statusLabel:
+      explicitStatus ??
+      (isFollowing === undefined
+        ? undefined
+        : isFollowing
+          ? 'Following'
+          : 'Not following'),
+    statusTone:
+      isFollowing === false
+        ? 'draft'
+        : isFollowing === true
+          ? 'live'
+          : 'attention',
+    subscriberLabel:
+      subscriberCount === undefined
+        ? undefined
+        : `${formatCompactNumber(subscriberCount)} subscribers`,
+  };
+}
+
+function readBoolean(
+  record: Record<string, unknown>,
+  keys: string[],
+): boolean | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'boolean') {
+      return value;
+    }
+  }
+
+  return undefined;
+}
+
+function readNumber(
+  record: Record<string, unknown>,
+  keys: string[],
+): number | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return value;
+    }
+  }
+
+  return undefined;
+}
+
+function readString(
+  record: Record<string, unknown>,
+  keys: string[],
+): string | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'string' && value.trim()) {
+      return value;
+    }
+  }
+
+  return undefined;
+}
+
+function formatCompactNumber(value: number) {
+  return new Intl.NumberFormat('en', {
+    notation: 'compact',
+    maximumFractionDigits: value >= 1000 ? 1 : 0,
+  }).format(value);
 }

@@ -18,6 +18,7 @@ export function ProductSurfaces(props: {
   writebackCommitSha?: string;
   writebackMode?: string;
 }) {
+  const followMeta = resolveFollowMeta(props.hostedModel);
   const primaryDomain =
     props.hostedModel.publishing.customDomain ??
     (props.hostedModel.publishing.subdomain
@@ -148,6 +149,12 @@ export function ProductSurfaces(props: {
                     ? primaryDomain
                     : (channel.publishedUrl ?? channel.kind)}
                 </span>
+                {channel.lastPublishedAt ? (
+                  <span>Published {formatDate(channel.lastPublishedAt)}</span>
+                ) : null}
+                {channel.kind === 'hosted-page' && followMeta ? (
+                  <span>{followMeta}</span>
+                ) : null}
               </article>
             ))}
           </div>
@@ -238,4 +245,98 @@ function DomainChip({ label, value }: { label: string; value?: string }) {
 
 function humanizeToken(value: string) {
   return value.replace(/[-_]/g, ' ');
+}
+
+function resolveFollowMeta(hostedModel: HostedSurfaceModel) {
+  const followRecord = hostedModel.content.follow as unknown as Record<
+    string,
+    unknown
+  >;
+  const subscriberCount = readNumber(followRecord, [
+    'subscriberCount',
+    'followers',
+    'followersCount',
+  ]);
+  const isFollowing = readBoolean(followRecord, [
+    'isFollowing',
+    'following',
+    'isSubscribed',
+    'subscribed',
+  ]);
+  const explicitStatus = readString(followRecord, [
+    'statusLabel',
+    'followStatus',
+    'subscriptionStatus',
+  ]);
+
+  if (
+    subscriberCount === undefined &&
+    isFollowing === undefined &&
+    explicitStatus === undefined
+  ) {
+    return undefined;
+  }
+
+  const count =
+    subscriberCount === undefined
+      ? undefined
+      : `${formatCompactNumber(subscriberCount)} subscribers`;
+  const status =
+    explicitStatus ??
+    (isFollowing === undefined
+      ? undefined
+      : isFollowing
+        ? 'Following'
+        : 'Not following');
+
+  return [count, status].filter(Boolean).join(' • ');
+}
+
+function readBoolean(
+  record: Record<string, unknown>,
+  keys: string[],
+): boolean | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'boolean') {
+      return value;
+    }
+  }
+
+  return undefined;
+}
+
+function readNumber(
+  record: Record<string, unknown>,
+  keys: string[],
+): number | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return value;
+    }
+  }
+
+  return undefined;
+}
+
+function readString(
+  record: Record<string, unknown>,
+  keys: string[],
+): string | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'string' && value.trim()) {
+      return value;
+    }
+  }
+
+  return undefined;
+}
+
+function formatCompactNumber(value: number) {
+  return new Intl.NumberFormat('en', {
+    notation: 'compact',
+    maximumFractionDigits: value >= 1000 ? 1 : 0,
+  }).format(value);
 }

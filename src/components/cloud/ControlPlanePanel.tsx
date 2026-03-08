@@ -95,6 +95,11 @@ export function ControlPlanePanel(props: {
     props.hostedModel.publishing.subdomain
       ? `${props.hostedModel.publishing.subdomain}.disco.page`
       : props.hostedPath;
+  const followMeta = resolveHostedFollowMeta(props.hostedModel);
+  const hostedPublishMeta = resolveHostedPublishMeta(
+    props.hostedChannel,
+    primaryDomain,
+  );
 
   return (
     <aside className="hero__panel">
@@ -383,6 +388,10 @@ export function ControlPlanePanel(props: {
               : 'Not published yet'
           }
         />
+        <SignalRow title="Hosted publish" detail={hostedPublishMeta} />
+        {followMeta ? (
+          <SignalRow title="Hosted audience" detail={followMeta} />
+        ) : null}
         {props.latestDraft ? (
           <button
             className="control-bar__button control-bar__button--ghost"
@@ -534,3 +543,113 @@ function normalizeFeaturedLinks(
 }
 
 const FEATURED_LINK_SLOTS = ['primary', 'secondary', 'tertiary'] as const;
+
+function resolveHostedPublishMeta(
+  channel: CloudProject['channels'][number] | undefined,
+  primaryDomain: string,
+) {
+  if (!channel) {
+    return `Preview route on ${primaryDomain}`;
+  }
+
+  const destination = channel.destinationLabel ?? primaryDomain;
+  const publishedAt = channel.lastPublishedAt
+    ? `Published ${formatDate(channel.lastPublishedAt)}`
+    : humanizeToken(channel.publishStatus ?? channel.status);
+
+  return `${publishedAt} • ${destination}`;
+}
+
+function resolveHostedFollowMeta(hostedModel: HostedSurfaceModel) {
+  const followRecord = hostedModel.content.follow as unknown as Record<
+    string,
+    unknown
+  >;
+  const subscriberCount = readNumber(followRecord, [
+    'subscriberCount',
+    'followers',
+    'followersCount',
+  ]);
+  const isFollowing = readBoolean(followRecord, [
+    'isFollowing',
+    'following',
+    'isSubscribed',
+    'subscribed',
+  ]);
+  const explicitStatus = readString(followRecord, [
+    'statusLabel',
+    'followStatus',
+    'subscriptionStatus',
+  ]);
+
+  if (
+    subscriberCount === undefined &&
+    isFollowing === undefined &&
+    explicitStatus === undefined
+  ) {
+    return undefined;
+  }
+
+  const status =
+    explicitStatus ??
+    (isFollowing === undefined
+      ? undefined
+      : isFollowing
+        ? 'Following'
+        : 'Not following');
+  const count =
+    subscriberCount === undefined
+      ? undefined
+      : `${formatCompactNumber(subscriberCount)} subscribers`;
+
+  return [count, status].filter(Boolean).join(' • ');
+}
+
+function readBoolean(
+  record: Record<string, unknown>,
+  keys: string[],
+): boolean | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'boolean') {
+      return value;
+    }
+  }
+
+  return undefined;
+}
+
+function readNumber(
+  record: Record<string, unknown>,
+  keys: string[],
+): number | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return value;
+    }
+  }
+
+  return undefined;
+}
+
+function readString(
+  record: Record<string, unknown>,
+  keys: string[],
+): string | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'string' && value.trim()) {
+      return value;
+    }
+  }
+
+  return undefined;
+}
+
+function formatCompactNumber(value: number) {
+  return new Intl.NumberFormat('en', {
+    notation: 'compact',
+    maximumFractionDigits: value >= 1000 ? 1 : 0,
+  }).format(value);
+}
