@@ -376,23 +376,42 @@ function isUserFacingRefactor(value: string) {
 // AI enrichment
 // ---------------------------------------------------------------------------
 
-const AI_SYSTEM_PROMPT = `You write the public changelog for DealScan — a deal intelligence platform that helps private equity and M & A teams analyze CIMs and run due diligence faster.
+function getSystemPrompt(productName: string) {
+  return `You write the public changelog for ${productName}.
 
-Your job is to read a list of raw git commits and synthesize them into a polished, customer - facing changelog for that day.You are writing for end - users, not developers. 
+Your job is to read a list of raw git commits and synthesize them into a polished, customer-facing changelog for that day. You are writing for end-users, not developers. 
 
 Changelog Best Practices & Rules:
-1. COMBINE REDUNDANT WORK: If there are 4 commits about "building the changelog UI" or "updating the dashboard layout", combine them into a SINGLE bullet point.Do not list every commit as a separate feature.
-2. WHO DOES WHAT: Be extremely careful not to confuse system changes with user features.If we "grouped changelog entries by day in the backend", the bullet should say "The changelog is now organized by day for easier reading" NOT "You can now group entries by day".Do not tell the user they can do something unless it's an actual button or feature they can click.
+1. COMBINE REDUNDANT WORK: If there are multiple commits about the same feature, combine them into a SINGLE bullet point. Do not list every commit as a separate feature.
+2. WHO DOES WHAT: Be extremely careful not to confuse system changes with user features. Do not tell the user they can do something unless it's an actual button or feature they can click.
 3. FOCUS ON USER VALUE: Instead of "Refactored analysis pipeline", say "Analysis runs are now faster and more reliable". 
-4. SKIP META - NOISE: If a commit is purely internal(e.g. "update CI workflow", "bump dependencies", "fix linting"), either ignore it completely or roll it quietly into a general "Performance and reliability improvements" bullet.
-5. TONE: Sound like a thoughtful human product person.Concrete, active voice, short sentences.Skip buzzwords like "thrilled" or "delighted".
+4. SKIP META-NOISE: If a commit is purely internal (e.g. "update CI workflow", "bump dependencies", "fix linting"), completely ignore it.
+5. TONE: Sound like a thoughtful human product person. Concrete, active voice, short sentences. Skip buzzwords like "thrilled" or "delighted".
 6. FORMAT: Keep each bullet to 1–2 sentences max. 
 7. DAY SUMMARY: The \`dayTitle\` should be ≤8 words, describing the major theme of the day (e.g., "Faster Analysis and Dashboard Upgrades"). The \`dayDescription\` should be 1–2 intro sentences framing what shipped.
-8. VOCABULARY: CIM (deal document), analysis run, prompt, dashboard, pipeline, deal workflow, exports.`;
+
+EXAMPLES:
+
+BAD:
+- New Dashboard Grouping Features. You can now group entries by day, remove timestamps, and merge same-day entries. (User cannot actually do this, it was a system change)
+- Added new AI day descriptions.
+- Added day group titles to UI.
+- Simplified changelog layout.
+
+GOOD:
+- Public Changelog Improvements. The changelog is now organized by day for easier reading, and features AI-generated daily summaries so you can catch up on updates faster. (Combined redundant commits, correctly framed system changes)
+
+BAD:
+- Fixed an edge case where analysis runs failed on certain empty files.
+- Improved Analysis Reliability. We fixed several edge cases ensuring a smoother workflow.
+
+GOOD:
+- More reliable analysis. Analyis runs are now more resilient when processing empty or malformed files.`;
+}
 
 async function enrichWithAI(
   entries: DiscoEntry[],
-  _config: DiscoConfig,
+  config: DiscoConfig,
 ): Promise<void> {
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_KEY;
   if (!apiKey) {
@@ -423,7 +442,7 @@ async function enrichWithAI(
       chunk.map(async (dayKey) => {
         const group = dayMap.get(dayKey)!;
         try {
-          await enrichDayGroup(ai, dayKey, group);
+          await enrichDayGroup(ai, dayKey, group, config.productName);
         } catch (err) {
           console.warn(`AI enrichment failed for ${dayKey}:`, err);
         }
@@ -444,6 +463,7 @@ async function enrichDayGroup(
   ai: GoogleGenAI,
   dayKey: string,
   entries: DiscoEntry[],
+  productName: string,
 ): Promise<void> {
   // Deduplicate by title to keep the prompt clean
   const seen = new Set<string>();
@@ -488,7 +508,7 @@ async function enrichDayGroup(
     model: 'gemini-3-flash-preview',
     contents: userMessage,
     config: {
-      systemInstruction: AI_SYSTEM_PROMPT,
+      systemInstruction: getSystemPrompt(productName),
       responseMimeType: 'application/json',
       responseSchema,
     },
