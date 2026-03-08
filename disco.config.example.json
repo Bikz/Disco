@@ -12,7 +12,7 @@
   "filters": {
     "customerPathHints": ["src/app", "src/components", "src/features"],
     "nonCustomerPathHints": ["__tests__", ".github/", "docs/"],
-    "internalPathHints": ["infra/", "packages/contracts"],
+    "internalPathHints": ["infra/", "db/migrations"],
     "excludedSubjectHints": ["\\bdebug(?:ging)?\\b", "\\bmigration\\b"],
     "internalSubjectHints": ["\\b(metrics?|telemetry|schema|playbook)\\b"],
     "userFacingRefactorHints": ["(dashboard|checkout|settings|navigation)"],

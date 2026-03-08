@@ -11,9 +11,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "generate": "bun run ./scripts/generate-updates.ts && bunx @biomejs/biome format --write src/data/generated-updates.json",
-    "generate:dealscan": "bun run ./scripts/generate-updates.ts --repo ../DealScan --mode deploy --days 150 --max-entries 60 && bunx @biomejs/biome format --write src/data/generated-updates.json",
-    "export:dealscan:web": "bun run ./scripts/generate-updates.ts --repo ../DealScan --product-name DealScan --mode deploy --days 150 --max-entries 240 --omit-sources --out ../DealScan/apps/web/src/data/changelog-feed.json && bunx @biomejs/biome format --write ../DealScan/apps/web/src/data/changelog-feed.json"
+    "generate": "bun run ./scripts/generate-updates.ts && bunx @biomejs/biome format --write src/data/generated-updates.json"
   },
   "dependencies": {
     "@google/genai": "^1.44.0",

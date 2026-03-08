@@ -28,7 +28,7 @@ The Disco repo includes:
 
 - a standalone Bun + Vite + React app (currently acting primarily as the engine)
 - a git ingestion and AI-enrichment script at `scripts/generate-updates.ts`
-- a generated feed output, typically written to the target project (e.g., DealScan)
+- a generated feed output that can be written locally or into a neighboring app repo
 
 The rewrite layer uses Gemini to inject personality, avoid buzzwords, and create a cohesive narrative for each day's updates.
 
@@ -50,24 +50,24 @@ Example connecting Disco to an adjacent repository:
 
 ```json
 {
-  "productName": "DealScan",
-  "repoPath": "../DealScan",
-  "siteUrl": "https://dealscan.io",
+  "productName": "Your Product",
+  "repoPath": "../your-product",
+  "siteUrl": "https://your-site.com",
   "webhookUrl": "https://hooks.slack.com/services/...",
   "webhookFormat": "slack",
   "bundling": {
     "mode": "deploy",
-    "days": 3650,
-    "maxEntries": 250
+    "days": 365,
+    "maxEntries": 100
   },
   "filters": {
-    "customerPathHints": ["apps/web/src", "src/features", "src/components"],
+    "customerPathHints": ["src/app", "src/components", "src/features"],
     "nonCustomerPathHints": ["docs/", "__tests__", ".github/"],
-    "internalPathHints": ["apps/api/prisma", "packages/contracts"],
-    "excludedSubjectHints": ["\\bdebug(?:ging)?\\b", "\\bprompt crud\\b"],
+    "internalPathHints": ["infra/", "db/migrations"],
+    "excludedSubjectHints": ["\\bdebug(?:ging)?\\b", "\\bcleanup\\b"],
     "internalSubjectHints": ["\\b(metrics?|schema|migration|telemetry)\\b"],
-    "userFacingRefactorHints": ["(dashboard|upload|chat|auth|navigation)"],
-    "visibleExceptions": ["(dashboard|upload|chat|auth|export)"]
+    "userFacingRefactorHints": ["(dashboard|upload|chat|auth|navigation|checkout)"],
+    "visibleExceptions": ["(dashboard|upload|chat|auth|export|checkout)"]
   }
 }
 ```
@@ -90,11 +90,6 @@ Generate the changelog feed for your configured repo:
 bun run generate
 ```
 
-For DealScan specifically (writes the backfilled feed directly to the web app):
-```bash
-bun run export:dealscan:web
-```
-
 ## How the pipeline works
 
 1. `git log` collects recent commits from the configured repo.
@@ -103,4 +98,4 @@ bun run export:dealscan:web
 4. The `enrichWithAI()` pass batches the day's commits and sends them to Gemini, generating a `dayTitle`, a `dayDescription` intro paragraph, and rewritten bullet points.
 5. The generated feed is written out as JSON.
 6. If configured, Disco also posts a concise Slack or Discord summary via webhook.
-7. The target product (e.g. DealScan's `ChangelogPage.tsx`) imports and renders the resulting JSON feed.
+7. The target product imports and renders the resulting JSON feed.

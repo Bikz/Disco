@@ -94,7 +94,7 @@ interface VisibilityRules {
 
 const DEFAULT_CONFIG: DiscoConfig = {
   productName: 'Disco Demo',
-  repoPath: '../DealScan',
+  repoPath: '../target-repo',
   includeSources: true,
   webhookFormat: 'slack',
   bundling: {
@@ -104,62 +104,58 @@ const DEFAULT_CONFIG: DiscoConfig = {
   },
   filters: {
     customerPathHints: [
-      'apps/web/src',
-      'src/pages',
-      'src/features',
-      'src/routes',
+      'app/',
+      'src/app',
       'src/components',
+      'src/features',
+      'src/pages',
+      'src/routes',
       'src/services',
+      'src/ui',
     ],
     nonCustomerPathHints: [
       '__tests__',
       '.github/',
+      '.storybook/',
+      '.vscode/',
+      'cypress/',
+      'e2e/',
+      'examples/',
+      'fixtures/',
+      'mocks/',
+      'scripts/',
+      'storybook/',
       'playwright',
       'vitest',
-      'fixtures/',
       'migrations/',
       'docs/',
-      'src/pages/admin',
-      'apps/web/src/tests',
     ],
-    internalPathHints: ['apps/api/prisma', 'packages/contracts'],
+    internalPathHints: ['infra/', 'db/migrations', 'generated/contracts'],
     excludedSubjectHints: [
       '\\bdebug(?:ging)?\\b',
       '\\blogging\\b',
       '\\bcleanup\\b',
       '\\binitialize\\b',
       '\\bimport .+ history\\b',
-      '\\brequirements\\.txt\\b',
       '\\bworker build\\b',
       '\\btypescript errors?\\b',
-      '\\benvschema\\b',
       '\\buuid generation\\b',
       '\\bduplicate files\\b',
-      '\\badmin authorization\\b',
-      '\\brole verification\\b',
-      '\\bstorage bucket\\b',
       '\\bopenapi\\b',
       '\\bcors\\b',
       '\\bhelmet\\b',
       '\\blocalhost\\b',
       '\\btypescript\\b',
-      '\\bpython syntax\\b',
-      '\\bdirname\\b',
-      '\\bdb\\.py\\b',
-      '\\bworker bucket\\b',
-      '\\bnyc3\\b',
-      '\\btoken fetch\\b',
-      '\\bprompt crud\\b',
       '\\bapi endpoints?\\b',
     ],
     internalSubjectHints: [
-      '\\b(railway|prisma|pgbouncer|telemetry|metrics?|monitoring|journey|health checks?|monitoring config|schema refs?|metadata|resolver|verifier|migration|playbook|tracker)\\b',
+      '\\b(telemetry|metrics?|monitoring|health checks?|schema|metadata|resolver|verifier|migration|playbook|tracker|infrastructure|observability|database)\\b',
     ],
     userFacingRefactorHints: [
-      '(dashboard|layout|navigation|section nav|header|footer|summary|tab|compare|landing|onboarding|upload|chat|auth|status bar|banner|empty state|workflow|deal creation)',
+      '(dashboard|layout|navigation|header|footer|summary|tab|landing|onboarding|upload|chat|auth|status bar|banner|empty state|workflow|checkout|settings|profile|search)',
     ],
     visibleExceptions: [
-      '(dashboard|upload|document|summary|auth|sign-?in|chat|compare|export|report|redirect|empty state|tab|header|footer|onboarding|company|deal|analysis completion|status bar)',
+      '(dashboard|upload|document|summary|auth|sign-?in|chat|export|report|redirect|empty state|tab|header|footer|onboarding|checkout|settings|search|profile|status bar)',
       'public status',
     ],
   },
@@ -1157,7 +1153,7 @@ function rewriteSpecificCommit(normalized: string): NarrativeDraft | null {
       const target = humanizeTarget(match[1]);
       return {
         title: `${target} ${chooseBeVerb(target)} clearer`,
-        changeSentence: `${capitalizeSentence(target)} ${chooseBeVerb(target)} now clearer when DealScan needs your attention`,
+        changeSentence: `${capitalizeSentence(target)} ${chooseBeVerb(target)} now clearer when the product needs your attention`,
       };
     }) ??
     build(/^improve (.+) readability$/, (match) => {
@@ -1190,14 +1186,14 @@ function rewriteSpecificCommit(normalized: string): NarrativeDraft | null {
         title: `${target} stay intact during recovery`,
         changeSentence: `${capitalizeSentence(target)} ${chooseBeVerb(target)} now preserved during ${context}`,
         impactSentence:
-          'That means useful progress is less likely to disappear when DealScan needs to repair work in the background.',
+          'That means useful progress is less likely to disappear when the product needs to repair work in the background.',
       };
     }) ??
     build(/^auto-repair (.+)$/, (match) => {
       const target = humanizeTarget(match[1]);
       return {
         title: `${target} can recover automatically`,
-        changeSentence: `DealScan can now auto-repair ${target} in the background`,
+        changeSentence: `The product can now auto-repair ${target} in the background`,
         impactSentence:
           'That reduces the amount of manual cleanup needed when a run hits a recoverable issue.',
       };
@@ -1208,7 +1204,7 @@ function rewriteSpecificCommit(normalized: string): NarrativeDraft | null {
         title: `${target} recover cleanly after deploys`,
         changeSentence: `${capitalizeSentence(target)} now recover cleanly after a fresh deploy`,
         impactSentence:
-          'That makes new builds feel less disruptive if you return to DealScan mid-session.',
+          'That makes new builds feel less disruptive if you return to the product mid-session.',
       };
     }) ??
     build(/^recover (.+)$/, (match) => {
@@ -1267,7 +1263,7 @@ function rewriteSpecificCommit(normalized: string): NarrativeDraft | null {
       const target = humanizeTarget(match[1]);
       return {
         title: `${target} run faster`,
-        changeSentence: `DealScan now runs ${target} in parallel instead of serially`,
+        changeSentence: `The product now runs ${target} in parallel instead of serially`,
         impactSentence:
           'That shortens wait times, especially on larger or more demanding analyses.',
       };
@@ -1276,7 +1272,7 @@ function rewriteSpecificCommit(normalized: string): NarrativeDraft | null {
       const target = humanizeTarget(match[1]);
       return {
         title: `${target} now run in parallel`,
-        changeSentence: `DealScan now runs ${target} fully in parallel`,
+        changeSentence: `The product now runs ${target} fully in parallel`,
         impactSentence:
           'That helps analyses finish faster without asking you to change anything about your workflow.',
       };
@@ -1285,7 +1281,7 @@ function rewriteSpecificCommit(normalized: string): NarrativeDraft | null {
       const target = humanizeTarget(match[1]);
       return {
         title: `${target} ${chooseStartVerb(target)} faster`,
-        changeSentence: `DealScan now prewarms and reuses ${target} before more work begins`,
+        changeSentence: `The product now prewarms and reuses ${target} before more work begins`,
         impactSentence:
           'That cuts repeated setup overhead and helps larger documents move through analysis faster.',
       };
@@ -1318,7 +1314,7 @@ function rewriteSpecificCommit(normalized: string): NarrativeDraft | null {
       () => ({
         title: 'Long dashboard tabs are easier to move through',
         changeSentence:
-          'DealScan now adds floating section navigation on multi-section dashboard tabs',
+          'Floating section navigation now appears on multi-section dashboard tabs',
         impactSentence:
           'That gives you a faster way to jump between sections in deeper analyses.',
       }),
@@ -1336,11 +1332,11 @@ function rewriteSpecificCommit(normalized: string): NarrativeDraft | null {
         'Section navigation now appears on multi-section tabs where it adds the most value',
     })) ??
     build(
-      /^implement rendering and empty states for the new 10 dealscan dashboard tabs$/,
+      /^implement rendering and empty states for the new dashboard tabs$/,
       () => ({
         title: 'New dashboard tabs feel complete from day one',
         changeSentence:
-          "DealScan's new dashboard tabs now include both real render states and thoughtful empty states",
+          'New dashboard tabs now include both real render states and thoughtful empty states',
         impactSentence:
           'That makes the dashboard easier to explore even before every section has data.',
       }),
@@ -1350,50 +1346,19 @@ function rewriteSpecificCommit(normalized: string): NarrativeDraft | null {
       changeSentence:
         'The upload flow now supports direct page drag and drop alongside a one-click picker',
       impactSentence:
-        'That makes getting a new document into DealScan feel more immediate.',
+        'That makes getting a new document into the product feel more immediate.',
     })) ??
-    build(/^keep company onboarding to single upload surface$/, () => ({
-      title: 'Company onboarding stays focused',
-      changeSentence:
-        'Company onboarding now keeps document upload in one clear surface instead of scattering the flow',
-      impactSentence:
-        'That makes it easier to understand the next step when you are adding a new deal.',
-    })) ??
-    build(/^stop selection render loop and harden delete cascade$/, () => ({
-      title: 'Company selection feels steadier',
-      changeSentence:
-        'Company selection and deletion flows now behave more predictably behind the scenes',
-      impactSentence:
-        'That reduces frustrating edge-case glitches when you are managing a deal list.',
-    })) ??
-    build(/^auto-open new company upload and add drag and drop cim$/, () => ({
-      title: 'New company uploads start more naturally',
-      changeSentence:
-        'New company uploads now open automatically and support drag-and-drop CIMs',
-      impactSentence:
-        'That shortens the path from creating a deal to getting a document analyzed.',
-    })) ??
-    build(
-      /^make icp template selection optional in deal creation form$/,
-      () => ({
-        title: 'Creating a deal is more flexible',
-        changeSentence:
-          'Deal creation now lets you continue without picking an ICP template upfront',
-        impactSentence:
-          'That gives you a cleaner path through setup when you want to move quickly.',
-      }),
-    ) ??
     build(/^add safe redirect url handling for auth flows$/, () => ({
       title: 'Sign-in handoffs are smoother',
       changeSentence:
         'Sign-in and redirect flows now handle return URLs more safely and consistently',
       impactSentence:
-        'That reduces friction when getting into DealScan and back to the page you intended to open.',
+        'That reduces friction when getting into the product and back to the page you intended to open.',
     })) ??
     build(/^launch public changelog page$/, () => ({
-      title: 'DealScan now has a public changelog',
+      title: 'The product now has a public changelog',
       changeSentence:
-        'DealScan now has a public changelog page for following product improvements over time',
+        'The product now has a public changelog page for following improvements over time',
       impactSentence:
         'That gives customers a clearer view into how the product keeps evolving.',
     })) ??
@@ -1409,34 +1374,6 @@ function rewriteSpecificCommit(normalized: string): NarrativeDraft | null {
       changeSentence: 'The footer status bar is now simpler and easier to scan',
       impactSentence:
         'That keeps lightweight status information visible without adding visual clutter.',
-    })) ??
-    build(/^remove deep research status label from dashboard ui$/, () => ({
-      title: 'The dashboard feels less cluttered',
-      changeSentence:
-        'The dashboard now removes a noisy deep research status label from the main interface',
-      impactSentence:
-        'That keeps attention on the information that matters most during review.',
-    })) ??
-    build(/^remove deep research banner from summary tab$/, () => ({
-      title: 'The summary view is less cluttered',
-      changeSentence:
-        'The summary tab now removes an extra deep research banner',
-      impactSentence:
-        'That makes the top of the dashboard feel cleaner and more focused.',
-    })) ??
-    build(/^hide idle batch actions and backfill deal status$/, () => ({
-      title: 'The pipeline feels less noisy',
-      changeSentence:
-        'Idle batch actions are now hidden and deal status backfills more cleanly',
-      impactSentence:
-        'That keeps pipeline workflows focused on the actions that actually matter right now.',
-    })) ??
-    build(/^replace stale doc jobs references in dashboard state$/, () => ({
-      title: 'Dashboard activity stays more in sync',
-      changeSentence:
-        'The dashboard now keeps document job state fresher after work has moved on',
-      impactSentence:
-        'That reduces stale activity readouts and makes the dashboard easier to trust.',
     }))
   );
 }
@@ -1450,14 +1387,14 @@ function rewriteTechnicalCommit(
       return {
         title: 'Analyses finish faster behind the scenes',
         changeSentence:
-          'DealScan now removes more setup and coordination overhead during analysis runs',
+          'The product now removes more setup and coordination overhead during analysis runs',
       };
     }
 
     return {
       title: 'Analysis runs are more reliable',
       changeSentence:
-        'DealScan now handles more behind-the-scenes analysis edge cases cleanly',
+        'The product now handles more behind-the-scenes analysis edge cases cleanly',
     };
   }
 
@@ -1465,9 +1402,9 @@ function rewriteTechnicalCommit(
     return {
       title: 'Exports are more dependable',
       changeSentence:
-        'DealScan now handles more export edge cases without breaking the output',
+        'The product now handles more export edge cases without breaking the output',
       impactSentence:
-        'That makes it easier to trust and share what comes out of DealScan.',
+        'That makes it easier to trust and share what comes out of the product.',
     };
   }
 
@@ -1475,7 +1412,7 @@ function rewriteTechnicalCommit(
     return {
       title: 'Signing in feels steadier',
       changeSentence:
-        'DealScan now handles more behind-the-scenes sign-in edge cases cleanly',
+        'The product now handles more behind-the-scenes sign-in edge cases cleanly',
     };
   }
 
@@ -1489,7 +1426,7 @@ function rewriteTechnicalCommit(
 
   return {
     title: `More reliable ${headlineForArea(area).toLowerCase()}`,
-    changeSentence: `DealScan now handles more edge cases cleanly in ${articleForArea(area)}`,
+    changeSentence: `The product now handles more edge cases cleanly in ${articleForArea(area)}`,
   };
 }
 
@@ -1505,14 +1442,14 @@ function rewriteGenericCommit(
   if (/^add (.+)$/.test(normalized) || /^implement (.+)$/.test(normalized)) {
     return {
       title: `New: ${target}`,
-      changeSentence: `DealScan now adds ${target}`,
+      changeSentence: `The product now adds ${target}`,
     };
   }
 
   if (/^launch (.+)$/.test(normalized) || /^ship (.+)$/.test(normalized)) {
     return {
       title: `${target} is now live`,
-      changeSentence: `${capitalizeSentence(target)} is now live in DealScan`,
+      changeSentence: `${capitalizeSentence(target)} is now live in the product`,
     };
   }
 
@@ -1558,28 +1495,28 @@ function rewriteGenericCommit(
 
   if (/^support (.+)$/.test(normalized)) {
     return {
-      title: `DealScan now supports ${target}`,
-      changeSentence: `DealScan now supports ${target}`,
+      title: `The product now supports ${target}`,
+      changeSentence: `The product now supports ${target}`,
     };
   }
 
   if (commit.type === 'feat') {
     return {
       title: `New ${headlineForArea(area).toLowerCase()} capability`,
-      changeSentence: `DealScan now brings ${target} into ${articleForArea(area)}`,
+      changeSentence: `The product now brings ${target} into ${articleForArea(area)}`,
     };
   }
 
   if (commit.type === 'perf') {
     return {
       title: `Faster ${headlineForArea(area).toLowerCase()}`,
-      changeSentence: `DealScan now spends less time on ${target} in ${articleForArea(area)}`,
+      changeSentence: `The product now spends less time on ${target} in ${articleForArea(area)}`,
     };
   }
 
   return {
     title: `More reliable ${headlineForArea(area).toLowerCase()}`,
-    changeSentence: `DealScan now smooths out ${target} in ${articleForArea(area)}`,
+    changeSentence: `The product now smooths out ${target} in ${articleForArea(area)}`,
   };
 }
 
@@ -1754,11 +1691,11 @@ function inferImpactSentence(
   normalized: string,
 ) {
   if (/(export|report|csv|download)/.test(normalized)) {
-    return 'That makes it easier to trust and share what comes out of DealScan.';
+    return 'That makes it easier to trust and share what comes out of the product.';
   }
 
   if (/(auth|redirect|sign-?in|readability|contrast)/.test(normalized)) {
-    return 'That reduces friction when getting into DealScan and understanding what to do next.';
+    return 'That reduces friction when getting into the product and understanding what to do next.';
   }
 
   if (
@@ -1786,14 +1723,14 @@ function inferImpactSentence(
   }
 
   if (/(status|monitoring|health|journey)/.test(normalized)) {
-    return 'That gives teams a clearer picture of what is happening across DealScan.';
+    return 'That gives teams a clearer picture of what is happening across the product.';
   }
 
   if (commit.type === 'feat') {
     return `That expands what you can do inside ${articleForArea(area)}.`;
   }
 
-  return 'That makes DealScan feel smoother in everyday use.';
+  return 'That makes the product feel smoother in everyday use.';
 }
 
 function isTechnicalMessage(value: string) {
@@ -1929,7 +1866,6 @@ function ensureSentence(value?: string) {
 
 function restoreProductCasing(value: string) {
   return value
-    .replace(/\bdealscan\b/gi, 'DealScan')
     .replace(/\bjson\b/g, 'JSON')
     .replace(/\bcsv\b/g, 'CSV')
     .replace(/\bcim\b/gi, 'CIM')
