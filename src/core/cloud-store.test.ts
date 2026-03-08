@@ -41,6 +41,22 @@ function createTestState() {
   const config = mergeConfig({
     productName: 'Acme',
     repoPath: '../acme',
+    outputs: {
+      hostedPage: {
+        customDomain: 'updates.acme.test',
+        subdomain: 'acme',
+        hero: {
+          title: 'What shipped in Acme',
+        },
+        branding: {
+          wordmark: 'Acme Cloud',
+          nameTreatment: 'wordmark',
+        },
+      },
+      notifications: {
+        slack: true,
+      },
+    },
     deploy: {
       provider: 'none',
       mode: 'git-only',
@@ -71,13 +87,22 @@ function createTestState() {
   return {
     config,
     feed,
-    state: seedCloudStateFromFeed(feed, createCloudProject(feed)),
+    state: seedCloudStateFromFeed(
+      feed,
+      createCloudProject(feed, undefined, config),
+    ),
   };
 }
 
 describe('cloud-store', () => {
   test('creates drafts, approves the matching review item, and upgrades shipped accuracy', () => {
     let { state } = createTestState();
+    const hostedChannel = state.project.channels.find(
+      (channel) => channel.kind === 'hosted-page',
+    );
+    assert.equal(hostedChannel?.customDomain, 'updates.acme.test');
+    assert.equal(hostedChannel?.brandingOverrides?.wordmark, 'Acme Cloud');
+
     state = createGeneratedDraft(state);
     assert.ok(state.project.drafts.length > 0);
     const generatedDraft = state.project.drafts[0];

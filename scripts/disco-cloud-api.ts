@@ -6,7 +6,7 @@ import {
 import { discoFeed } from '../src/data/disco-cloud';
 
 const config = await loadDiscoConfig();
-const state = await loadCloudState(discoFeed);
+const state = await loadCloudState(discoFeed, process.cwd(), config);
 const server = createDiscoCloudApiServer({
   config,
   initialState: state,

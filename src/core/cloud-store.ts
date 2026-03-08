@@ -21,12 +21,15 @@ export interface CloudSnapshot {
 }
 
 export function createCloudSnapshot(state: CloudState): CloudSnapshot {
+  const hostedChannel = state.project.channels.find(
+    (channel) => channel.kind === 'hosted-page',
+  );
   return {
     feed: state.feed,
     project: state.project,
     approvedEntries: state.approvedEntries,
     writeback: state.lastWriteback,
-    hosted: buildHostedSurfaceModel(state.feed),
+    hosted: buildHostedSurfaceModel(state.feed, undefined, hostedChannel),
     widget: buildWidgetSurfaceModel(state.feed),
   };
 }

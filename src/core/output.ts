@@ -2,9 +2,39 @@ import type {
   DiscoConfig,
   DiscoEntry,
   DiscoFeed,
+  HostedPageNameTreatment,
   ProjectOutputChannel,
   WebhookFormat,
 } from './types';
+
+export interface HostedSurfaceModel {
+  branding: {
+    mark: string;
+    logoUrl?: string;
+    logoAlt: string;
+    wordmark: string;
+    nameTreatment: HostedPageNameTreatment;
+  };
+  hero: {
+    title: string;
+    eyebrow: string;
+    summary: string;
+    logoUrl?: string;
+    logoAlt?: string;
+    wordmark?: string;
+    nameTreatment: HostedPageNameTreatment;
+    displayName: string;
+  };
+  highlights: DiscoEntry[];
+  latestPublishedAt: string;
+  publishing: {
+    status: 'draft' | 'queued' | 'publishing' | 'published' | 'failed';
+    destinationLabel: string;
+    publishedUrl?: string;
+    customDomain?: string;
+    subdomain?: string;
+  };
+}
 
 export function resolveWebhookFormat(
   config: DiscoConfig,
@@ -94,7 +124,7 @@ export function buildHostedSurfaceModel(
   feed: DiscoFeed,
   config?: DiscoConfig,
   channel?: ProjectOutputChannel,
-) {
+): HostedSurfaceModel {
   const hostedPage = config?.outputs?.hostedPage;
   const heroOverrides = channel?.heroOverrides;
   const brandingOverrides = channel?.brandingOverrides;
@@ -113,12 +143,32 @@ export function buildHostedSurfaceModel(
   const publishedUrl =
     channel?.publishedUrl ??
     (customDomain
-      ? `https://${customDomain}`
+      ? normalizeUrl(customDomain)
       : subdomain
         ? `https://${subdomain}.disco.page`
         : feed.project.siteUrl);
 
   return {
+    branding: {
+      mark: buildBrandMark(
+        brandingOverrides?.wordmark ??
+          hostedPage?.branding?.wordmark ??
+          feed.project.name,
+      ),
+      logoUrl: brandingOverrides?.logoUrl ?? hostedPage?.branding?.logoUrl,
+      logoAlt:
+        brandingOverrides?.logoAlt ??
+        hostedPage?.branding?.logoAlt ??
+        `${feed.project.name} logo`,
+      wordmark:
+        brandingOverrides?.wordmark ??
+        hostedPage?.branding?.wordmark ??
+        feed.project.name,
+      nameTreatment:
+        brandingOverrides?.nameTreatment ??
+        hostedPage?.branding?.nameTreatment ??
+        'product-name',
+    },
     hero: {
       title,
       eyebrow,
@@ -185,4 +235,19 @@ function formatWebhookDay(dayKey: string) {
     day: 'numeric',
     year: 'numeric',
   }).format(date);
+}
+
+function buildBrandMark(name: string) {
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+
+  return initials || name.slice(0, 2).toUpperCase();
+}
+
+function normalizeUrl(value: string) {
+  return /^https?:\/\//i.test(value) ? value : `https://${value}`;
 }

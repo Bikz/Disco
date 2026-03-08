@@ -294,7 +294,7 @@ function extractDomain(siteUrl?: string) {
 function resolveHostedUrl(feed: DiscoFeed, config?: DiscoConfig) {
   const hostedPage = config?.outputs?.hostedPage;
   if (hostedPage?.customDomain) {
-    return `https://${hostedPage.customDomain}`;
+    return normalizeUrl(hostedPage.customDomain);
   }
 
   if (hostedPage?.subdomain) {
@@ -302,4 +302,8 @@ function resolveHostedUrl(feed: DiscoFeed, config?: DiscoConfig) {
   }
 
   return feed.project.siteUrl;
+}
+
+function normalizeUrl(value: string) {
+  return /^https?:\/\//i.test(value) ? value : `https://${value}`;
 }

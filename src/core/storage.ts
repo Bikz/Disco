@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { createCloudProject } from './cloud';
-import type { CloudState, DiscoFeed } from './types';
+import type { CloudState, DiscoConfig, DiscoFeed } from './types';
 import { createApprovedEntriesDocument, createCloudState } from './writeback';
 
 const DEFAULT_STATE_PATH = path.join('.disco', 'cloud-state.json');
@@ -10,6 +10,7 @@ const DEFAULT_STATE_PATH = path.join('.disco', 'cloud-state.json');
 export async function loadCloudState(
   seedFeed: DiscoFeed,
   cwd = process.cwd(),
+  config?: DiscoConfig,
 ): Promise<CloudState> {
   const statePath = resolveCloudStatePath(cwd);
 
@@ -18,12 +19,13 @@ export async function loadCloudState(
     return normalizeCloudState(
       JSON.parse(raw) as Partial<CloudState>,
       seedFeed,
+      config,
     );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       return createCloudState(
         seedFeed,
-        createCloudProject(seedFeed),
+        createCloudProject(seedFeed, undefined, config),
         createApprovedEntriesDocument(seedFeed),
       );
     }
@@ -43,7 +45,7 @@ export async function loadCloudState(
 
   return createCloudState(
     seedFeed,
-    createCloudProject(seedFeed),
+    createCloudProject(seedFeed, undefined, config),
     createApprovedEntriesDocument(seedFeed),
   );
 }
@@ -65,10 +67,11 @@ export function resolveCloudStatePath(cwd = process.cwd()) {
 function normalizeCloudState(
   state: Partial<CloudState>,
   seedFeed: DiscoFeed,
+  config?: DiscoConfig,
 ): CloudState {
   return {
     feed: state.feed ?? seedFeed,
-    project: state.project ?? createCloudProject(seedFeed),
+    project: state.project ?? createCloudProject(seedFeed, undefined, config),
     approvedEntries:
       state.approvedEntries ??
       createApprovedEntriesDocument(state.feed ?? seedFeed),

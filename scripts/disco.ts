@@ -78,16 +78,15 @@ async function generateCommand() {
 }
 
 async function previewCommand() {
+  const config = await loadDiscoConfig();
   const feed = await generateUpdates({ skipWebhook: true });
-  const hosted = buildHostedSurfaceModel(feed);
+  const hosted = buildHostedSurfaceModel(feed, config);
   const widget = buildWidgetSurfaceModel(feed);
 
   console.log(`Previewing ${feed.project.name}`);
   console.log(`Hosted: ${hosted.hero.title}`);
   console.log(`Widget entries: ${widget.count}`);
-  console.log(
-    `Output: ${resolveConfiguredOutputPath(await loadDiscoConfig())}`,
-  );
+  console.log(`Output: ${resolveConfiguredOutputPath(config)}`);
 }
 
 async function publishCommand() {
