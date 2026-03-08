@@ -219,6 +219,10 @@ describe('cloud api', () => {
         'Hosted changelog is live',
       );
       assert.equal(
+        editedDraft.project.drafts[0]?.history?.at(-1)?.kind,
+        'edited',
+      );
+      assert.equal(
         updatedHostedPage.hosted.publishing.customDomain,
         'updates.acme.test',
       );

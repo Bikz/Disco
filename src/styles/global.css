@@ -736,6 +736,36 @@ select {
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
+.draft-diff-list,
+.draft-history-list {
+  display: grid;
+  gap: 10px;
+}
+
+.draft-diff-item,
+.draft-history-item {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.draft-diff-item span,
+.draft-history-item__meta {
+  color: var(--muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.draft-history-item p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
 .writeback-card span {
   color: var(--muted);
   font-size: 0.92rem;

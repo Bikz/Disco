@@ -300,6 +300,9 @@ export interface DraftChangelogBatch {
   status: 'draft' | 'needs_review' | 'approved' | 'published';
   reviewMode: ReviewMode;
   editedAt?: string;
+  generatedTitle?: string;
+  generatedEntries?: DiscoEntry[];
+  history?: DraftHistoryEvent[];
   entries: DiscoEntry[];
 }
 
@@ -312,6 +315,14 @@ export interface DraftEntryUpdate {
 export interface DraftBatchUpdate {
   title?: string;
   entries?: DraftEntryUpdate[];
+}
+
+export interface DraftHistoryEvent {
+  id: string;
+  kind: 'generated' | 'edited' | 'approved';
+  actor: string;
+  at: string;
+  summary: string;
 }
 
 export interface PublishedChangelogEntry {

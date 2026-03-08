@@ -226,6 +226,7 @@ describe('cloud-store', () => {
     );
 
     assert.equal(approvedDraft?.status, 'published');
+    assert.equal(approvedDraft?.history?.at(-1)?.kind, 'approved');
     assert.equal(originalDraft?.status, 'needs_review');
     assert.equal(
       state.project.reviewQueue.find(
@@ -434,5 +435,8 @@ describe('cloud-store', () => {
       'Customers can now follow reviewed product updates in one place.',
     );
     assert.ok(updatedDraft?.editedAt);
+    assert.equal(updatedDraft?.generatedTitle, latestDraft.title);
+    assert.equal(updatedDraft?.history?.[0]?.kind, 'generated');
+    assert.equal(updatedDraft?.history?.at(-1)?.kind, 'edited');
   });
 });

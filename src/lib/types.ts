@@ -20,6 +20,7 @@ export type {
   DraftBatchUpdate,
   DraftChangelogBatch,
   DraftEntryUpdate,
+  DraftHistoryEvent,
   HostedPageSettingsUpdate,
   OutputChannelKind,
   Publisher,

@@ -239,6 +239,12 @@ function syncDraftsFromFeed(feed: DiscoFeed, drafts: DraftChangelogBatch[]) {
       );
       return latest ?? entry;
     }),
+    generatedEntries: (draft.generatedEntries ?? []).map((entry) => {
+      const latest = feed.entries.find(
+        (candidate) => candidate.id === entry.id,
+      );
+      return latest ?? entry;
+    }),
   }));
 }
 

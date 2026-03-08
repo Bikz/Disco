@@ -74,6 +74,20 @@ export function createGeneratedDraft(state: CloudState): CloudState {
     shippedAt: candidateEntries[0]?.shippedAt ?? new Date().toISOString(),
     status: 'needs_review',
     reviewMode: state.feed.project.reviewMode,
+    generatedTitle:
+      candidateEntries[0]?.dayTitle ??
+      candidateEntries[0]?.title ??
+      'Fresh shipped changes',
+    generatedEntries: candidateEntries,
+    history: [
+      {
+        id: `event_generated_${Date.now()}`,
+        kind: 'generated',
+        actor: 'Disco Cloud',
+        at: new Date().toISOString(),
+        summary: `Draft generated with ${candidateEntries.length} customer-facing entries.`,
+      },
+    ],
     entries: candidateEntries,
   };
   const reviewDecisionId = getReviewDecisionIdForDraft(draft.id);
@@ -127,6 +141,11 @@ export function updateDraftBatch(
     };
   });
   const editedAt = new Date().toISOString();
+  const diff = summarizeDraftChanges(draft, nextTitle, nextEntries);
+
+  if (!diff.changed) {
+    return state;
+  }
 
   return {
     ...state,
@@ -139,6 +158,16 @@ export function updateDraftBatch(
               title: nextTitle,
               entries: nextEntries,
               editedAt,
+              history: [
+                ...(candidate.history ?? []),
+                {
+                  id: `event_edited_${Date.now()}`,
+                  kind: 'edited',
+                  actor: 'Disco Cloud',
+                  at: editedAt,
+                  summary: diff.summary,
+                },
+              ],
             }
           : candidate,
       ),
@@ -187,6 +216,16 @@ export function approveDraft(state: CloudState, draftId: string): CloudState {
           ? {
               ...candidate,
               status: 'published',
+              history: [
+                ...(candidate.history ?? []),
+                {
+                  id: `event_approved_${Date.now()}`,
+                  kind: 'approved',
+                  actor: 'Disco Cloud',
+                  at: publishedAt,
+                  summary: `Approved and published across ${channelKinds.length} channels.`,
+                },
+              ],
             }
           : candidate,
       ),
@@ -589,4 +628,47 @@ function buildEmailDigestSummary(
   return subscriberCount > 0
     ? `Latest digest was delivered to ${subscriberCount} subscribers.`
     : 'Latest digest was published with no active subscribers.';
+}
+
+function summarizeDraftChanges(
+  draft: DraftChangelogBatch,
+  nextTitle: string,
+  nextEntries: DraftChangelogBatch['entries'],
+) {
+  const titleChanged = nextTitle !== draft.title;
+  let changedEntryCount = 0;
+  let changedSummaryCount = 0;
+
+  for (const nextEntry of nextEntries) {
+    const currentEntry = draft.entries.find(
+      (candidate) => candidate.id === nextEntry.id,
+    );
+    if (!currentEntry) {
+      continue;
+    }
+
+    if (nextEntry.title !== currentEntry.title) {
+      changedEntryCount += 1;
+    }
+
+    if (nextEntry.summary !== currentEntry.summary) {
+      changedSummaryCount += 1;
+    }
+  }
+
+  const parts = [
+    titleChanged ? 'batch title updated' : null,
+    changedEntryCount > 0
+      ? `${changedEntryCount} entry title${changedEntryCount === 1 ? '' : 's'} edited`
+      : null,
+    changedSummaryCount > 0
+      ? `${changedSummaryCount} summar${changedSummaryCount === 1 ? 'y' : 'ies'} edited`
+      : null,
+  ].filter(Boolean);
+
+  return {
+    changed: parts.length > 0,
+    summary:
+      parts.length > 0 ? `Draft refined: ${parts.join(', ')}.` : 'No changes.',
+  };
 }

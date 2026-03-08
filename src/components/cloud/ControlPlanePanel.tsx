@@ -536,6 +536,47 @@ export function ControlPlanePanel(props: {
           </div>
         </form>
       ) : null}
+      {props.latestDraft ? (
+        <div className="writeback-card">
+          <strong>Review history</strong>
+          <div className="draft-diff-list">
+            {summarizeDraftDiff(props.latestDraft).map((item) => (
+              <div className="draft-diff-item" key={item.label}>
+                <span>{item.label}</span>
+                <strong>{item.value}</strong>
+              </div>
+            ))}
+          </div>
+          <div className="draft-history-list">
+            {(props.latestDraft.history ?? []).map((event) => (
+              <div className="draft-history-item" key={event.id}>
+                <span className="draft-history-item__meta">
+                  {humanizeToken(event.kind)} • {formatDate(event.at)}
+                </span>
+                <strong>{event.actor}</strong>
+                <p>{event.summary}</p>
+              </div>
+            ))}
+          </div>
+          {props.project.publishedEntries.length > 0 ? (
+            <div className="draft-history-list">
+              <div className="draft-history-item">
+                <span className="draft-history-item__meta">
+                  Last published output
+                </span>
+                <strong>
+                  {props.project.publishedEntries[0]?.title ??
+                    'Published batch'}
+                </strong>
+                <p>
+                  {props.project.publishedEntries.slice(0, 3).length} recent
+                  published entries are available for comparison.
+                </p>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       <div className="writeback-card">
         <strong>Distribution status</strong>
         {props.project.channels.map((channel) => (
@@ -697,6 +738,39 @@ function normalizeDraftEntries(draft: DraftChangelogBatch | undefined) {
     title: entry.title,
     summary: entry.summary,
   }));
+}
+
+function summarizeDraftDiff(draft: DraftChangelogBatch) {
+  const generatedTitle = draft.generatedTitle ?? draft.title;
+  const generatedEntries = draft.generatedEntries ?? draft.entries;
+  const titleChanged = generatedTitle !== draft.title;
+  const titleEdits = draft.entries.filter((entry) => {
+    const generatedEntry = generatedEntries.find(
+      (candidate) => candidate.id === entry.id,
+    );
+    return generatedEntry && generatedEntry.title !== entry.title;
+  }).length;
+  const summaryEdits = draft.entries.filter((entry) => {
+    const generatedEntry = generatedEntries.find(
+      (candidate) => candidate.id === entry.id,
+    );
+    return generatedEntry && generatedEntry.summary !== entry.summary;
+  }).length;
+
+  return [
+    {
+      label: 'Batch title',
+      value: titleChanged ? 'Edited' : 'Unchanged',
+    },
+    {
+      label: 'Entry titles',
+      value: titleEdits > 0 ? `${titleEdits} edited` : 'Unchanged',
+    },
+    {
+      label: 'Summaries',
+      value: summaryEdits > 0 ? `${summaryEdits} edited` : 'Unchanged',
+    },
+  ];
 }
 
 function resolveHostedPublishMeta(
