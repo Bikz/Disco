@@ -42,6 +42,7 @@ describe('cloud api', () => {
             feedPath: 'output/changelog-feed.json',
             entriesPath: 'output/disco.entries.json',
             entriesYamlPath: 'output/disco.entries.yaml',
+            projectSettingsPath: 'output/disco.project.json',
           },
           review: {
             writebackBranch: 'disco/published-changelog',
@@ -144,6 +145,10 @@ describe('cloud api', () => {
         resolveCloudStatePath(workspace),
         'utf8',
       );
+      const persistedProjectSettings = await readFile(
+        path.join(workspace, 'output/disco.project.json'),
+        'utf8',
+      );
 
       assert.equal(approved.feed.project.publishedAt, publishedAt);
       assert.equal(approved.writeback?.publishedAt, publishedAt);
@@ -176,6 +181,7 @@ describe('cloud api', () => {
       );
       assert.match(persistedState, /"lastWriteback"/);
       assert.match(persistedState, /updates\.acme\.test/);
+      assert.match(persistedProjectSettings, /Acme Launches/);
     } finally {
       await new Promise<void>((resolve, reject) =>
         server.close((error) => (error ? reject(error) : resolve())),

@@ -84,6 +84,7 @@ export const DEFAULT_CONFIG: DiscoConfig = {
     feedPath: 'src/data/generated-updates.json',
     entriesPath: 'disco.entries.json',
     entriesYamlPath: 'disco.entries.yaml',
+    projectSettingsPath: 'disco.project.json',
     hostedPage: {
       enabled: true,
       subdomain: 'disco-demo',
@@ -220,6 +221,18 @@ export function resolveApprovedEntriesYamlPath(
     config.outputs?.entriesYamlPath ??
       DEFAULT_CONFIG.outputs?.entriesYamlPath ??
       'disco.entries.yaml',
+  );
+}
+
+export function resolveProjectSettingsPath(
+  config: DiscoConfig,
+  cwd = process.cwd(),
+) {
+  return path.resolve(
+    cwd,
+    config.outputs?.projectSettingsPath ??
+      DEFAULT_CONFIG.outputs?.projectSettingsPath ??
+      'disco.project.json',
   );
 }
 

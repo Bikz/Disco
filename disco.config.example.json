@@ -41,6 +41,7 @@
     "feedPath": "src/data/generated-updates.json",
     "entriesPath": "disco.entries.json",
     "entriesYamlPath": "disco.entries.yaml",
+    "projectSettingsPath": "disco.project.json",
     "hostedPage": {
       "enabled": true,
       "subdomain": "your-product",

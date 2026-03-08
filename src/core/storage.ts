@@ -2,8 +2,18 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { createCloudProject } from './cloud';
-import type { CloudState, DiscoConfig, DiscoFeed } from './types';
-import { createApprovedEntriesDocument, createCloudState } from './writeback';
+import type {
+  CloudState,
+  DiscoConfig,
+  DiscoFeed,
+  DiscoProjectSettingsDocument,
+} from './types';
+import {
+  applyProjectSettingsDocument,
+  createApprovedEntriesDocument,
+  createCloudState,
+  readProjectSettingsDocument,
+} from './writeback';
 
 const DEFAULT_STATE_PATH = path.join('.disco', 'cloud-state.json');
 
@@ -13,6 +23,13 @@ export async function loadCloudState(
   config?: DiscoConfig,
 ): Promise<CloudState> {
   const statePath = resolveCloudStatePath(cwd);
+  const projectSettings = await readProjectSettingsDocument(
+    config ?? {
+      productName: seedFeed.project.name,
+      repoPath: seedFeed.project.targetRepo,
+    },
+    cwd,
+  );
 
   try {
     const raw = await readFile(statePath, 'utf8');
@@ -20,12 +37,16 @@ export async function loadCloudState(
       JSON.parse(raw) as Partial<CloudState>,
       seedFeed,
       config,
+      projectSettings,
     );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       return createCloudState(
         seedFeed,
-        createCloudProject(seedFeed, undefined, config),
+        applyProjectSettingsDocument(
+          createCloudProject(seedFeed, undefined, config),
+          projectSettings,
+        ),
         createApprovedEntriesDocument(seedFeed),
       );
     }
@@ -45,7 +66,10 @@ export async function loadCloudState(
 
   return createCloudState(
     seedFeed,
-    createCloudProject(seedFeed, undefined, config),
+    applyProjectSettingsDocument(
+      createCloudProject(seedFeed, undefined, config),
+      projectSettings,
+    ),
     createApprovedEntriesDocument(seedFeed),
   );
 }
@@ -68,10 +92,14 @@ function normalizeCloudState(
   state: Partial<CloudState>,
   seedFeed: DiscoFeed,
   config?: DiscoConfig,
+  projectSettings: DiscoProjectSettingsDocument | null = null,
 ): CloudState {
   return {
     feed: state.feed ?? seedFeed,
-    project: state.project ?? createCloudProject(seedFeed, undefined, config),
+    project: applyProjectSettingsDocument(
+      state.project ?? createCloudProject(seedFeed, undefined, config),
+      projectSettings,
+    ),
     approvedEntries:
       state.approvedEntries ??
       createApprovedEntriesDocument(state.feed ?? seedFeed),

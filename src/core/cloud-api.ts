@@ -12,6 +12,7 @@ import {
   syncCloudState,
   updateHostedPageSettings,
 } from './cloud-store';
+import { resolveProjectSettingsPath } from './config';
 import {
   detectDeployProviderFromUrl,
   resolveDeployProvider,
@@ -24,6 +25,13 @@ import type {
   DiscoFeed,
   HostedPageSettingsUpdate,
 } from './types';
+import {
+  commitWriteback,
+  createProjectSettingsDocument,
+  ensureCleanWriteback,
+  ensureWritebackBranch,
+  writeProjectSettingsArtifact,
+} from './writeback';
 
 export interface DiscoCloudApiServerOptions {
   config: DiscoConfig;
@@ -68,13 +76,51 @@ export function createDiscoCloudApiServer(
       request.method === 'POST' &&
       url.pathname === '/api/projects/hosted-page'
     ) {
-      const payload = await readJson(request);
-      state = updateHostedPageSettings(
-        state,
-        coerceHostedSettingsPayload(payload),
-      );
-      await persistState(state);
-      return sendJson(response, 200, createCloudSnapshot(state));
+      try {
+        const payload = await readJson(request);
+        const updatedAt = now();
+        const nextState = updateHostedPageSettings(
+          state,
+          coerceHostedSettingsPayload(payload),
+        );
+        const settingsDocument = createProjectSettingsDocument(
+          nextState.feed,
+          nextState.project,
+          updatedAt,
+        );
+        const settingsPath = resolveProjectSettingsPath(
+          options.config,
+          repoRoot,
+        );
+
+        ensureCleanWriteback(repoRoot, [settingsPath]);
+        ensureWritebackBranch(options.config, repoRoot);
+        const writtenPath = await writeProjectSettingsArtifact(
+          options.config,
+          settingsDocument,
+          repoRoot,
+        );
+        const writeback = commitWriteback(
+          options.config,
+          repoRoot,
+          [writtenPath],
+          updatedAt,
+          'Update Disco hosted page settings',
+        );
+
+        state = {
+          ...nextState,
+          lastWriteback: writeback,
+        };
+        await persistState(state);
+        return sendJson(response, 200, createCloudSnapshot(state));
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : 'Unknown error';
+        return sendJson(response, 400, {
+          error: message,
+        });
+      }
     }
 
     if (request.method === 'POST' && url.pathname === '/api/drafts/generate') {

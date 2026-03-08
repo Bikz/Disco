@@ -12,11 +12,13 @@ import {
   buildFeedFromApprovedEntries,
   commitWriteback,
   createApprovedEntriesDocument,
+  createProjectSettingsDocument,
   ensureCleanWriteback,
   ensureWritebackBranch,
   mergeApprovedEntries,
   toApprovedEntry,
   writeApprovedArtifacts,
+  writeProjectSettingsArtifact,
 } from './writeback';
 
 const baseCommit: RepoCommitRecord = {
@@ -51,6 +53,7 @@ describe('writeback', () => {
         feedPath: 'output/changelog-feed.json',
         entriesPath: 'output/disco.entries.json',
         entriesYamlPath: 'output/disco.entries.yaml',
+        projectSettingsPath: 'output/disco.project.json',
       },
       review: {
         writebackBranch: 'disco/published-changelog',
@@ -91,10 +94,52 @@ describe('writeback', () => {
       ],
     );
     const feed = buildFeedFromApprovedEntries(approved, seedFeed);
+    const project = {
+      id: 'proj_1',
+      name: 'Acme',
+      slug: 'acme',
+      workspace: {
+        id: 'ws_1',
+        name: 'Acme',
+        slug: 'acme',
+        plan: 'growth' as const,
+      },
+      repository: {
+        id: 'repo_1',
+        provider: 'github' as const,
+        owner: 'acme',
+        name: 'app',
+        branch: 'main',
+        status: 'connected' as const,
+      },
+      environments: [],
+      channels: [
+        {
+          id: 'channel_hosted',
+          kind: 'hosted-page' as const,
+          label: 'Hosted changelog',
+          status: 'live' as const,
+          customDomain: 'updates.acme.test',
+          subdomain: 'acme',
+          heroOverrides: {
+            title: 'What shipped in Acme',
+          },
+          brandingOverrides: {
+            wordmark: 'Acme Launches',
+          },
+        },
+      ],
+      drafts: [],
+      publishedEntries: [],
+      reviewQueue: [],
+      overrideRules: [],
+    };
+    const projectSettings = createProjectSettingsDocument(feed, project);
     const managedPaths = [
       path.join(cwd, 'output/changelog-feed.json'),
       path.join(cwd, 'output/disco.entries.json'),
       path.join(cwd, 'output/disco.entries.yaml'),
+      path.join(cwd, 'output/disco.project.json'),
     ];
 
     ensureCleanWriteback(cwd, managedPaths);
@@ -104,6 +149,9 @@ describe('writeback', () => {
       approved,
       feed,
       cwd,
+    );
+    writtenPaths.push(
+      await writeProjectSettingsArtifact(config, projectSettings, cwd),
     );
     const result = commitWriteback(
       config,
@@ -139,6 +187,12 @@ describe('writeback', () => {
     assert.equal(
       runGit(cwd, ['show', 'HEAD:output/disco.entries.json']).includes(
         '"hash": "writeback123456"',
+      ),
+      true,
+    );
+    assert.equal(
+      runGit(cwd, ['show', 'HEAD:output/disco.project.json']).includes(
+        '"customDomain": "updates.acme.test"',
       ),
       true,
     );

@@ -150,6 +150,7 @@ export interface DiscoOutputConfig {
   feedPath?: string;
   entriesPath?: string;
   entriesYamlPath?: string;
+  projectSettingsPath?: string;
 }
 
 export interface DiscoReviewConfig {
@@ -307,6 +308,17 @@ export interface ApprovedEntriesDocument {
   };
   updatedAt: string;
   entries: ApprovedDiscoEntry[];
+}
+
+export interface DiscoProjectSettingsDocument {
+  version: 1;
+  project: {
+    name: string;
+    slug: string;
+    targetRepo: string;
+  };
+  updatedAt: string;
+  hostedPage: HostedPageSettingsUpdate;
 }
 
 export interface WritebackResult {

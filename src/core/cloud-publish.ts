@@ -7,17 +7,20 @@ import {
   resolveApprovedEntriesPath,
   resolveApprovedEntriesYamlPath,
   resolveConfiguredOutputPath,
+  resolveProjectSettingsPath,
 } from './config';
 import type { CloudState, DiscoConfig } from './types';
 import {
   buildFeedFromApprovedEntries,
   commitWriteback,
+  createProjectSettingsDocument,
   ensureCleanWriteback,
   ensureWritebackBranch,
   mergeApprovedEntries,
   readApprovedEntriesDocument,
   toApprovedEntry,
   writeApprovedArtifacts,
+  writeProjectSettingsArtifact,
 } from './writeback';
 
 export interface PublishApprovedDraftResult {
@@ -43,6 +46,7 @@ export async function publishApprovedDraft(
     resolveConfiguredOutputPath(config, repoRoot),
     resolveApprovedEntriesPath(config, repoRoot),
     resolveApprovedEntriesYamlPath(config, repoRoot),
+    resolveProjectSettingsPath(config, repoRoot),
   ];
   ensureCleanWriteback(repoRoot, managedPaths);
   ensureWritebackBranch(config, repoRoot);
@@ -57,11 +61,19 @@ export async function publishApprovedDraft(
   );
   const nextDocument = mergeApprovedEntries(currentDocument, approvedEntries);
   const nextFeed = buildFeedFromApprovedEntries(nextDocument, state.feed);
+  const settingsDocument = createProjectSettingsDocument(
+    nextFeed,
+    state.project,
+    publishedAt,
+  );
   const writtenPaths = await writeApprovedArtifacts(
     config,
     nextDocument,
     nextFeed,
     repoRoot,
+  );
+  writtenPaths.push(
+    await writeProjectSettingsArtifact(config, settingsDocument, repoRoot),
   );
   const writeback = commitWriteback(
     config,

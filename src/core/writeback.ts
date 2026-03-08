@@ -6,6 +6,7 @@ import {
   resolveApprovedEntriesPath,
   resolveApprovedEntriesYamlPath,
   resolveConfiguredOutputPath,
+  resolveProjectSettingsPath,
 } from './config';
 import { inferShippingIntensity } from './generation';
 import { detectRepoProviderFromUrl } from './providers';
@@ -17,6 +18,7 @@ import type {
   DiscoConfig,
   DiscoEntry,
   DiscoFeed,
+  DiscoProjectSettingsDocument,
   WritebackResult,
 } from './types';
 
@@ -48,6 +50,69 @@ export function createCloudState(
       stateVersion: 1,
       lastPublishAt: feed.project.publishedAt,
     },
+  };
+}
+
+export function createProjectSettingsDocument(
+  feed: DiscoFeed,
+  project: CloudProject,
+  updatedAt = feed.project.publishedAt ?? feed.project.generatedAt,
+): DiscoProjectSettingsDocument {
+  const hostedChannel = project.channels.find(
+    (channel) => channel.kind === 'hosted-page',
+  );
+
+  return {
+    version: 1,
+    project: {
+      name: feed.project.name,
+      slug: feed.project.slug,
+      targetRepo: feed.project.targetRepo,
+    },
+    updatedAt,
+    hostedPage: {
+      customDomain: hostedChannel?.customDomain,
+      subdomain: hostedChannel?.subdomain,
+      hero: hostedChannel?.heroOverrides,
+      branding: hostedChannel?.brandingOverrides,
+    },
+  };
+}
+
+export function applyProjectSettingsDocument(
+  project: CloudProject,
+  document: DiscoProjectSettingsDocument | null,
+): CloudProject {
+  if (!document) {
+    return project;
+  }
+
+  return {
+    ...project,
+    channels: project.channels.map((channel) => {
+      if (channel.kind !== 'hosted-page') {
+        return channel;
+      }
+
+      const customDomain = document.hostedPage.customDomain;
+      const subdomain = document.hostedPage.subdomain;
+
+      return {
+        ...channel,
+        customDomain,
+        subdomain,
+        publishedUrl: customDomain
+          ? normalizeUrl(customDomain)
+          : subdomain
+            ? `https://${subdomain}.disco.page`
+            : channel.publishedUrl,
+        destinationLabel:
+          customDomain ??
+          (subdomain ? `${subdomain}.disco.page` : channel.label),
+        heroOverrides: document.hostedPage.hero,
+        brandingOverrides: document.hostedPage.branding,
+      };
+    }),
   };
 }
 
@@ -170,6 +235,16 @@ export async function writeApprovedArtifacts(
   return [entriesPath, entriesYamlPath, feedPath];
 }
 
+export async function writeProjectSettingsArtifact(
+  config: DiscoConfig,
+  document: DiscoProjectSettingsDocument,
+  cwd = process.cwd(),
+) {
+  const settingsPath = resolveProjectSettingsPath(config, cwd);
+  await writeJson(settingsPath, document);
+  return settingsPath;
+}
+
 export function readApprovedEntriesDocument(
   config: DiscoConfig,
   feed: DiscoFeed,
@@ -185,6 +260,23 @@ export function readApprovedEntriesDocument(
       }
 
       return createApprovedEntriesDocument(feed);
+    });
+}
+
+export function readProjectSettingsDocument(
+  config: DiscoConfig,
+  cwd = process.cwd(),
+) {
+  const settingsPath = resolveProjectSettingsPath(config, cwd);
+
+  return readFile(settingsPath, 'utf8')
+    .then((raw) => JSON.parse(raw) as DiscoProjectSettingsDocument)
+    .catch((error) => {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        throw error;
+      }
+
+      return null;
     });
 }
 
@@ -239,6 +331,7 @@ export function commitWriteback(
   repoPath: string,
   writtenPaths: string[],
   publishedAt: string,
+  commitMessage = 'Publish Disco changelog updates',
 ) {
   const branch = config.review?.writebackBranch ?? 'disco/published-changelog';
   const strategy = config.review?.writebackStrategy ?? 'commit';
@@ -263,7 +356,7 @@ export function commitWriteback(
     } satisfies WritebackResult;
   }
 
-  runGit(repoPath, ['commit', '-m', 'Publish Disco changelog updates']);
+  runGit(repoPath, ['commit', '-m', commitMessage]);
   const sha = runGit(repoPath, ['rev-parse', 'HEAD']).trim();
 
   return {
@@ -352,6 +445,10 @@ function buildCommitUrl(config: DiscoConfig, sha: string) {
 
 function normalizeRepositoryUrl(repositoryUrl?: string) {
   return repositoryUrl?.replace(/\.git$/, '');
+}
+
+function normalizeUrl(value: string) {
+  return /^https?:\/\//i.test(value) ? value : `https://${value}`;
 }
 
 function toYaml(value: unknown, indent = 0): string {
