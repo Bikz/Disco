@@ -22,6 +22,7 @@ export interface GenerateUpdatesOptions {
   outputPath?: string;
   publishAt?: string;
   skipWebhook?: boolean;
+  skipEnrichment?: boolean;
 }
 
 export async function generateUpdates(options: GenerateUpdatesOptions = {}) {
@@ -35,7 +36,9 @@ export async function generateUpdates(options: GenerateUpdatesOptions = {}) {
   const entries = bundleCommits(visibleCommits, config);
   const outputPath = options.outputPath ?? resolveOutputPath(config);
 
-  await enrichWithAI(entries, config, outputPath);
+  if (!options.skipEnrichment) {
+    await enrichWithAI(entries, config, outputPath);
+  }
 
   const generatedAt = new Date().toISOString();
   const payload: DiscoFeed = {

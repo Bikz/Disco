@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, test } from 'node:test';
@@ -128,6 +128,22 @@ describe('writeback', () => {
         '"hash": "writeback123456"',
       ),
       true,
+    );
+  });
+
+  test('allows untracked parent directories when they only contain managed writeback files', async () => {
+    const cwd = await mkdtemp(path.join(tmpdir(), 'disco-writeback-'));
+    runGit(cwd, ['init']);
+    runGit(cwd, ['config', 'user.email', 'disco@example.com']);
+    runGit(cwd, ['config', 'user.name', 'Disco']);
+    await writeFile(path.join(cwd, 'README.md'), '# Disco test\n');
+    runGit(cwd, ['add', 'README.md']);
+    runGit(cwd, ['commit', '-m', 'Initial commit']);
+    await mkdir(path.join(cwd, 'output'), { recursive: true });
+    await writeFile(path.join(cwd, 'output', 'changelog-feed.json'), '{}');
+
+    assert.doesNotThrow(() =>
+      ensureCleanWriteback(cwd, [path.join(cwd, 'output/changelog-feed.json')]),
     );
   });
 });

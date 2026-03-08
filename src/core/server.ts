@@ -1,4 +1,5 @@
 export * from './cloud';
+export * from './cloud-publish';
 export * from './cloud-store';
 export * from './enrichment';
 export * from './ingestion';

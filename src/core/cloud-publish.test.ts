@@ -1,0 +1,187 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, test } from 'node:test';
+
+import { generateUpdates } from '../../scripts/generate-updates';
+import {
+  createGeneratedDraft,
+  loadCloudState,
+  loadDiscoConfig,
+  persistCloudState,
+  publishApprovedDraft,
+  resolveCloudStatePath,
+  resolveConfiguredOutputPath,
+} from './server';
+import type { DiscoFeed } from './types';
+
+describe('cloud publish flow', () => {
+  test('runs the local generate to approve writeback flow in a temp workspace', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'disco-e2e-'));
+    const workspace = path.join(root, 'workspace');
+    const targetRepo = path.join(root, 'target-repo');
+    const publishedAt = '2026-03-08T20:00:00.000Z';
+
+    await initRepo(workspace, {
+      '.gitignore': '.disco\n',
+      'README.md': '# Disco workspace\n',
+      'disco.config.json': JSON.stringify(
+        {
+          productName: 'Acme',
+          repoPath: targetRepo,
+          bundling: {
+            mode: 'deploy',
+            days: 30,
+            maxEntries: 12,
+          },
+          deploy: {
+            provider: 'none',
+            mode: 'git-only',
+          },
+          outputs: {
+            feedPath: 'output/changelog-feed.json',
+            entriesPath: 'output/disco.entries.json',
+            entriesYamlPath: 'output/disco.entries.yaml',
+          },
+          review: {
+            writebackBranch: 'disco/published-changelog',
+            writebackStrategy: 'commit',
+          },
+        },
+        null,
+        2,
+      ),
+    });
+
+    await initRepo(targetRepo, {
+      'README.md': '# Target repo\n',
+    });
+    await commitFile(
+      targetRepo,
+      'src/app/changelog/page.tsx',
+      'export const changelogPage = true;\n',
+      'feat: launch hosted changelog page',
+    );
+    await commitFile(
+      targetRepo,
+      'src/components/widget.tsx',
+      'export const widget = "ready";\n',
+      'fix: polish embedded widget state',
+    );
+
+    const config = await loadDiscoConfig(workspace);
+    const outputPath = resolveConfiguredOutputPath(config, workspace);
+    const feed = await generateUpdates({
+      config,
+      outputPath,
+      skipWebhook: true,
+      skipEnrichment: true,
+    });
+
+    assert.ok(feed.entries.length > 0);
+    assert.equal(feed.project.name, 'Acme');
+
+    let state = await loadCloudState(feed, workspace);
+    state = createGeneratedDraft(state);
+    assert.ok(state.project.drafts[0]);
+    await persistCloudState(state, workspace);
+
+    const persistedDraftState = await loadCloudState(feed, workspace);
+    const draft = persistedDraftState.project.drafts[0];
+    assert.ok(draft);
+
+    const result = await publishApprovedDraft(
+      persistedDraftState,
+      config,
+      draft.id,
+      workspace,
+      publishedAt,
+    );
+    await persistCloudState(result.state, workspace);
+
+    const publishedFeed = JSON.parse(
+      await readFile(outputPath, 'utf8'),
+    ) as DiscoFeed;
+    const entriesDocument = JSON.parse(
+      await readFile(path.join(workspace, 'output/disco.entries.json'), 'utf8'),
+    ) as { entries: Array<{ id: string }> };
+    const statePath = resolveCloudStatePath(workspace);
+    const reloadedState = await loadCloudState(result.state.feed, workspace);
+
+    assert.equal(result.snapshot.feed.project.publishedAt, publishedAt);
+    assert.equal(result.state.lastWriteback?.publishedAt, publishedAt);
+    assert.ok(result.state.lastWriteback?.commitSha);
+    assert.equal(publishedFeed.project.publishedAt, publishedAt);
+    assert.equal(entriesDocument.entries.length, publishedFeed.entries.length);
+    assert.equal(
+      reloadedState.lastWriteback?.commitSha,
+      result.state.lastWriteback?.commitSha,
+    );
+    assert.ok(
+      (await readFile(statePath, 'utf8')).includes('disco/published-changelog'),
+    );
+    assert.equal(
+      runGit(workspace, ['branch', '--show-current']).trim(),
+      'disco/published-changelog',
+    );
+    assert.equal(
+      runGit(workspace, ['log', '-1', '--pretty=%s']).trim(),
+      'Publish Disco changelog updates',
+    );
+    assert.equal(
+      runGit(workspace, ['show', '--stat', '--oneline', 'HEAD']).includes(
+        'output/disco.entries.json',
+      ),
+      true,
+    );
+    assert.equal(runGit(workspace, ['status', '--short']).trim(), '');
+  });
+});
+
+async function initRepo(
+  cwd: string,
+  files: Record<string, string>,
+): Promise<void> {
+  runGit(path.dirname(cwd), ['init', cwd]);
+  runGit(cwd, ['config', 'user.email', 'disco@example.com']);
+  runGit(cwd, ['config', 'user.name', 'Disco']);
+
+  for (const [filePath, content] of Object.entries(files)) {
+    await writeRepoFile(cwd, filePath, content);
+  }
+
+  runGit(cwd, ['add', '.']);
+  runGit(cwd, ['commit', '-m', 'Initial commit']);
+}
+
+async function commitFile(
+  cwd: string,
+  filePath: string,
+  content: string,
+  message: string,
+) {
+  await writeRepoFile(cwd, filePath, content);
+  runGit(cwd, ['add', filePath]);
+  runGit(cwd, ['commit', '-m', message]);
+}
+
+async function writeRepoFile(cwd: string, filePath: string, content: string) {
+  const absolutePath = path.join(cwd, filePath);
+  await mkdir(path.dirname(absolutePath), { recursive: true });
+  await writeFile(absolutePath, content, { flag: 'w' });
+}
+
+function runGit(cwd: string, args: string[]) {
+  const result = spawnSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+  });
+
+  if (result.status !== 0) {
+    throw new Error(result.stderr || `git ${args.join(' ')} failed`);
+  }
+
+  return result.stdout;
+}

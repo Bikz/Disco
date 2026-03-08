@@ -192,13 +192,11 @@ export function ensureCleanWriteback(repoPath: string, managedPaths: string[]) {
     .filter(Boolean)
     .map((line) => line.slice(3));
 
+  const managedRelativePaths = managedPaths.map((managedPath) =>
+    normalizeGitPath(path.relative(repoPath, managedPath)),
+  );
   const unrelated = dirty.filter(
-    (entryPath) =>
-      !managedPaths.some(
-        (managedPath) =>
-          path.normalize(entryPath) ===
-          path.normalize(path.relative(repoPath, managedPath)),
-      ),
+    (entryPath) => !isManagedDirtyPath(entryPath, managedRelativePaths),
   );
 
   if (unrelated.length > 0) {
@@ -206,6 +204,22 @@ export function ensureCleanWriteback(repoPath: string, managedPaths: string[]) {
       `Writeback refused because the working tree has unrelated changes: ${unrelated.join(', ')}`,
     );
   }
+}
+
+function isManagedDirtyPath(entryPath: string, managedRelativePaths: string[]) {
+  const normalizedEntryPath = normalizeGitPath(entryPath);
+
+  return managedRelativePaths.some((managedRelativePath) => {
+    if (normalizedEntryPath === managedRelativePath) {
+      return true;
+    }
+
+    if (!normalizedEntryPath.endsWith('/')) {
+      return false;
+    }
+
+    return managedRelativePath.startsWith(normalizedEntryPath);
+  });
 }
 
 export function commitWriteback(
@@ -280,6 +294,10 @@ function runGit(repoPath: string, args: string[]) {
   }
 
   return result.stdout;
+}
+
+function normalizeGitPath(entryPath: string) {
+  return entryPath.replace(/\\/g, '/');
 }
 
 function toYaml(value: unknown, indent = 0): string {

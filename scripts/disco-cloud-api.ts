@@ -5,26 +5,15 @@ import {
 } from 'node:http';
 import type { DeployProviderKind } from '../src/core/server';
 import {
-  approveDraft,
-  buildFeedFromApprovedEntries,
   type CloudState,
-  commitWriteback,
   createCloudSnapshot,
   createGeneratedDraft,
-  ensureCleanWriteback,
-  ensureWritebackBranch,
   ingestDeployEvent,
   loadCloudState,
   loadDiscoConfig,
-  mergeApprovedEntries,
   persistCloudState,
-  readApprovedEntriesDocument,
-  resolveApprovedEntriesPath,
-  resolveApprovedEntriesYamlPath,
-  resolveConfiguredOutputPath,
+  publishApprovedDraft,
   syncCloudState,
-  toApprovedEntry,
-  writeApprovedArtifacts,
 } from '../src/core/server';
 import { discoFeed } from '../src/data/disco-cloud';
 
@@ -60,77 +49,24 @@ const server = createServer(async (request, response) => {
   if (request.method === 'POST' && url.pathname.startsWith('/api/drafts/')) {
     const [, , , draftId, action] = url.pathname.split('/');
     if (action === 'approve' && draftId) {
-      const repoRoot = process.cwd();
-      const managedPaths = [
-        resolveConfiguredOutputPath(config, repoRoot),
-        resolveApprovedEntriesPath(config, repoRoot),
-        resolveApprovedEntriesYamlPath(config, repoRoot),
-      ];
-      ensureCleanWriteback(repoRoot, managedPaths);
-      ensureWritebackBranch(config, repoRoot);
-
-      const draft = state.project.drafts.find(
-        (candidate) => candidate.id === draftId,
-      );
-      if (!draft) {
-        return sendJson(response, 404, {
-          error: `Draft ${draftId} not found.`,
+      try {
+        const result = await publishApprovedDraft(
+          state,
+          config,
+          draftId,
+          process.cwd(),
+        );
+        state = result.state;
+        await persistCloudState(state);
+        return sendJson(response, 200, result.snapshot);
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : 'Unknown error';
+        const status = message.includes('not found') ? 404 : 400;
+        return sendJson(response, status, {
+          error: message,
         });
       }
-
-      const publishedAt = new Date().toISOString();
-      const approvedEntries = draft.entries.map((entry) =>
-        toApprovedEntry(state.feed, draftId, entry, publishedAt),
-      );
-      const currentDocument = await readApprovedEntriesDocument(
-        config,
-        state.feed,
-        repoRoot,
-      );
-      const nextDocument = mergeApprovedEntries(
-        currentDocument,
-        approvedEntries,
-      );
-      const nextFeed = buildFeedFromApprovedEntries(nextDocument, state.feed);
-
-      const writtenPaths = await writeApprovedArtifacts(
-        config,
-        nextDocument,
-        nextFeed,
-        repoRoot,
-      );
-      const writeback = commitWriteback(
-        config,
-        repoRoot,
-        writtenPaths,
-        publishedAt,
-      );
-
-      state = approveDraft(
-        {
-          ...state,
-          feed: nextFeed,
-          approvedEntries: nextDocument,
-        },
-        draftId,
-      );
-      state = {
-        ...state,
-        feed: {
-          ...state.feed,
-          project: {
-            ...state.feed.project,
-            publishedAt,
-          },
-        },
-        lastWriteback: writeback,
-        metadata: {
-          ...state.metadata,
-          lastPublishAt: publishedAt,
-        },
-      };
-      await persistCloudState(state);
-      return sendJson(response, 200, createCloudSnapshot(state));
     }
   }
 
