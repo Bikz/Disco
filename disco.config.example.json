@@ -43,7 +43,19 @@
     "entriesYamlPath": "disco.entries.yaml",
     "hostedPage": {
       "enabled": true,
-      "subdomain": "your-product"
+      "subdomain": "your-product",
+      "customDomain": "updates.your-site.com",
+      "hero": {
+        "eyebrow": "Release notes",
+        "title": "What shipped in Your Product",
+        "summary": "A polished, customer-facing changelog generated from shipped work."
+      },
+      "branding": {
+        "logoUrl": "https://your-site.com/logo-mark.png",
+        "logoAlt": "Your Product logo",
+        "wordmark": "Your Product",
+        "nameTreatment": "logo-lockup"
+      }
     },
     "embed": {
       "enabled": true,

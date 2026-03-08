@@ -6,6 +6,10 @@ export type DeployProviderKind = 'vercel' | 'render' | 'generic' | 'none';
 export type DeployMode = 'webhook' | 'git-only' | 'manual';
 export type ReviewMode = 'app-writeback' | 'repo-only' | 'dashboard-canonical';
 export type WritebackStrategy = 'commit' | 'pull-request';
+export type HostedPageNameTreatment =
+  | 'product-name'
+  | 'wordmark'
+  | 'logo-lockup';
 export type OutputChannelKind =
   | 'hosted-page'
   | 'embed-feed'
@@ -110,12 +114,29 @@ export interface DiscoDeployConfig {
   webhookSecretEnvVar?: string;
 }
 
+export interface DiscoHostedPageHeroConfig {
+  eyebrow?: string;
+  title?: string;
+  summary?: string;
+}
+
+export interface DiscoHostedPageBrandingConfig {
+  logoUrl?: string;
+  logoAlt?: string;
+  wordmark?: string;
+  nameTreatment?: HostedPageNameTreatment;
+}
+
+export interface DiscoHostedPageConfig {
+  enabled?: boolean;
+  subdomain?: string;
+  customDomain?: string;
+  hero?: DiscoHostedPageHeroConfig;
+  branding?: DiscoHostedPageBrandingConfig;
+}
+
 export interface DiscoOutputConfig {
-  hostedPage?: {
-    enabled?: boolean;
-    subdomain?: string;
-    customDomain?: string;
-  };
+  hostedPage?: DiscoHostedPageConfig;
   embed?: {
     enabled?: boolean;
     json?: boolean;
@@ -312,6 +333,21 @@ export interface OverrideRule {
   value: string;
 }
 
+export interface ProjectOutputChannel {
+  id: string;
+  kind: OutputChannelKind;
+  label: string;
+  status: 'live' | 'draft' | 'attention';
+  publishStatus?: 'draft' | 'queued' | 'publishing' | 'published' | 'failed';
+  destinationLabel?: string;
+  publishedUrl?: string;
+  lastPublishedAt?: string;
+  subdomain?: string;
+  customDomain?: string;
+  heroOverrides?: DiscoHostedPageHeroConfig;
+  brandingOverrides?: DiscoHostedPageBrandingConfig;
+}
+
 export interface CloudProject {
   id: string;
   name: string;
@@ -319,12 +355,7 @@ export interface CloudProject {
   workspace: Workspace;
   repository: RepositoryConnection;
   environments: ProjectEnvironment[];
-  channels: Array<{
-    id: string;
-    kind: OutputChannelKind;
-    label: string;
-    status: 'live' | 'draft' | 'attention';
-  }>;
+  channels: ProjectOutputChannel[];
   drafts: DraftChangelogBatch[];
   publishedEntries: PublishedChangelogEntry[];
   reviewQueue: ReviewDecision[];

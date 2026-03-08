@@ -12,6 +12,16 @@ describe('config', () => {
         writebackStrategy: 'commit',
       },
       outputs: {
+        hostedPage: {
+          customDomain: 'updates.acme.test',
+          hero: {
+            title: 'Acme releases',
+          },
+          branding: {
+            nameTreatment: 'wordmark',
+            wordmark: 'Acme Cloud',
+          },
+        },
         notifications: {
           slack: true,
         },
@@ -22,6 +32,14 @@ describe('config', () => {
     assert.equal(config.review?.writebackStrategy, 'commit');
     assert.equal(config.outputs?.notifications?.slack, true);
     assert.equal(config.outputs?.embed?.widget, true);
+    assert.equal(config.outputs?.hostedPage?.customDomain, 'updates.acme.test');
+    assert.equal(config.outputs?.hostedPage?.hero?.title, 'Acme releases');
+    assert.equal(config.outputs?.hostedPage?.hero?.eyebrow, 'Hosted changelog');
+    assert.equal(config.outputs?.hostedPage?.branding?.wordmark, 'Acme Cloud');
+    assert.equal(
+      config.outputs?.hostedPage?.branding?.nameTreatment,
+      'wordmark',
+    );
   });
 
   test('validates incompatible review and deploy settings', () => {

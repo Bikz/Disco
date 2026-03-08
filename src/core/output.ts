@@ -2,6 +2,7 @@ import type {
   DiscoConfig,
   DiscoEntry,
   DiscoFeed,
+  ProjectOutputChannel,
   WebhookFormat,
 } from './types';
 
@@ -89,15 +90,60 @@ export function buildWebhookLines(feed: DiscoFeed, config: DiscoConfig) {
   return lines;
 }
 
-export function buildHostedSurfaceModel(feed: DiscoFeed) {
+export function buildHostedSurfaceModel(
+  feed: DiscoFeed,
+  config?: DiscoConfig,
+  channel?: ProjectOutputChannel,
+) {
+  const hostedPage = config?.outputs?.hostedPage;
+  const heroOverrides = channel?.heroOverrides;
+  const brandingOverrides = channel?.brandingOverrides;
+  const title =
+    heroOverrides?.title ??
+    hostedPage?.hero?.title ??
+    `${feed.project.name} changelog`;
+  const eyebrow =
+    heroOverrides?.eyebrow ?? hostedPage?.hero?.eyebrow ?? 'Hosted changelog';
+  const summary =
+    heroOverrides?.summary ??
+    hostedPage?.hero?.summary ??
+    'A polished, customer-facing changelog powered by Disco Cloud.';
+  const customDomain = channel?.customDomain ?? hostedPage?.customDomain;
+  const subdomain = channel?.subdomain ?? hostedPage?.subdomain;
+  const publishedUrl =
+    channel?.publishedUrl ??
+    (customDomain
+      ? `https://${customDomain}`
+      : subdomain
+        ? `https://${subdomain}.disco.page`
+        : feed.project.siteUrl);
+
   return {
     hero: {
-      title: `${feed.project.name} changelog`,
-      eyebrow: 'Hosted changelog',
-      summary: 'A polished, customer-facing changelog powered by Disco Cloud.',
+      title,
+      eyebrow,
+      summary,
+      logoUrl: brandingOverrides?.logoUrl ?? hostedPage?.branding?.logoUrl,
+      logoAlt: brandingOverrides?.logoAlt ?? hostedPage?.branding?.logoAlt,
+      wordmark: brandingOverrides?.wordmark ?? hostedPage?.branding?.wordmark,
+      nameTreatment:
+        brandingOverrides?.nameTreatment ??
+        hostedPage?.branding?.nameTreatment ??
+        'product-name',
+      displayName:
+        brandingOverrides?.wordmark ??
+        hostedPage?.branding?.wordmark ??
+        feed.project.name,
     },
     highlights: feed.entries.slice(0, 3),
     latestPublishedAt: feed.project.publishedAt ?? feed.project.generatedAt,
+    publishing: {
+      status: channel?.publishStatus ?? 'published',
+      destinationLabel: channel?.destinationLabel ?? 'Hosted changelog',
+      publishedUrl,
+      customDomain,
+      subdomain,
+    },
   };
 }
 

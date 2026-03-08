@@ -1,7 +1,9 @@
 import type {
   CloudProject,
+  DiscoConfig,
   DiscoFeed,
   DraftChangelogBatch,
+  ProjectOutputChannel,
   PublishedChangelogEntry,
   ReviewDecision,
   Workspace,
@@ -30,6 +32,7 @@ export function createCloudWorkspace(
 export function createCloudProject(
   feed: DiscoFeed,
   existingProject?: CloudProject,
+  config?: DiscoConfig,
 ): CloudProject {
   const workspace = createCloudWorkspace(
     feed.project.name,
@@ -73,7 +76,7 @@ export function createCloudProject(
         shippedAccuracy: feed.overview.shippedAccuracy,
       },
     ],
-    channels: existingProject?.channels ?? createDefaultChannels(),
+    channels: existingProject?.channels ?? createDefaultChannels(feed, config),
     drafts,
     publishedEntries,
     reviewQueue,
@@ -85,33 +88,97 @@ export function getReviewDecisionIdForDraft(draftId: string) {
   return `review_for_${draftId}`;
 }
 
-function createDefaultChannels() {
-  return [
+function createDefaultChannels(
+  feed: DiscoFeed,
+  config?: DiscoConfig,
+): ProjectOutputChannel[] {
+  const publishedAt = feed.project.publishedAt ?? feed.project.generatedAt;
+  const hostedPage = config?.outputs?.hostedPage;
+  const hostedUrl = resolveHostedUrl(feed, config);
+  const channels: ProjectOutputChannel[] = [
     {
       id: 'channel_hosted',
-      kind: 'hosted-page' as const,
+      kind: 'hosted-page',
       label: 'Hosted changelog',
-      status: 'live' as const,
+      status: hostedPage?.enabled === false ? 'draft' : 'live',
+      publishStatus: hostedPage?.enabled === false ? 'draft' : 'published',
+      destinationLabel: hostedPage?.customDomain
+        ? hostedPage.customDomain
+        : hostedPage?.subdomain
+          ? `${hostedPage.subdomain}.disco.page`
+          : 'Disco hosted preview',
+      publishedUrl: hostedUrl,
+      lastPublishedAt: hostedPage?.enabled === false ? undefined : publishedAt,
+      subdomain: hostedPage?.subdomain ?? feed.project.slug,
+      customDomain:
+        hostedPage?.customDomain ?? extractDomain(feed.project.siteUrl),
+      heroOverrides: hostedPage?.hero,
+      brandingOverrides: hostedPage?.branding,
     },
     {
       id: 'channel_embed',
-      kind: 'embed-feed' as const,
+      kind: 'embed-feed',
       label: 'Embed feed',
-      status: 'live' as const,
+      status: config?.outputs?.embed?.enabled === false ? 'draft' : 'live',
+      publishStatus:
+        config?.outputs?.embed?.enabled === false ? 'draft' : 'published',
+      destinationLabel:
+        config?.outputs?.embed?.json === false
+          ? 'Embed feed disabled'
+          : 'Product embed feed',
+      lastPublishedAt:
+        config?.outputs?.embed?.enabled === false ? undefined : publishedAt,
     },
     {
       id: 'channel_widget',
-      kind: 'widget' as const,
+      kind: 'widget',
       label: 'Embeddable widget',
-      status: 'draft' as const,
+      status: config?.outputs?.embed?.widget ? 'live' : 'draft',
+      publishStatus: config?.outputs?.embed?.widget ? 'published' : 'draft',
+      destinationLabel: config?.outputs?.embed?.widget
+        ? 'Embeddable widget ready'
+        : 'Widget preview',
+      lastPublishedAt: config?.outputs?.embed?.widget ? publishedAt : undefined,
     },
+  ];
+
+  const notificationChannels = [
     {
       id: 'channel_slack',
       kind: 'slack' as const,
       label: 'Slack digest',
-      status: 'draft' as const,
+      enabled: config?.outputs?.notifications?.slack ?? false,
+      destinationLabel: 'Slack release digest',
+    },
+    {
+      id: 'channel_discord',
+      kind: 'discord' as const,
+      label: 'Discord digest',
+      enabled: config?.outputs?.notifications?.discord ?? false,
+      destinationLabel: 'Discord release digest',
+    },
+    {
+      id: 'channel_email',
+      kind: 'email-digest' as const,
+      label: 'Email digest',
+      enabled: config?.outputs?.notifications?.emailDigest ?? false,
+      destinationLabel: 'Email release digest',
     },
   ];
+
+  for (const channel of notificationChannels) {
+    channels.push({
+      id: channel.id,
+      kind: channel.kind,
+      label: channel.label,
+      status: channel.enabled ? 'live' : 'draft',
+      publishStatus: channel.enabled ? 'published' : 'draft',
+      destinationLabel: channel.destinationLabel,
+      lastPublishedAt: channel.enabled ? publishedAt : undefined,
+    });
+  }
+
+  return channels;
 }
 
 function inferRepositoryOwner(targetRepo: string) {
@@ -210,4 +277,29 @@ function slugify(value: string) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
+}
+
+function extractDomain(siteUrl?: string) {
+  if (!siteUrl) {
+    return undefined;
+  }
+
+  try {
+    return new URL(siteUrl).host;
+  } catch {
+    return undefined;
+  }
+}
+
+function resolveHostedUrl(feed: DiscoFeed, config?: DiscoConfig) {
+  const hostedPage = config?.outputs?.hostedPage;
+  if (hostedPage?.customDomain) {
+    return `https://${hostedPage.customDomain}`;
+  }
+
+  if (hostedPage?.subdomain) {
+    return `https://${hostedPage.subdomain}.disco.page`;
+  }
+
+  return feed.project.siteUrl;
 }

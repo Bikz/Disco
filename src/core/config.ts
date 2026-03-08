@@ -86,6 +86,13 @@ export const DEFAULT_CONFIG: DiscoConfig = {
     entriesYamlPath: 'disco.entries.yaml',
     hostedPage: {
       enabled: true,
+      subdomain: 'disco-demo',
+      hero: {
+        eyebrow: 'Hosted changelog',
+      },
+      branding: {
+        nameTreatment: 'product-name',
+      },
     },
     embed: {
       enabled: true,
@@ -133,6 +140,14 @@ export function mergeConfig(config: Partial<DiscoConfig>): DiscoConfig {
       hostedPage: {
         ...DEFAULT_CONFIG.outputs?.hostedPage,
         ...(config.outputs?.hostedPage ?? {}),
+        hero: {
+          ...DEFAULT_CONFIG.outputs?.hostedPage?.hero,
+          ...(config.outputs?.hostedPage?.hero ?? {}),
+        },
+        branding: {
+          ...DEFAULT_CONFIG.outputs?.hostedPage?.branding,
+          ...(config.outputs?.hostedPage?.branding ?? {}),
+        },
       },
       embed: {
         ...DEFAULT_CONFIG.outputs?.embed,
