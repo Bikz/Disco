@@ -20,7 +20,9 @@ import type {
   DraftReviewerAssignment,
   HostedPageSettingsUpdate,
   OutputChannelKind,
+  ProjectEnvironmentUpdate,
   ProjectOutputChannel,
+  RepositoryConnectionUpdate,
   WritebackResult,
 } from './types';
 
@@ -885,6 +887,76 @@ export function updateProjectSetup(
     project: {
       ...state.project,
       projectSetup,
+    },
+  };
+}
+
+export function updateRepositoryConnection(
+  state: CloudState,
+  updates: RepositoryConnectionUpdate,
+): CloudState {
+  const repository = {
+    ...state.project.repository,
+    provider: updates.provider ?? state.project.repository.provider,
+    owner:
+      normalizeOptionalString(updates.owner) ?? state.project.repository.owner,
+    name:
+      normalizeOptionalString(updates.name) ?? state.project.repository.name,
+    branch:
+      normalizeOptionalString(updates.branch) ??
+      state.project.repository.branch,
+  };
+  const repoConnected =
+    repository.owner.trim().length > 0 &&
+    repository.name.trim().length > 0 &&
+    repository.branch.trim().length > 0;
+
+  return {
+    ...state,
+    project: {
+      ...state.project,
+      repository: {
+        ...repository,
+        status: repoConnected ? 'connected' : 'attention',
+      },
+      projectSetup: {
+        ...state.project.projectSetup,
+        repoConnected,
+        reviewReady: repoConnected || state.project.projectSetup.reviewReady,
+      },
+    },
+  };
+}
+
+export function updateProjectEnvironment(
+  state: CloudState,
+  updates: ProjectEnvironmentUpdate,
+): CloudState {
+  const environmentId = updates.id ?? state.project.environments[0]?.id;
+  const nextProvider =
+    updates.provider ?? state.project.environments[0]?.provider ?? 'none';
+  const deployConfigured = nextProvider !== 'none';
+
+  return {
+    ...state,
+    project: {
+      ...state.project,
+      environments: state.project.environments.map((environment) =>
+        environment.id === environmentId
+          ? {
+              ...environment,
+              name: normalizeOptionalString(updates.name) ?? environment.name,
+              provider: nextProvider,
+              shippedAccuracy: deployConfigured
+                ? 'deploy-correlated'
+                : 'git-inferred',
+            }
+          : environment,
+      ),
+      projectSetup: {
+        ...state.project.projectSetup,
+        deployConfigured,
+      },
     },
   };
 }

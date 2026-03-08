@@ -23,7 +23,9 @@ import {
   unsubscribeSubscriber,
   updateDraftBatch,
   updateHostedPageSettings,
+  updateProjectEnvironment,
   updateProjectSetup,
+  updateRepositoryConnection,
 } from './cloud-store';
 import { resolveProjectSettingsPath } from './config';
 import {
@@ -175,9 +177,14 @@ export function createDiscoCloudApiServer(
         state,
         'project.setup',
         async () => {
+          const payload = await readJson(request);
+          state = updateRepositoryConnection(
+            state,
+            coerceRepositoryPayload(payload),
+          );
           state = updateProjectSetup(state, {
-            repoConnected: true,
-            reviewReady: true,
+            repoConnected: state.project.repository.status === 'connected',
+            reviewReady: state.project.repository.status === 'connected',
           });
           await persistState(state);
           return createCloudSnapshot(state);
@@ -194,8 +201,11 @@ export function createDiscoCloudApiServer(
         state,
         'project.setup',
         async () => {
+          const payload = await readJson(request);
+          state = updateProjectEnvironment(state, coerceDeployPayload(payload));
           state = updateProjectSetup(state, {
-            deployConfigured: true,
+            deployConfigured:
+              state.project.environments[0]?.provider !== 'none',
           });
           await persistState(state);
           return createCloudSnapshot(state);
@@ -670,6 +680,31 @@ function inferDeployProviderKind(
   return config.deploy?.provider ?? 'generic';
 }
 
+function coerceRepositoryPayload(payload: unknown) {
+  if (!isRecord(payload)) {
+    return {};
+  }
+
+  return {
+    provider: isRepoProvider(payload.provider) ? payload.provider : undefined,
+    owner: typeof payload.owner === 'string' ? payload.owner : undefined,
+    name: typeof payload.name === 'string' ? payload.name : undefined,
+    branch: typeof payload.branch === 'string' ? payload.branch : undefined,
+  };
+}
+
+function coerceDeployPayload(payload: unknown) {
+  if (!isRecord(payload)) {
+    return {};
+  }
+
+  return {
+    id: typeof payload.id === 'string' ? payload.id : undefined,
+    name: typeof payload.name === 'string' ? payload.name : undefined,
+    provider: isDeployProvider(payload.provider) ? payload.provider : undefined,
+  };
+}
+
 function isAnalyticsKind(
   value: string,
 ): value is CloudState['analyticsEvents'][number]['kind'] {
@@ -700,6 +735,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function looksLikeEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+function isRepoProvider(
+  value: unknown,
+): value is CloudState['project']['repository']['provider'] {
+  return value === 'github' || value === 'gitlab' || value === 'local';
+}
+
+function isDeployProvider(
+  value: unknown,
+): value is CloudState['project']['environments'][number]['provider'] {
+  return (
+    value === 'vercel' ||
+    value === 'render' ||
+    value === 'generic' ||
+    value === 'none'
+  );
 }
 
 function coerceHostedSettingsPayload(

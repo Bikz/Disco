@@ -27,13 +27,17 @@ import {
   syncCloudState,
   unsubscribeSubscriber,
   updateDraftBatch,
+  updateProjectEnvironment,
   updateProjectSetup,
+  updateRepositoryConnection,
 } from '../src/core/cloud-store';
 import type {
   ChannelDeliveryRecord,
   CloudState,
   CloudViewerContext,
   OutputChannelKind,
+  ProjectEnvironmentUpdate,
+  RepositoryConnectionUpdate,
 } from '../src/core/types';
 
 const query = queryGeneric;
@@ -395,6 +399,70 @@ export const createProject = mutation({
         slug: args.slug?.trim() ? args.slug : state.project.slug,
       },
     })),
+});
+
+export const updateRepository = mutation({
+  args: {
+    ...scopeArgs,
+    provider: v.optional(
+      v.union(v.literal('github'), v.literal('gitlab'), v.literal('local')),
+    ),
+    owner: v.optional(v.string()),
+    name: v.optional(v.string()),
+    branch: v.optional(v.string()),
+  },
+  handler: async (
+    ctx: GenericMutationCtx<AnyDataModel>,
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      provider?: RepositoryConnectionUpdate['provider'];
+      owner?: string;
+      name?: string;
+      branch?: string;
+    },
+  ) =>
+    mutateStateWithCapability(ctx, args, 'project.setup', (state) =>
+      updateRepositoryConnection(state, {
+        provider: args.provider,
+        owner: args.owner,
+        name: args.name,
+        branch: args.branch,
+      }),
+    ),
+});
+
+export const updateDeploy = mutation({
+  args: {
+    ...scopeArgs,
+    id: v.optional(v.string()),
+    name: v.optional(v.string()),
+    provider: v.optional(
+      v.union(
+        v.literal('vercel'),
+        v.literal('render'),
+        v.literal('generic'),
+        v.literal('none'),
+      ),
+    ),
+  },
+  handler: async (
+    ctx: GenericMutationCtx<AnyDataModel>,
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      id?: string;
+      name?: string;
+      provider?: ProjectEnvironmentUpdate['provider'];
+    },
+  ) =>
+    mutateStateWithCapability(ctx, args, 'project.setup', (state) =>
+      updateProjectEnvironment(state, {
+        id: args.id,
+        name: args.name,
+        provider: args.provider,
+      }),
+    ),
 });
 
 export const markRepositoryConnected = mutation({

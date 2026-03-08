@@ -7,12 +7,14 @@
 - Hosted changelog page and dashboard foundation exist.
 - Convex is now a real hosted state path instead of only scaffolding.
 - Hosted Cloud state now carries workspace, project, and viewer context instead of assuming a singleton product shell.
+- Repository and deploy setup are now editable onboarding surfaces instead of status-only placeholders.
 
 ## Partial
 
 - User identity exists in types/schema and view context, but is not yet authenticated.
 - Review actions are scoped to a project/workspace context, but not yet bound to a real hosted auth session.
 - Hosted project selection is now first-class, and role-aware authorization is in place, but identity is still seeded rather than authenticated.
+- Channel setup still relies on milestone confirmation instead of fully editable destination configuration.
 
 ## Missing
 

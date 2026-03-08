@@ -402,16 +402,38 @@ describe('cloud api', () => {
 
       await requestJson<CloudSnapshot>(
         `${harness.baseUrl}/api/projects/${harness.state.project.id}/repository`,
-        { method: 'POST' },
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            provider: 'github',
+            owner: 'acme',
+            name: 'platform',
+            branch: 'trunk',
+          }),
+        },
       );
       await requestJson<CloudSnapshot>(
         `${harness.baseUrl}/api/projects/${harness.state.project.id}/deploy`,
-        { method: 'POST' },
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            provider: 'render',
+            name: 'Production',
+          }),
+        },
       );
       const setup = await requestJson<CloudSnapshot>(
         `${harness.baseUrl}/api/projects/${harness.state.project.id}/channels`,
         { method: 'POST' },
       );
+      assert.equal(setup.project.repository.provider, 'github');
+      assert.equal(setup.project.repository.owner, 'acme');
+      assert.equal(setup.project.repository.name, 'platform');
+      assert.equal(setup.project.repository.branch, 'trunk');
+      assert.equal(setup.project.environments[0]?.provider, 'render');
+      assert.equal(setup.project.environments[0]?.name, 'Production');
       assert.deepEqual(setup.project.projectSetup, {
         repoConnected: true,
         deployConfigured: true,

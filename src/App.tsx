@@ -1,6 +1,7 @@
 import { ControlPlanePanel } from './components/cloud/ControlPlanePanel';
 import { HostedChangelogPage } from './components/cloud/HostedChangelogPage';
 import { ProductSurfaces } from './components/cloud/ProductSurfaces';
+import { ProjectSetupPanel } from './components/cloud/ProjectSetupPanel';
 import { useDiscoCloudRuntime } from './components/providers/DiscoCloudProvider';
 import { UpdateCard } from './components/UpdateCard';
 import {
@@ -36,8 +37,10 @@ export default function App() {
     syncProject,
     unsubscribeSubscriber,
     updateDraft,
+    updateDeploySettings,
     updateHostedSettings,
     updateProjectIdentity,
+    updateRepositorySettings,
     writeback,
   } = useCloudProject();
   const pathname =
@@ -177,6 +180,17 @@ export default function App() {
         writebackCommitSha={writeback?.commitSha}
         writebackMode={writebackMode}
         widgetCount={widgetModel.count}
+      />
+
+      <ProjectSetupPanel
+        mutating={mutating}
+        onMarkChannelsConfigured={markChannelsConfigured}
+        onMarkDeployConfigured={markDeployConfigured}
+        onMarkRepositoryConnected={markRepositoryConnected}
+        onUpdateDeploySettings={updateDeploySettings}
+        onUpdateRepositorySettings={updateRepositorySettings}
+        project={project}
+        viewer={viewer}
       />
 
       <section className="timeline">

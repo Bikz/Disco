@@ -19,9 +19,11 @@ import {
   subscribeToCloudProject,
   syncCloudProject,
   unsubscribeCloudSubscriber,
+  updateCloudDeploy,
   updateCloudDraft,
   updateCloudDraftReviewers,
   updateCloudHostedPageSettings,
+  updateCloudRepository,
 } from '../core/cloud-client';
 import { discoCloudProject, discoFeed } from '../data/disco-cloud';
 import type {
@@ -31,6 +33,8 @@ import type {
   DiscoFeed,
   DraftBatchUpdate,
   HostedPageSettingsUpdate,
+  ProjectEnvironmentUpdate,
+  RepositoryConnectionUpdate,
 } from '../lib/types';
 
 export function useLocalCloudProject() {
@@ -111,8 +115,10 @@ export function useLocalCloudProject() {
     syncProject,
     unsubscribeSubscriber,
     updateDraft,
+    updateDeploySettings,
     updateHostedSettings,
     updateProjectIdentity,
+    updateRepositorySettings,
     selectProject,
   };
 
@@ -241,6 +247,16 @@ export function useLocalCloudProject() {
   }) {
     assertCanPerform(viewer.membership.role, 'project.identity');
     await mutate(() => createCloudProject(payload));
+  }
+
+  async function updateRepositorySettings(payload: RepositoryConnectionUpdate) {
+    assertCanPerform(viewer.membership.role, 'project.setup');
+    await mutate(() => updateCloudRepository(project.id, payload));
+  }
+
+  async function updateDeploySettings(payload: ProjectEnvironmentUpdate) {
+    assertCanPerform(viewer.membership.role, 'project.setup');
+    await mutate(() => updateCloudDeploy(project.id, payload));
   }
 
   async function markRepositoryConnected() {

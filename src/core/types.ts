@@ -339,6 +339,19 @@ export interface RepositoryConnection {
   status: 'connected' | 'syncing' | 'attention';
 }
 
+export interface RepositoryConnectionUpdate {
+  provider?: RepoProviderKind;
+  owner?: string;
+  name?: string;
+  branch?: string;
+}
+
+export interface ProjectEnvironmentUpdate {
+  id?: string;
+  name?: string;
+  provider?: DeployProviderKind;
+}
+
 export interface DraftChangelogBatch {
   id: string;
   title: string;

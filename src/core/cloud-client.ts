@@ -3,6 +3,8 @@ import type {
   DeployEvent,
   DraftBatchUpdate,
   HostedPageSettingsUpdate,
+  ProjectEnvironmentUpdate,
+  RepositoryConnectionUpdate,
 } from './types';
 
 const baseUrl = import.meta.env.VITE_DISCO_API_URL ?? 'http://localhost:8787';
@@ -179,9 +181,29 @@ export async function connectCloudRepository(projectId: string) {
   });
 }
 
+export async function updateCloudRepository(
+  projectId: string,
+  payload: RepositoryConnectionUpdate,
+) {
+  return request<CloudSnapshot>(`/api/projects/${projectId}/repository`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function configureCloudDeploy(projectId: string) {
   return request<CloudSnapshot>(`/api/projects/${projectId}/deploy`, {
     method: 'POST',
+  });
+}
+
+export async function updateCloudDeploy(
+  projectId: string,
+  payload: ProjectEnvironmentUpdate,
+) {
+  return request<CloudSnapshot>(`/api/projects/${projectId}/deploy`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
   });
 }
 

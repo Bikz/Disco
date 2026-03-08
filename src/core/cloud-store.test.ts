@@ -19,7 +19,9 @@ import {
   unsubscribeSubscriber,
   updateDraftBatch,
   updateHostedPageSettings,
+  updateProjectEnvironment,
   updateProjectSetup,
+  updateRepositoryConnection,
 } from './cloud-store';
 import { mergeConfig } from './config';
 import { bundleCommits } from './generation';
@@ -674,6 +676,31 @@ describe('cloud-store', () => {
       reviewReady: true,
       publishReady: true,
     });
+  });
+
+  test('updates repository and deploy settings for onboarding flows', () => {
+    const { state } = createTestState();
+
+    const withRepository = updateRepositoryConnection(state, {
+      provider: 'github',
+      owner: 'acme',
+      name: 'platform',
+      branch: 'trunk',
+    });
+    const withDeploy = updateProjectEnvironment(withRepository, {
+      provider: 'render',
+      name: 'Production',
+    });
+
+    assert.equal(withDeploy.project.repository.provider, 'github');
+    assert.equal(withDeploy.project.repository.owner, 'acme');
+    assert.equal(withDeploy.project.repository.name, 'platform');
+    assert.equal(withDeploy.project.repository.branch, 'trunk');
+    assert.equal(withDeploy.project.repository.status, 'connected');
+    assert.equal(withDeploy.project.projectSetup.repoConnected, true);
+    assert.equal(withDeploy.project.environments[0]?.provider, 'render');
+    assert.equal(withDeploy.project.environments[0]?.name, 'Production');
+    assert.equal(withDeploy.project.projectSetup.deployConfigured, true);
   });
 
   test('aggregates analytics for subscriptions and deliveries', () => {

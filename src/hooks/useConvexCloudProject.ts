@@ -28,6 +28,8 @@ import type {
   DiscoFeed,
   DraftBatchUpdate,
   HostedPageSettingsUpdate,
+  ProjectEnvironmentUpdate,
+  RepositoryConnectionUpdate,
 } from '../lib/types';
 
 type CloudQueryRef<
@@ -140,6 +142,27 @@ const convexFns = {
     },
     CloudSnapshot
   >,
+  updateRepository: 'cloud:updateRepository' as unknown as CloudMutationRef<
+    {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      provider?: RepositoryConnectionUpdate['provider'];
+      owner?: string;
+      name?: string;
+      branch?: string;
+    },
+    CloudSnapshot
+  >,
+  updateDeploy: 'cloud:updateDeploy' as unknown as CloudMutationRef<
+    {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      id?: string;
+      name?: string;
+      provider?: ProjectEnvironmentUpdate['provider'];
+    },
+    CloudSnapshot
+  >,
   markRepositoryConnected:
     'cloud:markRepositoryConnected' as unknown as CloudMutationRef<
       { workspaceSlug?: string; projectSlug?: string },
@@ -212,6 +235,8 @@ export function useConvexCloudProject() {
   const unsubscribeMutation = useMutation(convexFns.unsubscribe);
   const recordEventMutation = useMutation(convexFns.recordEvent);
   const createProjectMutation = useMutation(convexFns.createProject);
+  const updateRepositoryMutation = useMutation(convexFns.updateRepository);
+  const updateDeployMutation = useMutation(convexFns.updateDeploy);
   const markRepositoryConnectedMutation = useMutation(
     convexFns.markRepositoryConnected,
   );
@@ -313,7 +338,9 @@ export function useConvexCloudProject() {
     unsubscribeSubscriber,
     updateDraft,
     updateHostedSettings,
+    updateDeploySettings,
     updateProjectIdentity,
+    updateRepositorySettings,
     selectProject,
   };
 
@@ -493,6 +520,16 @@ export function useConvexCloudProject() {
       'project.identity',
     );
     await mutate(() => createProjectMutation({ ...scope, ...payload }));
+  }
+
+  async function updateRepositorySettings(payload: RepositoryConnectionUpdate) {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.setup');
+    await mutate(() => updateRepositoryMutation({ ...scope, ...payload }));
+  }
+
+  async function updateDeploySettings(payload: ProjectEnvironmentUpdate) {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.setup');
+    await mutate(() => updateDeployMutation({ ...scope, ...payload }));
   }
 
   async function markRepositoryConnected() {
