@@ -713,22 +713,27 @@ async function deliverWebhook(
       ? buildDiscordWebhookBody(payload, config)
       : buildSlackWebhookBody(payload, config);
 
-  const response = await fetch(config.webhookUrl, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
+  try {
+    const response = await fetch(config.webhookUrl, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(
-      `Webhook delivery failed with ${response.status}: ${errorText.slice(0, 300)}`,
-    );
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.warn(
+        `Webhook delivery failed with ${response.status}: ${errorText.slice(0, 300)}`,
+      );
+      return;
+    }
+
+    console.log(`Delivered changelog to ${format} webhook.`);
+  } catch (error) {
+    console.warn('Webhook delivery failed:', error);
   }
-
-  console.log(`Delivered changelog to ${format} webhook.`);
 }
 
 function resolveWebhookFormat(config: DiscoConfig) {
