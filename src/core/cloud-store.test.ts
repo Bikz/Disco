@@ -159,7 +159,7 @@ describe('cloud-store', () => {
         ...feed.project,
         generatedAt: '2026-03-09T10:00:00.000Z',
       },
-      entries: feed.entries.map((entry) =>
+      entries: feed.entries.map((entry: (typeof feed.entries)[number]) =>
         entry.id === commits[0].hash
           ? {
               ...entry,

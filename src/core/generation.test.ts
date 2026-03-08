@@ -51,4 +51,32 @@ describe('generation', () => {
     assert.equal(inferShippingIntensity(24), 'steady');
     assert.equal(inferShippingIntensity(60), 'loud');
   });
+
+  test('bundles weekly entries with stable ids', () => {
+    const config = mergeConfig({
+      productName: 'Acme',
+      repoPath: '../acme',
+      bundling: {
+        mode: 'weekly',
+        maxEntries: 10,
+      },
+    });
+
+    const [entry] = bundleCommits(
+      [
+        baseCommit,
+        {
+          ...baseCommit,
+          hash: 'def4567890000',
+          subject: 'fix: polish customer changelog page',
+          committedAt: '2026-03-07T10:00:00.000Z',
+          type: 'fix',
+        },
+      ],
+      config,
+    );
+
+    assert.match(entry.id, /^2026-W10-/);
+    assert.equal(entry.sources.length, 2);
+  });
 });
