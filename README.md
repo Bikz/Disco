@@ -1,101 +1,114 @@
 # Disco
 
-Disco turns shipped git history into a polished, AI-powered customer-facing changelog for teams that continuously deploy.
+Disco is the Git-native changelog system for teams that ship continuously.
 
-Instead of asking teams to manufacture release notes after the fact, Disco:
+The product direction is simple:
 
-- reads your recent commit history directly from a target repository
-- filters out internal churn (e.g., `chore`, `docs`, test files) to find customer-visible work
-- clusters shipped commits by calendar day
-- feeds the raw commit subjects to Gemini to generate punchy, human-sounding summaries and day intros
-- outputs a clean JSON feed ready to be consumed by your product's frontend
-- can optionally fan the finalized changelog out to Slack or Discord via webhook
+- `@disco/core` turns Git and deploy signals into customer-facing changelog data
+- the `disco` CLI makes local, CI, and manual workflows reliable
+- Disco Cloud acts as the review, publish, and distribution control plane
 
-## Why this exists
+Think "Mintlify for changelogs" rather than "a prettier release-notes script."
 
-Modern product teams ship every day. Traditional changelog tooling assumes version tags and formal releases, which makes it awkward for products that auto-deploy on every push.
+## What Ships Today
 
-Disco is opinionated around a different workflow:
+This repo now includes the foundational layers for that product shape:
 
-- deployments are continuous
-- the changelog should reflect what actually shipped
-- the audience is customers, not developers
-- raw commits are receipts, not the primary story, so AI is used to translate them into product language
+- a reusable core contract layer in `src/core`
+- a stable CLI surface in `scripts/disco.ts`
+- the existing generator preserved as the Git-native pipeline engine
+- a Vite app reframed as a Disco Cloud product prototype
 
-## Current Implementation
+## Product Model
 
-The Disco repo includes:
+Disco is opinionated around a few rules:
 
-- a standalone Bun + Vite + React app (currently acting primarily as the engine)
-- a git ingestion and AI-enrichment script at `scripts/generate-updates.ts`
-- a generated feed output that can be written locally or into a neighboring app repo
+- Git is the canonical content source
+- deploy signals determine what actually shipped
+- app review does not replace repo-backed truth
+- publish fans out to hosted pages, embeds, and notification channels
 
-The rewrite layer uses Gemini to inject personality, avoid buzzwords, and create a cohesive narrative for each day's updates.
+That means teams can review drafts in Disco Cloud, but approved output still lands in Git-backed artifacts such as `changelog-feed.json` or `disco.entries.json`.
 
-## Setup & Configuration
+## Core Contracts
+
+The shared product schema lives in `src/core/types.ts` and now models:
+
+- repo providers: GitHub, GitLab, local Git
+- deploy providers: Vercel, Render, generic webhook, git-only fallback
+- review and writeback modes
+- hosted control-plane objects like workspaces, projects, draft batches, review decisions, and output channels
+- a stable public feed contract with `publishedAt`, `deploy`, and `links`
+
+## Configuration
+
+Create a local `disco.config.json` by copying `disco.config.example.json`.
+
+The config now covers:
+
+- product identity
+- bundling rules
+- filtering heuristics
+- repo provider metadata
+- deploy correlation mode
+- output surfaces
+- review and writeback preferences
 
 ### Environment Variables
 
-Disco requires a Gemini API key to run the AI enrichment pass. Create a `.env.local` or use `.envrc` (if using `direnv`):
+AI enrichment:
 
 ```bash
 export GOOGLE_GENERATIVE_AI_KEY="..."
 ```
 
-### Configuration File 
+Optional deploy webhook secret:
 
-Create a local `disco.config.json` (you can copy `disco.config.example.json`).
-
-Example connecting Disco to an adjacent repository:
-
-```json
-{
-  "productName": "Your Product",
-  "repoPath": "../your-product",
-  "siteUrl": "https://your-site.com",
-  "webhookUrl": "https://hooks.slack.com/services/...",
-  "webhookFormat": "slack",
-  "bundling": {
-    "mode": "deploy",
-    "days": 365,
-    "maxEntries": 100
-  },
-  "filters": {
-    "customerPathHints": ["src/app", "src/components", "src/features"],
-    "nonCustomerPathHints": ["docs/", "__tests__", ".github/"],
-    "internalPathHints": ["infra/", "db/migrations"],
-    "excludedSubjectHints": ["\\bdebug(?:ging)?\\b", "\\bcleanup\\b"],
-    "internalSubjectHints": ["\\b(metrics?|schema|migration|telemetry)\\b"],
-    "userFacingRefactorHints": ["(dashboard|upload|chat|auth|navigation|checkout)"],
-    "visibleExceptions": ["(dashboard|upload|chat|auth|export|checkout)"]
-  }
-}
+```bash
+export DISCO_DEPLOY_WEBHOOK_SECRET="..."
 ```
 
-`filters` lets each target repo replace Disco's built-in visibility heuristics without patching the engine. Pattern-based fields take regex source strings and are compiled case-insensitively.
+## CLI
 
-If `webhookUrl` is present, Disco will POST the final changelog to Slack or Discord after writing the JSON feed. Set `webhookFormat` explicitly when the URL shape is ambiguous; otherwise Disco will infer it from the URL.
+Disco now exposes a stable command surface:
 
-*Note: `disco.config.json` is intentionally gitignored so each developer or environment can configure it for their local setup.*
-
-## Commands
-
-Install dependencies:
 ```bash
-bun install
-```
-
-Generate the changelog feed for your configured repo:
-```bash
+bun run disco:init
 bun run generate
+bun run generate:preview
+bun run generate:publish
+bun run generate:backfill
+bun run validate-config
+bun run webhook:deliver
 ```
 
-## How the pipeline works
+Or call the CLI directly:
 
-1. `git log` collects recent commits from the configured repo.
-2. Disco scores commits for customer visibility using regex heuristics on commit types and changed paths.
-3. Disco bundles those commits (typically by calendar day for `deploy` mode).
-4. The `enrichWithAI()` pass batches the day's commits and sends them to Gemini, generating a `dayTitle`, a `dayDescription` intro paragraph, and rewritten bullet points.
-5. The generated feed is written out as JSON.
-6. If configured, Disco also posts a concise Slack or Discord summary via webhook.
-7. The target product imports and renders the resulting JSON feed.
+```bash
+bun run ./scripts/disco.ts generate
+```
+
+## Feed Model
+
+Generated output now follows the Disco product feed contract:
+
+- `project`
+- `overview`
+- `entries[]`
+- `entry.deploy`
+- `entry.links`
+
+This keeps the OSS core, hosted app, embeds, and webhook outputs aligned on the same schema.
+
+## Architecture Notes
+
+`scripts/generate-updates.ts` is still the current generation engine, but it now sits on top of shared core contracts instead of defining the whole world internally.
+
+The next step after this foundation is to continue moving more pipeline logic into dedicated core modules:
+
+- ingestion
+- filtering
+- generation
+- output
+- provider adapters
+- hosted APIs

@@ -9,7 +9,11 @@ export function UpdateCard({ entry }: UpdateCardProps) {
     <article className="update-card">
       <div className="update-card__topline">
         <span className="timeline-label">{entry.kind}</span>
-        <span>{formatDateTime(entry.shippedAt)}</span>
+        <span>
+          {entry.deploy?.provider && entry.deploy.provider !== 'none'
+            ? `${entry.deploy.provider} • ${formatDateTime(entry.shippedAt)}`
+            : formatDateTime(entry.shippedAt)}
+        </span>
       </div>
       <h3>{entry.title}</h3>
       <p className="update-card__summary">{entry.summary}</p>
@@ -31,6 +35,16 @@ export function UpdateCard({ entry }: UpdateCardProps) {
             </span>
           ))}
         </div>
+        {entry.links?.commitUrl ? (
+          <a
+            className="source-link"
+            href={entry.links.commitUrl}
+            rel="noreferrer"
+            target="_blank"
+          >
+            Commit source
+          </a>
+        ) : null}
       </div>
     </article>
   );

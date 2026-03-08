@@ -355,6 +355,99 @@ select {
   margin-top: 24px;
 }
 
+.surface-grid {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.panel-card {
+  min-height: 100%;
+}
+
+.provider-grid,
+.channel-grid,
+.review-stack {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.provider-chip,
+.review-card,
+.channel-card,
+.widget-preview,
+.review-summary__item {
+  padding: 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.provider-chip__topline,
+.review-card__topline {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.provider-chip p,
+.review-card p,
+.widget-preview span,
+.channel-card span,
+.review-summary__item span {
+  margin: 8px 0 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.channel-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.channel-card--live strong {
+  color: var(--cyan);
+}
+
+.channel-card--draft strong {
+  color: var(--peach);
+}
+
+.channel-card--attention strong {
+  color: var(--rose);
+}
+
+.widget-preview {
+  margin-top: 14px;
+}
+
+.widget-preview strong,
+.review-summary__item strong {
+  display: block;
+}
+
+.review-summary {
+  display: grid;
+  gap: 12px;
+}
+
+.source-link {
+  color: var(--cyan);
+  text-decoration: none;
+  font-size: 0.86rem;
+}
+
+.source-link:hover {
+  text-decoration: underline;
+}
+
 .timeline-month {
   display: grid;
   gap: 16px;
@@ -472,7 +565,8 @@ select {
 @media (max-width: 900px) {
   .hero__grid,
   .section-heading,
-  .hero__metrics {
+  .hero__metrics,
+  .surface-grid {
     grid-template-columns: 1fr;
   }
 
@@ -493,8 +587,14 @@ select {
   .update-card__topline,
   .update-card__footer,
   .console__header,
-  .console__line {
+  .console__line,
+  .provider-chip__topline,
+  .review-card__topline {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .channel-grid {
+    grid-template-columns: 1fr;
   }
 }
