@@ -95,6 +95,36 @@ open http://localhost:5173/changelog/<your-project-slug>
 
 The local app now includes both the Disco Cloud control plane and a public hosted changelog route powered by the same approved feed data.
 
+## Convex Foundation
+
+Disco Cloud is now scaffolded for a full Convex backend.
+
+Install and run the Convex side locally:
+
+```bash
+bun run convex:dev
+```
+
+Optional frontend runtime binding:
+
+```bash
+export VITE_CONVEX_URL="https://<your-deployment>.convex.cloud"
+```
+
+Optional OIDC auth wiring for `convex/auth.config.ts`:
+
+```bash
+export CONVEX_OIDC_DOMAIN="https://accounts.google.com"
+export CONVEX_OIDC_APPLICATION_ID="<your-google-client-id>"
+```
+
+What ships in this slice:
+
+- `convex/schema.ts` models users, workspaces, memberships, projects, drafts, channels, subscribers, analytics, and delivery logs
+- `convex/auth.config.ts` gives Disco a Convex auth-provider entry point
+- the React app now mounts a Convex provider when `VITE_CONVEX_URL` is configured
+- the existing local API remains the active data path until Convex queries and mutations replace it incrementally
+
 ## Configuration
 
 Create `disco.config.json` from `disco.config.example.json`.
@@ -136,6 +166,9 @@ Stable commands:
 
 ```bash
 bun run api
+bun run convex:dev
+bun run convex:codegen
+bun run convex:deploy
 bun run disco:init
 bun run hooks:install
 bun run check
@@ -177,6 +210,8 @@ The current shape is:
   browser-safe contracts, generation, filtering, outputs, provider metadata
 - `src/core/server`
   API, storage, writeback, server-only repo provider resolution, enrichment
+- `convex`
+  Convex schema and auth/runtime scaffolding for the hosted product backend
 - `scripts/generate-updates.ts`
   CLI-facing orchestration around the core pipeline
 - `scripts/disco-cloud-api.ts`

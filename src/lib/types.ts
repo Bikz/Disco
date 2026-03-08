@@ -8,7 +8,9 @@ export type {
   ChannelDeliveryRecord,
   ChannelDeliveryState,
   CloudProject,
+  CloudRole,
   CloudState,
+  CloudUser,
   DeployEvent,
   DeployMode,
   DeployProvider,
@@ -39,6 +41,7 @@ export type {
   ReviewDecision,
   ReviewMode,
   Workspace,
+  WorkspaceMembership,
   WritebackResult,
   WritebackStrategy,
 } from '../core/types';

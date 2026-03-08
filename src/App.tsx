@@ -1,6 +1,7 @@
 import { ControlPlanePanel } from './components/cloud/ControlPlanePanel';
 import { HostedChangelogPage } from './components/cloud/HostedChangelogPage';
 import { ProductSurfaces } from './components/cloud/ProductSurfaces';
+import { useDiscoCloudRuntime } from './components/providers/DiscoCloudProvider';
 import { UpdateCard } from './components/UpdateCard';
 import {
   buildHostedSurfaceModel,
@@ -9,6 +10,7 @@ import {
 import { useCloudProject } from './hooks/useCloudProject';
 
 export default function App() {
+  const runtime = useDiscoCloudRuntime();
   const {
     apiStatus,
     addChangeRequest,
@@ -89,6 +91,7 @@ export default function App() {
                 label="Publish surfaces"
                 value={`${project.channels.length} channels`}
               />
+              <MetricCard label="Cloud backend" value={runtime.label} />
             </div>
           </div>
 
@@ -101,6 +104,7 @@ export default function App() {
             hostedPath={hostedPath}
             latestDraft={latestDraft}
             mutating={mutating}
+            backendRuntimeLabel={runtime.label}
             onAddChangeRequest={addChangeRequest}
             onApproveLatestDraft={approveLatestDraft}
             onAssignDraftReviewers={assignDraftReviewers}

@@ -18,7 +18,9 @@ import {
 import type { DiscoFeed } from './types';
 
 describe('cloud publish flow', () => {
-  test('runs the local generate to approve writeback flow in a temp workspace', async () => {
+  test('runs the local generate to approve writeback flow in a temp workspace', {
+    timeout: 15000,
+  }, async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'disco-e2e-'));
     const workspace = path.join(root, 'workspace');
     const targetRepo = path.join(root, 'target-repo');

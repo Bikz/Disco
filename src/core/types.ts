@@ -27,6 +27,7 @@ export type ChannelDeliveryState =
   | 'delivering'
   | 'delivered'
   | 'failed';
+export type CloudRole = 'viewer' | 'editor' | 'publisher' | 'admin';
 
 export interface DiscoHighlight {
   headline: string;
@@ -286,6 +287,25 @@ export interface Workspace {
   name: string;
   slug: string;
   plan: 'starter' | 'growth' | 'enterprise';
+}
+
+export interface CloudUser {
+  id: string;
+  name: string;
+  email: string;
+  imageUrl?: string;
+  authSubject?: string;
+  createdAt: string;
+  lastSeenAt?: string;
+}
+
+export interface WorkspaceMembership {
+  id: string;
+  workspaceId: string;
+  userId: string;
+  role: CloudRole;
+  status: 'active' | 'invited' | 'revoked';
+  joinedAt: string;
 }
 
 export interface ProjectEnvironment {

@@ -7,6 +7,9 @@
   "scripts": {
     "dev": "vite",
     "api": "bun run ./scripts/disco-cloud-api.ts",
+    "convex:dev": "convex dev",
+    "convex:codegen": "convex codegen",
+    "convex:deploy": "convex deploy",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
@@ -27,6 +30,7 @@
   },
   "dependencies": {
     "@google/genai": "^1.44.0",
+    "convex": "^1.32.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
   },

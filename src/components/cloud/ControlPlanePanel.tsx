@@ -22,6 +22,7 @@ export function ControlPlanePanel(props: {
     deliveryFailures: number;
   };
   feed: DiscoFeed;
+  backendRuntimeLabel: string;
   hostedChannel?: CloudProject['channels'][number];
   hostedModel: HostedSurfaceModel;
   hostedPath: string;
@@ -215,6 +216,7 @@ export function ControlPlanePanel(props: {
           title="Environment"
           detail={`${props.project.environments[0]?.name} via ${props.project.environments[0]?.provider}`}
         />
+        <SignalRow title="Cloud backend" detail={props.backendRuntimeLabel} />
         <SignalRow title="Review mode" detail={props.feed.project.reviewMode} />
       </div>
       <form
