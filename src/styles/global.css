@@ -292,6 +292,118 @@ select {
   margin-top: 18px;
 }
 
+.hosted-logo-lockup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.hosted-logo-lockup strong,
+.hosted-domain-chip strong,
+.hosted-surface-card strong {
+  display: block;
+}
+
+.hosted-logo-lockup span:last-child,
+.hosted-domain-chip span,
+.hosted-surface-card__summary {
+  color: var(--muted);
+}
+
+.hosted-logo-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+  background:
+    radial-gradient(
+      circle at top left,
+      rgba(217, 255, 113, 0.32),
+      transparent 52%
+    ),
+    linear-gradient(
+      145deg,
+      rgba(123, 247, 240, 0.22),
+      rgba(255, 182, 141, 0.18)
+    );
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.hosted-logo-badge--compact {
+  width: 44px;
+  height: 44px;
+  border-radius: 16px;
+  font-size: 0.88rem;
+}
+
+.hosted-domain-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hosted-domain-list--stacked {
+  margin-top: 16px;
+}
+
+.hosted-domain-chip {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.hosted-domain-chip span {
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.hosted-domain-chip strong {
+  font-size: 0.92rem;
+  letter-spacing: -0.02em;
+  word-break: break-word;
+}
+
+.channel-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 7px 11px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.channel-status-pill--live {
+  background: rgba(123, 247, 240, 0.14);
+  color: var(--cyan);
+}
+
+.channel-status-pill--draft {
+  background: rgba(255, 182, 141, 0.14);
+  color: var(--peach);
+}
+
+.channel-status-pill--attention {
+  background: rgba(255, 122, 143, 0.14);
+  color: var(--rose);
+}
+
 .control-bar {
   display: flex;
   flex-wrap: wrap;
@@ -368,6 +480,33 @@ select {
   display: grid;
   gap: 12px;
   margin-top: 24px;
+}
+
+.hosted-identity-card,
+.hosted-surface-card {
+  position: relative;
+  z-index: 1;
+  margin-top: 18px;
+  padding: 16px;
+  border-radius: 22px;
+  background:
+    linear-gradient(160deg, rgba(123, 247, 240, 0.08), transparent 38%),
+    rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.hosted-identity-card__topline,
+.hosted-surface-card__topline,
+.channel-card__topline {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.hosted-identity-card .hosted-domain-list,
+.hosted-surface-card .hosted-domain-list {
+  margin-top: 16px;
 }
 
 .signal-strip__item {
@@ -461,6 +600,14 @@ select {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.channel-card__topline {
+  margin-bottom: 10px;
+}
+
+.channel-card span {
+  display: block;
+}
+
 .channel-card--live strong {
   color: var(--cyan);
 }
@@ -521,6 +668,20 @@ select {
 
 .hosted-hero {
   position: relative;
+}
+
+.hosted-brand-marquee {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: center;
+  margin-top: 22px;
+  padding: 18px 20px;
+  border-radius: 26px;
+  background:
+    linear-gradient(155deg, rgba(217, 255, 113, 0.08), transparent 34%),
+    rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .hosted-hero h1 {
@@ -720,7 +881,8 @@ select {
   .hero__metrics,
   .surface-grid,
   .hosted-highlight-grid,
-  .hosted-day__header {
+  .hosted-day__header,
+  .hosted-brand-marquee {
     grid-template-columns: 1fr;
   }
 
@@ -743,7 +905,11 @@ select {
   .console__header,
   .console__line,
   .provider-chip__topline,
-  .review-card__topline {
+  .review-card__topline,
+  .hosted-identity-card__topline,
+  .hosted-surface-card__topline,
+  .channel-card__topline,
+  .hosted-brand-marquee {
     flex-direction: column;
     align-items: flex-start;
   }

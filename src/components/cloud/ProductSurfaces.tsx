@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import type { HostedSurfaceModel } from '../../core/output';
 import {
   deployProviderCatalog,
   repoProviderCatalog,
@@ -8,6 +9,8 @@ import type { CloudProject } from '../../lib/types';
 import { formatDate } from './date';
 
 export function ProductSurfaces(props: {
+  hostedChannel?: CloudProject['channels'][number];
+  hostedModel: HostedSurfaceModel;
   hostedPath: string;
   hostedTitle: string;
   project: CloudProject;
@@ -15,6 +18,17 @@ export function ProductSurfaces(props: {
   writebackCommitSha?: string;
   writebackMode?: string;
 }) {
+  const primaryDomain =
+    props.hostedModel.publishing.customDomain ??
+    (props.hostedModel.publishing.subdomain
+      ? `${props.hostedModel.publishing.subdomain}.disco.page`
+      : props.hostedPath);
+  const secondaryDomain =
+    props.hostedModel.publishing.customDomain &&
+    props.hostedModel.publishing.subdomain
+      ? `${props.hostedModel.publishing.subdomain}.disco.page`
+      : props.hostedPath;
+
   return (
     <>
       <section className="surface-grid">
@@ -69,14 +83,71 @@ export function ProductSurfaces(props: {
           title="Hosted page, embeds, and digests"
           body="A single approved batch fans out to the Disco-hosted page, embeddable widget/feed, and notification channels."
         >
+          <article className="hosted-surface-card">
+            <div className="hosted-surface-card__topline">
+              <div className="hosted-logo-lockup">
+                <span aria-hidden="true" className="hosted-logo-badge">
+                  {props.hostedModel.branding.mark}
+                </span>
+                <div>
+                  <strong>{props.hostedModel.branding.wordmark}</strong>
+                  <span>{props.hostedModel.publishing.destinationLabel}</span>
+                </div>
+              </div>
+              <span
+                className={`channel-status-pill channel-status-pill--${props.hostedChannel?.status ?? 'draft'}`}
+              >
+                {humanizeToken(
+                  props.hostedChannel?.publishStatus ??
+                    props.hostedChannel?.status ??
+                    'draft',
+                )}
+              </span>
+            </div>
+            <p className="hosted-surface-card__summary">
+              {props.hostedModel.hero.summary}
+            </p>
+            <div className="hosted-domain-list hosted-domain-list--stacked">
+              <DomainChip
+                label={
+                  props.hostedModel.publishing.customDomain
+                    ? 'Custom domain'
+                    : 'Primary URL'
+                }
+                value={primaryDomain}
+              />
+              <DomainChip
+                label={
+                  props.hostedModel.publishing.customDomain
+                    ? 'Disco subdomain'
+                    : 'App route'
+                }
+                value={secondaryDomain}
+              />
+            </div>
+          </article>
           <div className="channel-grid">
             {props.project.channels.map((channel) => (
               <article
                 className={`channel-card channel-card--${channel.status}`}
                 key={channel.id}
               >
-                <strong>{channel.label}</strong>
-                <span>{channel.kind}</span>
+                <div className="channel-card__topline">
+                  <strong>{channel.label}</strong>
+                  <span
+                    className={`channel-status-pill channel-status-pill--${channel.status}`}
+                  >
+                    {humanizeToken(channel.publishStatus ?? channel.status)}
+                  </span>
+                </div>
+                <span>
+                  {channel.destinationLabel ?? 'Awaiting destination'}
+                </span>
+                <span>
+                  {channel.kind === 'hosted-page'
+                    ? primaryDomain
+                    : (channel.publishedUrl ?? channel.kind)}
+                </span>
               </article>
             ))}
           </div>
@@ -150,4 +221,21 @@ function ProviderChip(props: { label: string; note: string; state: string }) {
       <p>{props.note}</p>
     </article>
   );
+}
+
+function DomainChip({ label, value }: { label: string; value?: string }) {
+  if (!value) {
+    return null;
+  }
+
+  return (
+    <div className="hosted-domain-chip">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function humanizeToken(value: string) {
+  return value.replace(/[-_]/g, ' ');
 }

@@ -1,11 +1,22 @@
-import { buildHostedSurfaceModel } from '../../core/output';
+import type { HostedSurfaceModel } from '../../core/output';
 import type { DiscoFeed } from '../../lib/types';
 import { UpdateCard } from '../UpdateCard';
 import { formatDate } from './date';
 
-export function HostedChangelogPage(props: { feed: DiscoFeed }) {
-  const hosted = buildHostedSurfaceModel(props.feed);
+export function HostedChangelogPage(props: {
+  feed: DiscoFeed;
+  hosted: HostedSurfaceModel;
+}) {
   const groupedEntries = groupEntriesByDay(props.feed.entries);
+  const primaryDomain =
+    props.hosted.publishing.customDomain ??
+    (props.hosted.publishing.subdomain
+      ? `${props.hosted.publishing.subdomain}.disco.page`
+      : props.hosted.publishing.publishedUrl);
+  const secondaryDomain =
+    props.hosted.publishing.customDomain && props.hosted.publishing.subdomain
+      ? `${props.hosted.publishing.subdomain}.disco.page`
+      : `/changelog/${props.feed.project.slug}`;
 
   return (
     <main className="hosted-shell">
@@ -13,15 +24,47 @@ export function HostedChangelogPage(props: { feed: DiscoFeed }) {
       <div className="background-orbit background-orbit--right" />
 
       <section className="page-header hosted-hero">
-        <span className="page-header__eyebrow">{hosted.hero.eyebrow}</span>
+        <span className="page-header__eyebrow">
+          {props.hosted.hero.eyebrow}
+        </span>
         <a className="hosted-hero__backlink" href="/">
           Back to Disco Cloud
         </a>
-        <h1>{hosted.hero.title}</h1>
-        <p>{hosted.hero.summary}</p>
+        <div className="hosted-brand-marquee">
+          <div className="hosted-logo-lockup">
+            <span aria-hidden="true" className="hosted-logo-badge">
+              {props.hosted.branding.mark}
+            </span>
+            <div>
+              <strong>{props.hosted.branding.wordmark}</strong>
+              <span>{props.hosted.publishing.destinationLabel}</span>
+            </div>
+          </div>
+          <div className="hosted-domain-list">
+            <DomainChip
+              label={
+                props.hosted.publishing.customDomain
+                  ? 'Custom domain'
+                  : 'Primary URL'
+              }
+              value={primaryDomain}
+            />
+            <DomainChip
+              label={
+                props.hosted.publishing.customDomain
+                  ? 'Disco subdomain'
+                  : 'App route'
+              }
+              value={secondaryDomain}
+            />
+          </div>
+        </div>
+        <h1>{props.hosted.hero.title}</h1>
+        <p>{props.hosted.hero.summary}</p>
         <div className="page-header__meta">
           <span>{props.feed.overview.entries} published entries</span>
           <span>{props.feed.overview.shippingIntensity} shipping pace</span>
+          <span>{props.hosted.publishing.destinationLabel}</span>
           <span>
             Updated{' '}
             {formatDate(
@@ -30,7 +73,7 @@ export function HostedChangelogPage(props: { feed: DiscoFeed }) {
           </span>
         </div>
         <div className="hosted-highlight-grid">
-          {hosted.highlights.map((entry) => (
+          {props.hosted.highlights.map((entry) => (
             <article className="hosted-highlight-card" key={entry.id}>
               <span className="timeline-label">{entry.kind}</span>
               <strong>{entry.title}</strong>
@@ -80,4 +123,17 @@ function groupEntriesByDay(entries: DiscoFeed['entries']) {
   }
 
   return [...grouped.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
+}
+
+function DomainChip({ label, value }: { label: string; value?: string }) {
+  if (!value) {
+    return null;
+  }
+
+  return (
+    <div className="hosted-domain-chip">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
 }

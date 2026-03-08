@@ -24,11 +24,15 @@ export default function App() {
   const pathname =
     typeof window === 'undefined' ? '/' : window.location.pathname;
   const hostedPath = `/changelog/${feed.project.slug}`;
-  const hostedModel = buildHostedSurfaceModel(feed);
+  const hostedChannel = project.channels.find(
+    (channel) => channel.kind === 'hosted-page',
+  );
+  const hostedModel = buildHostedSurfaceModel(feed, undefined, hostedChannel);
   const widgetModel = buildWidgetSurfaceModel(feed);
+  const writebackMode = readWritebackMode(writeback);
 
   if (pathname.startsWith('/changelog/')) {
-    return <HostedChangelogPage feed={feed} />;
+    return <HostedChangelogPage feed={feed} hosted={hostedModel} />;
   }
 
   return (
@@ -67,6 +71,8 @@ export default function App() {
           <ControlPlanePanel
             apiStatus={apiStatus}
             feed={feed}
+            hostedChannel={hostedChannel}
+            hostedModel={hostedModel}
             hostedPath={hostedPath}
             latestDraft={latestDraft}
             mutating={mutating}
@@ -115,11 +121,13 @@ export default function App() {
       </section>
 
       <ProductSurfaces
+        hostedChannel={hostedChannel}
+        hostedModel={hostedModel}
         hostedPath={hostedPath}
         hostedTitle={hostedModel.hero.title}
         project={project}
         writebackCommitSha={writeback?.commitSha}
-        writebackMode={writeback?.strategy}
+        writebackMode={writebackMode}
         widgetCount={widgetModel.count}
       />
 
@@ -139,4 +147,15 @@ function MetricCard({ label, value }: { label: string; value: string }) {
       <strong>{value}</strong>
     </article>
   );
+}
+
+function readWritebackMode(
+  writeback: ReturnType<typeof useCloudProject>['writeback'],
+) {
+  if (!writeback) {
+    return undefined;
+  }
+
+  const strategy = (writeback as unknown as Record<string, unknown>).strategy;
+  return typeof strategy === 'string' ? strategy : undefined;
 }
