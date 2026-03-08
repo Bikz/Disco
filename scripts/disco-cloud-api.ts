@@ -3,7 +3,7 @@ import {
   type IncomingMessage,
   type ServerResponse,
 } from 'node:http';
-import type { DeployProviderKind } from '../src/core';
+import type { DeployProviderKind } from '../src/core/server';
 import {
   approveDraft,
   buildFeedFromApprovedEntries,
@@ -25,7 +25,7 @@ import {
   syncCloudState,
   toApprovedEntry,
   writeApprovedArtifacts,
-} from '../src/core';
+} from '../src/core/server';
 import { discoFeed } from '../src/data/disco-cloud';
 
 const config = await loadDiscoConfig();

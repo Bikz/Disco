@@ -88,7 +88,7 @@ function buildDeployEntry(commit: GitCommit, config: DiscoConfig): DiscoEntry {
         ? []
         : [
             {
-              hash: commit.hash.slice(0, 7),
+              hash: commit.hash,
               subject: commit.subject,
               committedAt: commit.committedAt,
               type: commit.type,
@@ -134,7 +134,7 @@ function buildWeeklyEntry(
       config.includeSources === false
         ? []
         : leadCommits.map((commit) => ({
-            hash: commit.hash.slice(0, 7),
+            hash: commit.hash,
             subject: commit.subject,
             committedAt: commit.committedAt,
             type: commit.type,
@@ -156,7 +156,7 @@ function inferDeployMetadata(
   return {
     provider: config.deploy?.provider ?? 'none',
     environment: config.deploy?.environment ?? 'production',
-    commitHash: commit.hash.slice(0, 7),
+    commitHash: commit.hash,
     deployedAt: commit.committedAt,
     inferred:
       config.deploy?.mode === 'git-only' || config.deploy?.provider === 'none',

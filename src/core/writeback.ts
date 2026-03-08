@@ -7,6 +7,7 @@ import {
   resolveApprovedEntriesYamlPath,
   resolveConfiguredOutputPath,
 } from './config';
+import { inferShippingIntensity } from './generation';
 import type {
   ApprovedDiscoEntry,
   ApprovedEntriesDocument,
@@ -98,6 +99,13 @@ export function buildFeedFromApprovedEntries(
   document: ApprovedEntriesDocument,
   currentFeed: DiscoFeed,
 ): DiscoFeed {
+  const uniqueCommitHashes = new Set(
+    document.entries.flatMap((entry) =>
+      entry.sources.map((source) => source.hash),
+    ),
+  );
+  const visibleCommitCount = uniqueCommitHashes.size;
+
   return {
     project: {
       ...currentFeed.project,
@@ -110,7 +118,9 @@ export function buildFeedFromApprovedEntries(
     overview: {
       ...currentFeed.overview,
       entries: document.entries.length,
-      customerVisibleCommits: document.entries.length,
+      commitsConsidered: visibleCommitCount,
+      customerVisibleCommits: visibleCommitCount,
+      shippingIntensity: inferShippingIntensity(visibleCommitCount),
     },
     entries: document.entries.map((entry) => ({
       id: entry.id,

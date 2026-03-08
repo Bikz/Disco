@@ -90,6 +90,12 @@ bun run validate-config
 bun run webhook:deliver
 ```
 
+Command behavior:
+
+- `generate` refreshes the local feed without publishing or firing webhooks
+- `publish` generates and marks the output as published now
+- `backfill` regenerates historical output without webhook delivery, and accepts `--publish-at` for explicit timestamps
+
 Or call the CLI directly:
 
 ```bash

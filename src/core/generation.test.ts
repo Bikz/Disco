@@ -36,6 +36,8 @@ describe('generation', () => {
 
     assert.equal(entry.id, baseCommit.hash);
     assert.equal(entry.deploy?.provider, 'vercel');
+    assert.equal(entry.deploy?.commitHash, baseCommit.hash);
+    assert.equal(entry.sources[0]?.hash, baseCommit.hash);
     assert.equal(
       entry.links?.commitUrl,
       'https://github.com/acme/app/commit/abc1234567890',

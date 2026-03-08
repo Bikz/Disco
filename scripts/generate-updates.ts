@@ -15,7 +15,7 @@ import {
   isCustomerVisible,
   mergeConfig,
   resolveConfiguredOutputPath,
-} from '../src/core';
+} from '../src/core/server';
 
 export interface GenerateUpdatesOptions {
   config?: DiscoConfig;

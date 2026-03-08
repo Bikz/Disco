@@ -1,6 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { DiscoFeed } from '../src/core';
 import {
   buildDiscordWebhookBody,
   buildExampleConfig,
@@ -11,7 +10,8 @@ import {
   resolveConfiguredOutputPath,
   resolveWebhookFormat,
   validateDiscoConfig,
-} from '../src/core';
+} from '../src/core/server';
+import type { DiscoFeed } from '../src/core/shared';
 import { generateUpdates } from './generate-updates';
 
 async function main() {
@@ -71,7 +71,10 @@ async function initCommand() {
 }
 
 async function generateCommand() {
-  await generateUpdates();
+  const feed = await generateUpdates({ skipWebhook: true });
+  console.log(
+    `Generated ${feed.entries.length} entries for ${feed.project.name} without publishing.`,
+  );
 }
 
 async function previewCommand() {
@@ -88,14 +91,20 @@ async function previewCommand() {
 }
 
 async function publishCommand() {
-  const feed = await generateUpdates();
+  const feed = await generateUpdates({
+    publishAt: new Date().toISOString(),
+  });
   console.log(
     `Published ${feed.entries.length} entries for ${feed.project.name}.`,
   );
 }
 
 async function backfillCommand() {
-  const feed = await generateUpdates();
+  const publishAt = parseOptionalFlag('--publish-at');
+  const feed = await generateUpdates({
+    skipWebhook: true,
+    ...(publishAt ? { publishAt } : {}),
+  });
   console.log(
     `Backfilled ${feed.entries.length} entries into ${resolveConfiguredOutputPath(await loadDiscoConfig())}.`,
   );
@@ -158,10 +167,20 @@ Commands:
   disco generate
   disco preview
   disco publish
-  disco backfill
+  disco backfill [--publish-at 2026-03-08T12:00:00.000Z]
   disco validate-config
   disco webhook deliver
 `);
+}
+
+function parseOptionalFlag(flag: string) {
+  const index = process.argv.indexOf(flag);
+  if (index === -1) {
+    return null;
+  }
+
+  const value = process.argv[index + 1] ?? null;
+  return value?.trim() ? value : null;
 }
 
 main().catch((error) => {

@@ -110,6 +110,9 @@ describe('writeback', () => {
 
     assert.equal(result.branch, 'disco/published-changelog');
     assert.ok(result.commitSha);
+    assert.equal(feed.overview.commitsConsidered, 1);
+    assert.equal(feed.overview.customerVisibleCommits, 1);
+    assert.equal(feed.overview.shippingIntensity, 'quiet');
     assert.equal(
       runGit(cwd, ['branch', '--show-current']).trim(),
       'disco/published-changelog',
@@ -117,6 +120,12 @@ describe('writeback', () => {
     assert.equal(
       runGit(cwd, ['show', '--stat', '--oneline', 'HEAD']).includes(
         'output/disco.entries.json',
+      ),
+      true,
+    );
+    assert.equal(
+      runGit(cwd, ['show', 'HEAD:output/disco.entries.json']).includes(
+        '"hash": "writeback123456"',
       ),
       true,
     );
