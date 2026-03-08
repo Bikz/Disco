@@ -149,9 +149,13 @@ export interface DiscoHostedPageFeaturedLink {
 }
 
 export interface DiscoHostedPageFollowConfig {
+  enabled?: boolean;
   label?: string;
   url?: string;
   text?: string;
+  confirmationMode?: 'none' | 'email';
+  emailDigestDefault?: boolean;
+  placeholder?: string;
 }
 
 export interface DiscoHostedPageContentConfig {

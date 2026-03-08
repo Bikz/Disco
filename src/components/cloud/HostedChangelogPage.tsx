@@ -178,19 +178,24 @@ export function HostedChangelogPage(props: {
               <input
                 autoComplete="email"
                 className="hosted-follow-form__input"
+                disabled={!props.hosted.content.follow.enabled}
                 onChange={(event) => {
                   setEmail(event.target.value);
                   if (subscriptionState !== 'idle') {
                     setSubscriptionState('idle');
                   }
                 }}
-                placeholder="you@company.com"
+                placeholder={props.hosted.content.follow.placeholder}
                 type="email"
                 value={email}
               />
               <button
                 className="control-bar__button"
-                disabled={props.mutating || subscriptionState === 'saving'}
+                disabled={
+                  !props.hosted.content.follow.enabled ||
+                  props.mutating ||
+                  subscriptionState === 'saving'
+                }
                 type="submit"
               >
                 {subscriptionState === 'saving'
@@ -198,6 +203,17 @@ export function HostedChangelogPage(props: {
                   : 'Follow by email'}
               </button>
             </form>
+          ) : null}
+          {!props.hosted.content.follow.enabled ? (
+            <p className="hosted-follow-card__notice">
+              Subscriber capture is currently disabled for this changelog.
+            </p>
+          ) : null}
+          {props.hosted.content.follow.confirmationMode === 'email' &&
+          props.hosted.content.follow.enabled ? (
+            <p className="hosted-follow-card__notice">
+              New subscribers will confirm by email before receiving digests.
+            </p>
           ) : null}
           {subscriptionState === 'saved' ? (
             <p className="hosted-follow-card__notice">
@@ -260,13 +276,7 @@ export function HostedChangelogPage(props: {
     setSubscriptionState('saving');
 
     try {
-      await props.onRecordAnalytics?.('follow_submit', {
-        slug: props.feed.project.slug,
-      });
       await props.onSubscribe(trimmedEmail);
-      await props.onRecordAnalytics?.('subscription_success', {
-        slug: props.feed.project.slug,
-      });
       setEmail('');
       setSubscriptionState('saved');
     } catch {

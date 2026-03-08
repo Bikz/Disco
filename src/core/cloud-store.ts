@@ -608,18 +608,39 @@ export function subscribeToProject(
   source: DiscoSubscriber['source'] = 'hosted-page',
 ): CloudState {
   const normalizedEmail = normalizeEmail(email);
+  const hostedChannel = state.project.channels.find(
+    (channel) => channel.kind === 'hosted-page',
+  );
+  const followConfig = hostedChannel?.contentOverrides?.follow;
+
+  if (followConfig?.enabled === false) {
+    throw new Error('Subscriber capture is disabled for this hosted page.');
+  }
+
   const existingSubscriber = state.project.subscribers.find(
     (subscriber) => subscriber.email === normalizedEmail,
   );
   const timestamp = new Date().toISOString();
+  const emailDigestDefault = followConfig?.emailDigestDefault ?? true;
+  const subscriberStatus =
+    followConfig?.confirmationMode === 'email'
+      ? ('pending_confirmation' as const)
+      : ('active' as const);
   const subscribers: DiscoSubscriber[] = existingSubscriber
     ? state.project.subscribers.map((subscriber) =>
         subscriber.email === normalizedEmail
           ? {
               ...subscriber,
-              status: 'active' as const,
-              confirmedAt: subscriber.confirmedAt ?? timestamp,
+              status: subscriberStatus,
+              confirmedAt:
+                subscriberStatus === 'active'
+                  ? (subscriber.confirmedAt ?? timestamp)
+                  : subscriber.confirmedAt,
               unsubscribedAt: undefined,
+              deliveryPreferences: {
+                ...subscriber.deliveryPreferences,
+                emailDigest: emailDigestDefault,
+              },
             }
           : subscriber,
       )
@@ -628,18 +649,21 @@ export function subscribeToProject(
           id: createSubscriberId(normalizedEmail),
           email: normalizedEmail,
           source,
-          status: 'active' as const,
+          status: subscriberStatus,
           createdAt: timestamp,
-          confirmedAt: timestamp,
+          confirmedAt: subscriberStatus === 'active' ? timestamp : undefined,
           deliveryPreferences: {
-            emailDigest: true,
+            emailDigest: emailDigestDefault,
           },
           sourceChannel: 'hosted-page',
         },
         ...state.project.subscribers,
       ];
-  const activeSubscriberCount = subscribers.filter(
-    (subscriber) => subscriber.status === 'active',
+  const activeSubscriberCount = subscribers.filter(isActiveSubscriber).length;
+  const digestSubscriberCount = subscribers.filter(
+    (subscriber) =>
+      isActiveSubscriber(subscriber) &&
+      subscriber.deliveryPreferences?.emailDigest !== false,
   ).length;
 
   return {
@@ -647,7 +671,9 @@ export function subscribeToProject(
     analyticsEvents: [
       ...state.analyticsEvents,
       createAnalyticsEvent(state.project.id, 'follow_submit'),
-      createAnalyticsEvent(state.project.id, 'subscription_success'),
+      ...(subscriberStatus === 'active'
+        ? [createAnalyticsEvent(state.project.id, 'subscription_success')]
+        : []),
     ],
     project: {
       ...state.project,
@@ -656,12 +682,15 @@ export function subscribeToProject(
         channel.kind === 'hosted-page' || channel.kind === 'email-digest'
           ? {
               ...channel,
-              subscriberCount: activeSubscriberCount,
+              subscriberCount:
+                channel.kind === 'email-digest'
+                  ? digestSubscriberCount
+                  : activeSubscriberCount,
               deliverySummary:
                 channel.kind === 'email-digest'
                   ? buildEmailDigestSummary(
                       channel.publishStatus ?? 'draft',
-                      activeSubscriberCount,
+                      digestSubscriberCount,
                     )
                   : buildHostedPageSummary(
                       state.feed.overview.entries,
@@ -689,8 +718,11 @@ export function unsubscribeSubscriber(
         }
       : subscriber,
   );
-  const activeSubscriberCount = subscribers.filter(
-    (subscriber) => subscriber.status === 'active',
+  const activeSubscriberCount = subscribers.filter(isActiveSubscriber).length;
+  const digestSubscriberCount = subscribers.filter(
+    (subscriber) =>
+      isActiveSubscriber(subscriber) &&
+      subscriber.deliveryPreferences?.emailDigest !== false,
   ).length;
 
   return {
@@ -702,12 +734,15 @@ export function unsubscribeSubscriber(
         channel.kind === 'hosted-page' || channel.kind === 'email-digest'
           ? {
               ...channel,
-              subscriberCount: activeSubscriberCount,
+              subscriberCount:
+                channel.kind === 'email-digest'
+                  ? digestSubscriberCount
+                  : activeSubscriberCount,
               deliverySummary:
                 channel.kind === 'email-digest'
                   ? buildEmailDigestSummary(
                       channel.publishStatus ?? 'draft',
-                      activeSubscriberCount,
+                      digestSubscriberCount,
                     )
                   : buildHostedPageSummary(
                       state.feed.overview.entries,
@@ -952,6 +987,10 @@ function normalizeEmail(value: string) {
 
 function createSubscriberId(email: string) {
   return `subscriber_${email.replace(/[^a-z0-9]+/g, '_')}`;
+}
+
+function isActiveSubscriber(subscriber: DiscoSubscriber) {
+  return subscriber.status === 'active';
 }
 
 function describeChannelPublish(

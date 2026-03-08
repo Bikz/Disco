@@ -713,6 +713,10 @@ function coerceHostedSettingsPayload(
             : undefined,
           follow: isRecord(payload.content.follow)
             ? {
+                enabled:
+                  typeof payload.content.follow.enabled === 'boolean'
+                    ? payload.content.follow.enabled
+                    : undefined,
                 label:
                   typeof payload.content.follow.label === 'string'
                     ? payload.content.follow.label
@@ -724,6 +728,19 @@ function coerceHostedSettingsPayload(
                 text:
                   typeof payload.content.follow.text === 'string'
                     ? payload.content.follow.text
+                    : undefined,
+                confirmationMode:
+                  payload.content.follow.confirmationMode === 'none' ||
+                  payload.content.follow.confirmationMode === 'email'
+                    ? payload.content.follow.confirmationMode
+                    : undefined,
+                emailDigestDefault:
+                  typeof payload.content.follow.emailDigestDefault === 'boolean'
+                    ? payload.content.follow.emailDigestDefault
+                    : undefined,
+                placeholder:
+                  typeof payload.content.follow.placeholder === 'string'
+                    ? payload.content.follow.placeholder
                     : undefined,
               }
             : undefined,

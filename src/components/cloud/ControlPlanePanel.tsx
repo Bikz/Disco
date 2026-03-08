@@ -94,11 +94,23 @@ export function ControlPlanePanel(props: {
   const [followLabel, setFollowLabel] = useState(
     props.hostedModel.content.follow.label,
   );
+  const [followEnabled, setFollowEnabled] = useState(
+    props.hostedModel.content.follow.enabled,
+  );
   const [followUrl, setFollowUrl] = useState(
     props.hostedModel.content.follow.url ?? '',
   );
   const [followText, setFollowText] = useState(
     props.hostedModel.content.follow.text,
+  );
+  const [followPlaceholder, setFollowPlaceholder] = useState(
+    props.hostedModel.content.follow.placeholder,
+  );
+  const [followConfirmationMode, setFollowConfirmationMode] = useState(
+    props.hostedModel.content.follow.confirmationMode,
+  );
+  const [followEmailDigestDefault, setFollowEmailDigestDefault] = useState(
+    props.hostedModel.content.follow.emailDigestDefault,
   );
   const [accentTone, setAccentTone] = useState(
     props.hostedModel.theme.accentTone,
@@ -138,8 +150,16 @@ export function ControlPlanePanel(props: {
       normalizeFeaturedLinks(props.hostedModel.content.featuredLinks),
     );
     setFollowLabel(props.hostedModel.content.follow.label);
+    setFollowEnabled(props.hostedModel.content.follow.enabled);
     setFollowUrl(props.hostedModel.content.follow.url ?? '');
     setFollowText(props.hostedModel.content.follow.text);
+    setFollowPlaceholder(props.hostedModel.content.follow.placeholder);
+    setFollowConfirmationMode(
+      props.hostedModel.content.follow.confirmationMode,
+    );
+    setFollowEmailDigestDefault(
+      props.hostedModel.content.follow.emailDigestDefault,
+    );
     setAccentTone(props.hostedModel.theme.accentTone);
     setSurfaceTone(props.hostedModel.theme.surfaceTone);
     setDensity(props.hostedModel.theme.density);
@@ -420,6 +440,26 @@ export function ControlPlanePanel(props: {
         <div className="settings-form__stack">
           <span className="settings-form__legend">Follow CTA</span>
           <div className="settings-form__pair">
+            <label className="settings-form__checkbox">
+              <input
+                checked={followEnabled}
+                onChange={(event) => setFollowEnabled(event.target.checked)}
+                type="checkbox"
+              />
+              <span>Enable subscriber capture</span>
+            </label>
+            <label className="settings-form__checkbox">
+              <input
+                checked={followEmailDigestDefault}
+                onChange={(event) =>
+                  setFollowEmailDigestDefault(event.target.checked)
+                }
+                type="checkbox"
+              />
+              <span>Opt subscribers into email digests</span>
+            </label>
+          </div>
+          <div className="settings-form__pair">
             <input
               onChange={(event) => setFollowLabel(event.target.value)}
               placeholder="Follow updates"
@@ -432,6 +472,25 @@ export function ControlPlanePanel(props: {
               type="text"
               value={followUrl}
             />
+          </div>
+          <div className="settings-form__pair">
+            <input
+              onChange={(event) => setFollowPlaceholder(event.target.value)}
+              placeholder="you@company.com"
+              type="text"
+              value={followPlaceholder}
+            />
+            <select
+              onChange={(event) =>
+                setFollowConfirmationMode(
+                  event.target.value as 'none' | 'email',
+                )
+              }
+              value={followConfirmationMode}
+            >
+              <option value="none">No confirmation</option>
+              <option value="email">Email confirmation</option>
+            </select>
           </div>
           <textarea
             onChange={(event) => setFollowText(event.target.value)}
@@ -993,9 +1052,13 @@ export function ControlPlanePanel(props: {
             (link) => link.label.trim() && link.url.trim(),
           ),
           follow: {
+            enabled: followEnabled,
             label: followLabel,
             url: followUrl,
             text: followText,
+            confirmationMode: followConfirmationMode,
+            emailDigestDefault: followEmailDigestDefault,
+            placeholder: followPlaceholder,
           },
         },
         theme: {

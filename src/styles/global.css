@@ -374,6 +374,18 @@ select {
   gap: 10px;
 }
 
+.settings-form__checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.settings-form__checkbox input {
+  width: auto;
+}
+
 .hosted-logo-lockup {
   display: flex;
   align-items: center;

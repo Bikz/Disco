@@ -50,9 +50,13 @@ export interface HostedSurfaceModel {
       url: string;
     }>;
     follow: {
+      enabled: boolean;
       label: string;
       url?: string;
       text: string;
+      confirmationMode: 'none' | 'email';
+      emailDigestDefault: boolean;
+      placeholder: string;
       subscriberCount: number;
       subscriberLabel: string;
     };
@@ -243,6 +247,10 @@ export function buildHostedSurfaceModel(
         defaultFeaturedLinks(feed)
       ).slice(0, 3),
       follow: {
+        enabled:
+          contentOverrides?.follow?.enabled ??
+          hostedPage?.content?.follow?.enabled ??
+          true,
         label:
           contentOverrides?.follow?.label ??
           hostedPage?.content?.follow?.label ??
@@ -255,6 +263,18 @@ export function buildHostedSurfaceModel(
           contentOverrides?.follow?.text ??
           hostedPage?.content?.follow?.text ??
           'Bookmark this page or share it with your team to keep up with shipped changes.',
+        confirmationMode:
+          contentOverrides?.follow?.confirmationMode ??
+          hostedPage?.content?.follow?.confirmationMode ??
+          'none',
+        emailDigestDefault:
+          contentOverrides?.follow?.emailDigestDefault ??
+          hostedPage?.content?.follow?.emailDigestDefault ??
+          true,
+        placeholder:
+          contentOverrides?.follow?.placeholder ??
+          hostedPage?.content?.follow?.placeholder ??
+          'you@company.com',
         subscriberCount: channel?.subscriberCount ?? 0,
         subscriberLabel: formatSubscriberLabel(channel?.subscriberCount ?? 0),
       },
