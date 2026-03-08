@@ -30,6 +30,12 @@ export function ProductSurfaces(props: {
     props.hostedModel.publishing.subdomain
       ? `${props.hostedModel.publishing.subdomain}.disco.page`
       : props.hostedPath;
+  const readinessItems = resolveSetupReadiness(props.project, props.hostedPath);
+  const analyticsSnapshot = resolveAnalyticsSnapshot(props.project);
+  const subscriberSummary = resolveSubscriberSummary(
+    props.project,
+    props.hostedModel,
+  );
 
   return (
     <>
@@ -154,6 +160,17 @@ export function ProductSurfaces(props: {
                   {channel.deliverySummary ??
                     'This surface is ready for the next approved changelog.'}
                 </p>
+                <div className="channel-log-list">
+                  {resolveDeliveryLogs(channel).map((log) => (
+                    <div
+                      className="channel-log-item"
+                      key={`${channel.id}-${log.title}-${log.detail}`}
+                    >
+                      <strong>{log.title}</strong>
+                      <span>{log.detail}</span>
+                    </div>
+                  ))}
+                </div>
                 {channel.lastPublishedAt ? (
                   <span>Published {formatDate(channel.lastPublishedAt)}</span>
                 ) : null}
@@ -176,6 +193,60 @@ export function ProductSurfaces(props: {
             <a className="source-link" href={props.hostedPath}>
               View hosted changelog
             </a>
+          </div>
+        </Panel>
+      </section>
+
+      <section className="surface-grid surface-grid--foundation">
+        <Panel
+          eyebrow="Setup readiness"
+          title="Project foundation checks"
+          body="These milestones help teams understand what still blocks a polished, production-grade Disco rollout."
+        >
+          <div className="foundation-list">
+            {readinessItems.map((item) => (
+              <div className="foundation-item" key={item.label}>
+                <div>
+                  <strong>{item.label}</strong>
+                  <span>{item.detail}</span>
+                </div>
+                <span
+                  className={`channel-status-pill channel-status-pill--${item.tone}`}
+                >
+                  {item.state}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Panel>
+
+        <Panel
+          eyebrow="Subscribers"
+          title="Audience management snapshot"
+          body="Hosted-page follow controls, digest reach, and audience status should be visible before teams lean on Disco as a real comms product."
+        >
+          <div className="analytics-mini-grid">
+            {subscriberSummary.map((item) => (
+              <div className="analytics-mini-card" key={item.label}>
+                <span>{item.label}</span>
+                <strong>{item.value}</strong>
+              </div>
+            ))}
+          </div>
+        </Panel>
+
+        <Panel
+          eyebrow="Analytics"
+          title="Snapshot of changelog performance"
+          body="These cards are UI-ready for the analytics feed the hosted product will expose."
+        >
+          <div className="analytics-mini-grid">
+            {analyticsSnapshot.map((item) => (
+              <div className="analytics-mini-card" key={item.label}>
+                <span>{item.label}</span>
+                <strong>{item.value}</strong>
+              </div>
+            ))}
           </div>
         </Panel>
       </section>
@@ -351,4 +422,201 @@ function formatCompactNumber(value: number) {
     notation: 'compact',
     maximumFractionDigits: value >= 1000 ? 1 : 0,
   }).format(value);
+}
+
+function resolveSetupReadiness(project: CloudProject, hostedPath: string) {
+  const hostedChannel = project.channels.find(
+    (channel) => channel.kind === 'hosted-page',
+  );
+  const projectRecord = project as unknown as Record<string, unknown>;
+  const readinessRecord =
+    readObject(projectRecord, ['setupReadiness', 'readiness']) ?? {};
+
+  return [
+    buildReadinessItem(
+      'Repository',
+      project.repository.status === 'connected'
+        ? 'Connected'
+        : 'Needs attention',
+      `${project.repository.owner}/${project.repository.name}`,
+    ),
+    buildReadinessItem(
+      'Hosted route',
+      hostedChannel?.publishedUrl || hostedChannel?.destinationLabel
+        ? 'Ready'
+        : 'Draft',
+      hostedChannel?.publishedUrl ?? hostedPath,
+    ),
+    buildReadinessItem(
+      'Review team',
+      (readNumber(readinessRecord, ['reviewersReady']) ??
+        project.reviewQueue.length) > 0
+        ? 'Ready'
+        : 'Draft',
+      project.reviewQueue.length > 0
+        ? `${project.reviewQueue.length} reviewers in queue`
+        : 'Assignments will appear when the review workflow is wired.',
+    ),
+  ];
+}
+
+function buildReadinessItem(label: string, state: string, detail: string) {
+  return {
+    detail,
+    label,
+    state,
+    tone:
+      state.toLowerCase() === 'ready' || state.toLowerCase() === 'connected'
+        ? 'live'
+        : state.toLowerCase().includes('attention')
+          ? 'attention'
+          : 'draft',
+  };
+}
+
+function resolveSubscriberSummary(
+  project: CloudProject,
+  hostedModel: HostedSurfaceModel,
+) {
+  const projectRecord = project as unknown as Record<string, unknown>;
+  const subscribers =
+    readArray(projectRecord, ['subscribers', 'audience'])?.length ?? 0;
+  const subscriberCount =
+    subscribers ||
+    readNumber(projectRecord, ['subscriberCount']) ||
+    readNumber(
+      hostedModel.content.follow as unknown as Record<string, unknown>,
+      ['subscriberCount', 'followers', 'followersCount'],
+    );
+
+  return [
+    {
+      label: 'Subscribers',
+      value:
+        subscriberCount !== undefined
+          ? formatCompactNumber(subscriberCount)
+          : 'Pending',
+    },
+    {
+      label: 'Follow status',
+      value: resolveFollowMeta(hostedModel) ?? 'Pending',
+    },
+    {
+      label: 'Digest channels',
+      value: String(
+        project.channels.filter((channel) =>
+          ['slack', 'discord', 'email-digest'].includes(channel.kind),
+        ).length,
+      ),
+    },
+  ];
+}
+
+function resolveAnalyticsSnapshot(project: CloudProject) {
+  const projectRecord = project as unknown as Record<string, unknown>;
+  const analytics =
+    readObject(projectRecord, ['analytics', 'analyticsSnapshot']) ?? {};
+
+  return [
+    {
+      label: 'Views',
+      value:
+        formatMetricValue(readNumber(analytics, ['views', 'pageViews'])) ??
+        'Pending',
+    },
+    {
+      label: 'Followers',
+      value:
+        formatMetricValue(
+          readNumber(analytics, [
+            'subscribers',
+            'followers',
+            'subscriberCount',
+          ]),
+        ) ?? 'Pending',
+    },
+    {
+      label: 'CTR',
+      value:
+        formatPercent(readNumber(analytics, ['ctr', 'clickThroughRate'])) ??
+        'Pending',
+    },
+  ];
+}
+
+function resolveDeliveryLogs(channel: CloudProject['channels'][number]) {
+  const channelRecord = channel as unknown as Record<string, unknown>;
+  const rawLogs = readArray(channelRecord, [
+    'deliveryLogs',
+    'logs',
+    'deliveries',
+  ]);
+
+  if (rawLogs && rawLogs.length > 0) {
+    return rawLogs
+      .map((entry, index) => normalizeDeliveryLog(entry, index))
+      .filter(Boolean)
+      .slice(0, 2);
+  }
+
+  return [
+    {
+      title: channel.publishStatus ?? channel.status,
+      detail: channel.lastPublishedAt
+        ? `Last delivered ${formatDate(channel.lastPublishedAt)}`
+        : 'Awaiting next publish run',
+    },
+  ];
+}
+
+function normalizeDeliveryLog(value: unknown, index: number) {
+  const record = value as Record<string, unknown>;
+  const title =
+    readString(record, ['title', 'status', 'event']) ?? `Delivery ${index + 1}`;
+  const detail =
+    readString(record, ['detail', 'summary', 'message']) ??
+    readString(record, ['at', 'timestamp']) ??
+    'Channel delivery event';
+
+  return { title, detail };
+}
+
+function formatMetricValue(value: number | undefined) {
+  return value === undefined ? undefined : formatCompactNumber(value);
+}
+
+function formatPercent(value: number | undefined) {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  return `${value}%`;
+}
+
+function readArray(
+  record: Record<string, unknown>,
+  keys: string[],
+): unknown[] | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (Array.isArray(value)) {
+      return value;
+    }
+  }
+
+  return undefined;
+}
+
+function readObject(
+  record: Record<string, unknown>,
+  keys: string[],
+): Record<string, unknown> | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+      return value as Record<string, unknown>;
+    }
+  }
+
+  return undefined;
 }

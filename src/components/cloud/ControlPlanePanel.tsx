@@ -122,6 +122,15 @@ export function ControlPlanePanel(props: {
     props.hostedChannel,
     primaryDomain,
   );
+  const reviewerAssignments = resolveReviewerAssignments(
+    props.latestDraft,
+    props.project,
+  );
+  const analyticsSnapshot = resolveAnalyticsSnapshot(props.project);
+  const [changeRequestNote, setChangeRequestNote] = useState('');
+  const [changeRequestState, setChangeRequestState] = useState<
+    'idle' | 'queued'
+  >('idle');
 
   return (
     <aside className="hero__panel">
@@ -577,6 +586,61 @@ export function ControlPlanePanel(props: {
           ) : null}
         </div>
       ) : null}
+      {props.latestDraft ? (
+        <div className="writeback-card">
+          <strong>Reviewer assignments</strong>
+          <div className="reviewer-assignment-list">
+            {reviewerAssignments.map((assignment) => (
+              <div className="reviewer-assignment-item" key={assignment.id}>
+                <div>
+                  <strong>{assignment.name}</strong>
+                  <span className="writeback-card__meta">
+                    {assignment.role}
+                  </span>
+                </div>
+                <span
+                  className={`channel-status-pill channel-status-pill--${assignment.tone}`}
+                >
+                  {assignment.state}
+                </span>
+              </div>
+            ))}
+          </div>
+          <label className="settings-form__field">
+            <span>Change request</span>
+            <textarea
+              onChange={(event) => {
+                setChangeRequestNote(event.target.value);
+                if (changeRequestState !== 'idle') {
+                  setChangeRequestState('idle');
+                }
+              }}
+              placeholder="Ask for copy edits, launch criteria, or scope changes."
+              rows={3}
+              value={changeRequestNote}
+            />
+          </label>
+          <div className="review-actions-row">
+            <button
+              className="control-bar__button control-bar__button--ghost"
+              disabled={props.mutating}
+              onClick={() => {
+                setChangeRequestState('queued');
+              }}
+              type="button"
+            >
+              Queue change request
+            </button>
+            <span className="settings-form__status">
+              {changeRequestState === 'queued'
+                ? changeRequestNote.trim()
+                  ? `Change request staged: ${changeRequestNote.trim()}`
+                  : 'Change request staged for the next reviewer handoff.'
+                : 'UI is ready for change-request actions when backend support lands.'}
+            </span>
+          </div>
+        </div>
+      ) : null}
       <div className="writeback-card">
         <strong>Distribution status</strong>
         {props.project.channels.map((channel) => (
@@ -600,6 +664,17 @@ export function ControlPlanePanel(props: {
             </button>
           </div>
         ))}
+      </div>
+      <div className="writeback-card">
+        <strong>Analytics snapshot</strong>
+        <div className="analytics-mini-grid">
+          {analyticsSnapshot.map((item) => (
+            <div className="analytics-mini-card" key={item.label}>
+              <span>{item.label}</span>
+              <strong>{item.value}</strong>
+            </div>
+          ))}
+        </div>
       </div>
     </aside>
   );
@@ -881,4 +956,145 @@ function formatCompactNumber(value: number) {
     notation: 'compact',
     maximumFractionDigits: value >= 1000 ? 1 : 0,
   }).format(value);
+}
+
+function resolveReviewerAssignments(
+  draft: DraftChangelogBatch | undefined,
+  project: CloudProject,
+) {
+  const draftRecord = draft as unknown as Record<string, unknown>;
+  const rawAssignments =
+    readArray(draftRecord, ['reviewerAssignments', 'reviewers', 'assignees']) ??
+    [];
+
+  if (rawAssignments.length > 0) {
+    return rawAssignments
+      .map((entry, index) => normalizeReviewerAssignment(entry, index))
+      .filter(
+        (
+          assignment,
+        ): assignment is {
+          id: string;
+          name: string;
+          role: string;
+          state: string;
+          tone: string;
+        } => Boolean(assignment),
+      );
+  }
+
+  const fallback = project.reviewQueue.slice(0, 3).map((decision, index) => ({
+    id: decision.id,
+    name: decision.reviewer,
+    role: index === 0 ? 'Primary reviewer' : 'Reviewer',
+    state: decision.state.replace(/_/g, ' '),
+    tone: decision.state === 'approved' ? 'live' : 'draft',
+  }));
+
+  return fallback.length > 0
+    ? fallback
+    : [
+        {
+          id: 'reviewer-ready',
+          name: 'Reviewer assignment ready',
+          role: 'Pending backend data',
+          state: 'pending',
+          tone: 'draft',
+        },
+      ];
+}
+
+function normalizeReviewerAssignment(value: unknown, index: number) {
+  const record = value as Record<string, unknown>;
+  const name = readString(record, ['name', 'reviewer', 'label']);
+  if (!name) {
+    return null;
+  }
+
+  const rawState =
+    readString(record, ['state', 'status', 'decision']) ?? 'pending';
+  return {
+    id: readString(record, ['id']) ?? `assignment-${index}`,
+    name,
+    role: readString(record, ['role', 'title']) ?? 'Reviewer',
+    state: rawState.replace(/_/g, ' '),
+    tone:
+      rawState === 'approved'
+        ? 'live'
+        : rawState === 'changes_requested'
+          ? 'attention'
+          : 'draft',
+  };
+}
+
+function resolveAnalyticsSnapshot(project: CloudProject) {
+  const projectRecord = project as unknown as Record<string, unknown>;
+  const analytics =
+    readObject(projectRecord, ['analytics', 'analyticsSnapshot']) ?? {};
+
+  return [
+    {
+      label: 'Views',
+      value:
+        formatMetricValue(readNumber(analytics, ['views', 'pageViews'])) ??
+        'Pending',
+    },
+    {
+      label: 'Followers',
+      value:
+        formatMetricValue(
+          readNumber(analytics, [
+            'subscribers',
+            'followers',
+            'subscriberCount',
+          ]),
+        ) ?? 'Pending',
+    },
+    {
+      label: 'CTR',
+      value:
+        formatPercent(readNumber(analytics, ['ctr', 'clickThroughRate'])) ??
+        'Pending',
+    },
+  ];
+}
+
+function formatMetricValue(value: number | undefined) {
+  return value === undefined ? undefined : formatCompactNumber(value);
+}
+
+function formatPercent(value: number | undefined) {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  return `${value}%`;
+}
+
+function readArray(
+  record: Record<string, unknown>,
+  keys: string[],
+): unknown[] | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (Array.isArray(value)) {
+      return value;
+    }
+  }
+
+  return undefined;
+}
+
+function readObject(
+  record: Record<string, unknown>,
+  keys: string[],
+): Record<string, unknown> | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+      return value as Record<string, unknown>;
+    }
+  }
+
+  return undefined;
 }

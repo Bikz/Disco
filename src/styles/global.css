@@ -722,6 +722,13 @@ select {
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.review-actions-card__header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
 .draft-editor-list {
   display: grid;
   gap: 12px;
@@ -783,6 +790,61 @@ select {
 .writeback-card__meta {
   display: block;
   margin-top: 4px;
+}
+
+.review-actions-row,
+.reviewer-assignment-list,
+.foundation-list,
+.analytics-mini-grid,
+.channel-log-list {
+  display: grid;
+  gap: 12px;
+}
+
+.reviewer-assignment-item,
+.foundation-item,
+.analytics-mini-card,
+.channel-log-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.reviewer-assignment-item strong,
+.foundation-item strong,
+.analytics-mini-card strong,
+.channel-log-item strong {
+  display: block;
+}
+
+.foundation-item span,
+.analytics-mini-card span,
+.channel-log-item span,
+.review-actions-card__notice {
+  color: var(--muted);
+}
+
+.analytics-mini-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 18px;
+}
+
+.analytics-mini-card {
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
+.analytics-mini-card strong {
+  font-size: 1.2rem;
+}
+
+.surface-grid--foundation {
+  margin-top: 18px;
 }
 
 .widget-preview strong,
@@ -1172,6 +1234,7 @@ select {
   .section-heading,
   .hero__metrics,
   .surface-grid,
+  .analytics-mini-grid,
   .hosted-overview,
   .hosted-highlight-grid,
   .hosted-day__header,
