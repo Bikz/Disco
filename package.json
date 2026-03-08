@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "test": "bun test",
     "lint": "biome check .",
     "format": "biome check --write .",
     "disco": "bun run ./scripts/disco.ts",
