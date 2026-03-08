@@ -246,6 +246,10 @@ export function updateHostedPageSettings(
           ...(channel.themeOverrides ?? {}),
           ...(settings.theme ?? {}),
         };
+        const contentOverrides = {
+          ...(channel.contentOverrides ?? {}),
+          ...(settings.content ?? {}),
+        };
 
         return {
           ...channel,
@@ -262,6 +266,7 @@ export function updateHostedPageSettings(
           heroOverrides,
           brandingOverrides,
           themeOverrides,
+          contentOverrides,
         };
       }),
     },

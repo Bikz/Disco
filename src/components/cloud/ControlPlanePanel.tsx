@@ -36,6 +36,24 @@ export function ControlPlanePanel(props: {
   const [heroSummary, setHeroSummary] = useState(
     props.hostedModel.hero.summary,
   );
+  const [aboutTitle, setAboutTitle] = useState(
+    props.hostedModel.content.aboutTitle,
+  );
+  const [aboutBody, setAboutBody] = useState(
+    props.hostedModel.content.aboutBody,
+  );
+  const [featuredLinks, setFeaturedLinks] = useState(() =>
+    normalizeFeaturedLinks(props.hostedModel.content.featuredLinks),
+  );
+  const [followLabel, setFollowLabel] = useState(
+    props.hostedModel.content.follow.label,
+  );
+  const [followUrl, setFollowUrl] = useState(
+    props.hostedModel.content.follow.url ?? '',
+  );
+  const [followText, setFollowText] = useState(
+    props.hostedModel.content.follow.text,
+  );
   const [accentTone, setAccentTone] = useState(
     props.hostedModel.theme.accentTone,
   );
@@ -53,6 +71,14 @@ export function ControlPlanePanel(props: {
     setWordmark(props.hostedModel.branding.wordmark);
     setHeroTitle(props.hostedModel.hero.title);
     setHeroSummary(props.hostedModel.hero.summary);
+    setAboutTitle(props.hostedModel.content.aboutTitle);
+    setAboutBody(props.hostedModel.content.aboutBody);
+    setFeaturedLinks(
+      normalizeFeaturedLinks(props.hostedModel.content.featuredLinks),
+    );
+    setFollowLabel(props.hostedModel.content.follow.label);
+    setFollowUrl(props.hostedModel.content.follow.url ?? '');
+    setFollowText(props.hostedModel.content.follow.text);
     setAccentTone(props.hostedModel.theme.accentTone);
     setSurfaceTone(props.hostedModel.theme.surfaceTone);
     setDensity(props.hostedModel.theme.density);
@@ -227,6 +253,74 @@ export function ControlPlanePanel(props: {
             value={heroSummary}
           />
         </label>
+        <label className="settings-form__field">
+          <span>About title</span>
+          <input
+            onChange={(event) => setAboutTitle(event.target.value)}
+            placeholder="About Acme"
+            type="text"
+            value={aboutTitle}
+          />
+        </label>
+        <label className="settings-form__field">
+          <span>About body</span>
+          <textarea
+            onChange={(event) => setAboutBody(event.target.value)}
+            placeholder="Tell visitors what this changelog is for."
+            rows={4}
+            value={aboutBody}
+          />
+        </label>
+        <div className="settings-form__stack">
+          <span className="settings-form__legend">Featured links</span>
+          {FEATURED_LINK_SLOTS.map((slotId, index) => {
+            const link = featuredLinks[index];
+
+            return (
+              <div className="settings-form__pair" key={slotId}>
+                <input
+                  onChange={(event) =>
+                    updateFeaturedLink(index, 'label', event.target.value)
+                  }
+                  placeholder={`Link ${index + 1} label`}
+                  type="text"
+                  value={link.label}
+                />
+                <input
+                  onChange={(event) =>
+                    updateFeaturedLink(index, 'url', event.target.value)
+                  }
+                  placeholder={`https://example.com/${index + 1}`}
+                  type="text"
+                  value={link?.url ?? ''}
+                />
+              </div>
+            );
+          })}
+        </div>
+        <div className="settings-form__stack">
+          <span className="settings-form__legend">Follow CTA</span>
+          <div className="settings-form__pair">
+            <input
+              onChange={(event) => setFollowLabel(event.target.value)}
+              placeholder="Follow updates"
+              type="text"
+              value={followLabel}
+            />
+            <input
+              onChange={(event) => setFollowUrl(event.target.value)}
+              placeholder="https://updates.acme.test"
+              type="text"
+              value={followUrl}
+            />
+          </div>
+          <textarea
+            onChange={(event) => setFollowText(event.target.value)}
+            placeholder="Explain why someone should follow this changelog."
+            rows={3}
+            value={followText}
+          />
+        </div>
         <div className="settings-form__actions">
           <button
             className="control-bar__button control-bar__button--ghost"
@@ -239,8 +333,8 @@ export function ControlPlanePanel(props: {
           </button>
           <span className="settings-form__status">
             {saveState === 'saved'
-              ? 'Saved to Disco Cloud state'
-              : 'Persisted locally in Disco Cloud state'}
+              ? 'Saved to Disco project settings'
+              : 'Writes to Disco project settings and local cloud state'}
           </span>
         </div>
       </form>
@@ -365,6 +459,18 @@ export function ControlPlanePanel(props: {
         branding: {
           wordmark,
         },
+        content: {
+          aboutTitle,
+          aboutBody,
+          featuredLinks: featuredLinks.filter(
+            (link) => link.label.trim() && link.url.trim(),
+          ),
+          follow: {
+            label: followLabel,
+            url: followUrl,
+            text: followText,
+          },
+        },
         theme: {
           accentTone,
           surfaceTone,
@@ -377,6 +483,18 @@ export function ControlPlanePanel(props: {
         setSaveState((current) => (current === 'saved' ? 'idle' : current));
       }, 1500);
     }
+  }
+
+  function updateFeaturedLink(
+    index: number,
+    key: 'label' | 'url',
+    value: string,
+  ) {
+    setFeaturedLinks((current) =>
+      current.map((link, currentIndex) =>
+        currentIndex === index ? { ...link, [key]: value } : link,
+      ),
+    );
   }
 }
 
@@ -405,3 +523,14 @@ function DomainChip({ label, value }: { label: string; value?: string }) {
 function humanizeToken(value: string) {
   return value.replace(/[-_]/g, ' ');
 }
+
+function normalizeFeaturedLinks(
+  links: HostedSurfaceModel['content']['featuredLinks'],
+) {
+  return Array.from(
+    { length: 3 },
+    (_, index) => links[index] ?? { label: '', url: '' },
+  );
+}
+
+const FEATURED_LINK_SLOTS = ['primary', 'secondary', 'tertiary'] as const;

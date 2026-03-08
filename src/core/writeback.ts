@@ -76,6 +76,7 @@ export function createProjectSettingsDocument(
       hero: hostedChannel?.heroOverrides,
       branding: hostedChannel?.brandingOverrides,
       theme: hostedChannel?.themeOverrides,
+      content: hostedChannel?.contentOverrides,
     },
   };
 }
@@ -113,6 +114,7 @@ export function applyProjectSettingsDocument(
         heroOverrides: document.hostedPage.hero,
         brandingOverrides: document.hostedPage.branding,
         themeOverrides: document.hostedPage.theme,
+        contentOverrides: document.hostedPage.content,
       };
     }),
   };

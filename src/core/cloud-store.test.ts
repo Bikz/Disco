@@ -226,6 +226,19 @@ describe('cloud-store', () => {
         surfaceTone: 'ink',
         density: 'compact',
       },
+      content: {
+        aboutTitle: 'About Acme',
+        featuredLinks: [
+          {
+            label: 'Docs',
+            url: 'https://docs.acme.test',
+          },
+        ],
+        follow: {
+          label: 'Follow updates',
+          url: 'https://updates.acme.test',
+        },
+      },
     });
     const hostedChannel = updated.project.channels.find(
       (channel) => channel.kind === 'hosted-page',
@@ -240,5 +253,14 @@ describe('cloud-store', () => {
     assert.equal(hostedChannel?.themeOverrides?.accentTone, 'lime');
     assert.equal(hostedChannel?.themeOverrides?.surfaceTone, 'ink');
     assert.equal(hostedChannel?.themeOverrides?.density, 'compact');
+    assert.equal(hostedChannel?.contentOverrides?.aboutTitle, 'About Acme');
+    assert.equal(
+      hostedChannel?.contentOverrides?.featuredLinks?.[0]?.label,
+      'Docs',
+    );
+    assert.equal(
+      hostedChannel?.contentOverrides?.follow?.url,
+      'https://updates.acme.test',
+    );
   });
 });

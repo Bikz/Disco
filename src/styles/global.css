@@ -355,6 +355,25 @@ select {
   font-size: 0.84rem;
 }
 
+.settings-form__stack {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.settings-form__legend {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.settings-form__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 10px;
+}
+
 .hosted-logo-lockup {
   display: flex;
   align-items: center;
@@ -826,6 +845,67 @@ select {
   margin-top: calc(56px * var(--hosted-density-space));
 }
 
+.hosted-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: calc(36px * var(--hosted-density-space));
+}
+
+.hosted-overview-card,
+.hosted-follow-card {
+  padding: calc(20px * var(--hosted-density-space));
+  border-radius: 24px;
+  background: var(--hosted-panel-bg);
+  border: 1px solid var(--hosted-panel-border);
+  backdrop-filter: blur(20px);
+}
+
+.hosted-overview-card h2,
+.hosted-follow-card h2 {
+  margin: 14px 0 0;
+  font-size: clamp(1.5rem, 3vw, 2.2rem);
+  line-height: 1;
+}
+
+.hosted-overview-card p,
+.hosted-follow-card p,
+.hosted-link-list__empty {
+  margin: 14px 0 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.hosted-link-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.hosted-feature-link {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.hosted-feature-link strong {
+  color: var(--hosted-accent);
+}
+
+.hosted-feature-link span {
+  color: var(--muted);
+  font-size: 0.9rem;
+  word-break: break-all;
+}
+
+.hosted-follow-card__cta {
+  margin-top: 18px;
+}
+
 .hosted-day__header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 220px;
@@ -988,6 +1068,7 @@ select {
   .section-heading,
   .hero__metrics,
   .surface-grid,
+  .hosted-overview,
   .hosted-highlight-grid,
   .hosted-day__header,
   .hosted-brand-marquee {
@@ -1023,6 +1104,10 @@ select {
   }
 
   .channel-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-form__pair {
     grid-template-columns: 1fr;
   }
 

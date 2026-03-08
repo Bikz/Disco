@@ -113,6 +113,22 @@ describe('cloud api', () => {
               surfaceTone: 'ink',
               density: 'compact',
             },
+            content: {
+              aboutTitle: 'About Acme',
+              aboutBody:
+                'Acme ships customer-facing improvements continuously.',
+              featuredLinks: [
+                {
+                  label: 'Docs',
+                  url: 'https://docs.acme.test',
+                },
+              ],
+              follow: {
+                label: 'Follow updates',
+                url: 'https://updates.acme.test/follow',
+                text: 'Share this changelog with your team.',
+              },
+            },
           }),
         },
       );
@@ -168,6 +184,15 @@ describe('cloud api', () => {
       assert.equal(updatedHostedPage.hosted.theme.accentTone, 'peach');
       assert.equal(updatedHostedPage.hosted.theme.surfaceTone, 'ink');
       assert.equal(updatedHostedPage.hosted.theme.density, 'compact');
+      assert.equal(updatedHostedPage.hosted.content.aboutTitle, 'About Acme');
+      assert.equal(
+        updatedHostedPage.hosted.content.featuredLinks[0]?.url,
+        'https://docs.acme.test',
+      );
+      assert.equal(
+        updatedHostedPage.hosted.content.follow.label,
+        'Follow updates',
+      );
       assert.equal(deployed.feed.overview.shippedAccuracy, 'deploy-correlated');
       const deployedEntry = deployed.feed.entries.find(
         (entry) =>
@@ -191,6 +216,7 @@ describe('cloud api', () => {
       assert.match(persistedState, /updates\.acme\.test/);
       assert.match(persistedProjectSettings, /"accentTone": "peach"/);
       assert.match(persistedProjectSettings, /Acme Launches/);
+      assert.match(persistedProjectSettings, /https:\/\/docs\.acme\.test/);
     } finally {
       await new Promise<void>((resolve, reject) =>
         server.close((error) => (error ? reject(error) : resolve())),

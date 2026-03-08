@@ -85,6 +85,53 @@ export function HostedChangelogPage(props: {
         </div>
       </section>
 
+      <section className="page-header hosted-overview">
+        <article className="hosted-overview-card">
+          <span className="page-header__eyebrow">About</span>
+          <h2>{props.hosted.content.aboutTitle}</h2>
+          <p>{props.hosted.content.aboutBody}</p>
+        </article>
+        <article className="hosted-overview-card">
+          <span className="page-header__eyebrow">Featured links</span>
+          <div className="hosted-link-list">
+            {props.hosted.content.featuredLinks.length > 0 ? (
+              props.hosted.content.featuredLinks.map((link) => (
+                <a
+                  className="hosted-feature-link"
+                  href={link.url}
+                  key={link.url}
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  <strong>{link.label}</strong>
+                  <span>{link.url}</span>
+                </a>
+              ))
+            ) : (
+              <p className="hosted-link-list__empty">
+                Add featured links from Disco Cloud to send visitors to docs,
+                product pages, or release resources.
+              </p>
+            )}
+          </div>
+        </article>
+        <article className="hosted-follow-card">
+          <span className="page-header__eyebrow">Follow</span>
+          <h2>{props.hosted.content.follow.label}</h2>
+          <p>{props.hosted.content.follow.text}</p>
+          {props.hosted.content.follow.url ? (
+            <a
+              className="control-bar__link hosted-follow-card__cta"
+              href={props.hosted.content.follow.url}
+              rel="noreferrer"
+              target="_blank"
+            >
+              {props.hosted.content.follow.label}
+            </a>
+          ) : null}
+        </article>
+      </section>
+
       {groupedEntries.map(([dayKey, entries]) => (
         <section className="page-header hosted-day" key={dayKey}>
           <div className="hosted-day__header">

@@ -329,5 +329,43 @@ function coerceHostedSettingsPayload(
               : undefined,
         }
       : undefined,
+    content: isRecord(payload.content)
+      ? {
+          aboutTitle:
+            typeof payload.content.aboutTitle === 'string'
+              ? payload.content.aboutTitle
+              : undefined,
+          aboutBody:
+            typeof payload.content.aboutBody === 'string'
+              ? payload.content.aboutBody
+              : undefined,
+          featuredLinks: Array.isArray(payload.content.featuredLinks)
+            ? payload.content.featuredLinks
+                .filter(isRecord)
+                .map((link) => ({
+                  label: typeof link.label === 'string' ? link.label : '',
+                  url: typeof link.url === 'string' ? link.url : '',
+                }))
+                .filter((link) => link.label.trim() && link.url.trim())
+                .slice(0, 3)
+            : undefined,
+          follow: isRecord(payload.content.follow)
+            ? {
+                label:
+                  typeof payload.content.follow.label === 'string'
+                    ? payload.content.follow.label
+                    : undefined,
+                url:
+                  typeof payload.content.follow.url === 'string'
+                    ? payload.content.follow.url
+                    : undefined,
+                text:
+                  typeof payload.content.follow.text === 'string'
+                    ? payload.content.follow.text
+                    : undefined,
+              }
+            : undefined,
+        }
+      : undefined,
   };
 }

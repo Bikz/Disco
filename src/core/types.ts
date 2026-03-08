@@ -136,6 +136,24 @@ export interface DiscoHostedPageThemeConfig {
   density?: HostedPageDensity;
 }
 
+export interface DiscoHostedPageFeaturedLink {
+  label: string;
+  url: string;
+}
+
+export interface DiscoHostedPageFollowConfig {
+  label?: string;
+  url?: string;
+  text?: string;
+}
+
+export interface DiscoHostedPageContentConfig {
+  aboutTitle?: string;
+  aboutBody?: string;
+  featuredLinks?: DiscoHostedPageFeaturedLink[];
+  follow?: DiscoHostedPageFollowConfig;
+}
+
 export interface DiscoHostedPageConfig {
   enabled?: boolean;
   subdomain?: string;
@@ -143,6 +161,7 @@ export interface DiscoHostedPageConfig {
   hero?: DiscoHostedPageHeroConfig;
   branding?: DiscoHostedPageBrandingConfig;
   theme?: DiscoHostedPageThemeConfig;
+  content?: DiscoHostedPageContentConfig;
 }
 
 export interface DiscoOutputConfig {
@@ -369,6 +388,7 @@ export interface ProjectOutputChannel {
   heroOverrides?: DiscoHostedPageHeroConfig;
   brandingOverrides?: DiscoHostedPageBrandingConfig;
   themeOverrides?: DiscoHostedPageThemeConfig;
+  contentOverrides?: DiscoHostedPageContentConfig;
 }
 
 export interface HostedPageSettingsUpdate {
@@ -377,6 +397,7 @@ export interface HostedPageSettingsUpdate {
   hero?: DiscoHostedPageHeroConfig;
   branding?: DiscoHostedPageBrandingConfig;
   theme?: DiscoHostedPageThemeConfig;
+  content?: DiscoHostedPageContentConfig;
 }
 
 export interface CloudProject {

@@ -63,6 +63,21 @@ describe('output', () => {
             surfaceTone: 'ink',
             density: 'compact',
           },
+          content: {
+            aboutTitle: 'About Acme',
+            aboutBody: 'Acme ships reviewed product updates every week.',
+            featuredLinks: [
+              {
+                label: 'Product docs',
+                url: 'https://docs.acme.test',
+              },
+            ],
+            follow: {
+              label: 'Follow Acme updates',
+              url: 'https://updates.acme.test/follow',
+              text: 'Subscribe for release updates.',
+            },
+          },
         },
       },
     });
@@ -81,6 +96,9 @@ describe('output', () => {
       },
       themeOverrides: {
         accentTone: 'rose',
+      },
+      contentOverrides: {
+        aboutTitle: 'Inside Acme',
       },
     };
 
@@ -101,5 +119,12 @@ describe('output', () => {
     assert.equal(surface.theme.accentTone, 'rose');
     assert.equal(surface.theme.surfaceTone, 'ink');
     assert.equal(surface.theme.density, 'compact');
+    assert.equal(surface.content.aboutTitle, 'Inside Acme');
+    assert.equal(
+      surface.content.aboutBody,
+      'Acme ships reviewed product updates every week.',
+    );
+    assert.equal(surface.content.featuredLinks[0]?.label, 'Product docs');
+    assert.equal(surface.content.follow.label, 'Follow Acme updates');
   });
 });

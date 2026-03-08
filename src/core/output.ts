@@ -42,6 +42,19 @@ export interface HostedSurfaceModel {
     surfaceTone: HostedPageSurfaceTone;
     density: HostedPageDensity;
   };
+  content: {
+    aboutTitle: string;
+    aboutBody: string;
+    featuredLinks: Array<{
+      label: string;
+      url: string;
+    }>;
+    follow: {
+      label: string;
+      url?: string;
+      text: string;
+    };
+  };
 }
 
 export function resolveWebhookFormat(
@@ -137,6 +150,7 @@ export function buildHostedSurfaceModel(
   const heroOverrides = channel?.heroOverrides;
   const brandingOverrides = channel?.brandingOverrides;
   const themeOverrides = channel?.themeOverrides;
+  const contentOverrides = channel?.contentOverrides;
   const title =
     heroOverrides?.title ??
     hostedPage?.hero?.title ??
@@ -212,6 +226,35 @@ export function buildHostedSurfaceModel(
         'glass',
       density: themeOverrides?.density ?? hostedPage?.theme?.density ?? 'airy',
     },
+    content: {
+      aboutTitle:
+        contentOverrides?.aboutTitle ??
+        hostedPage?.content?.aboutTitle ??
+        `About ${feed.project.name}`,
+      aboutBody:
+        contentOverrides?.aboutBody ??
+        hostedPage?.content?.aboutBody ??
+        `${feed.project.name} ships customer-facing improvements continuously. This changelog turns shipped work into a clean, reviewable timeline for customers and internal teams.`,
+      featuredLinks: (
+        contentOverrides?.featuredLinks ??
+        hostedPage?.content?.featuredLinks ??
+        defaultFeaturedLinks(feed)
+      ).slice(0, 3),
+      follow: {
+        label:
+          contentOverrides?.follow?.label ??
+          hostedPage?.content?.follow?.label ??
+          'Follow updates',
+        url:
+          contentOverrides?.follow?.url ??
+          hostedPage?.content?.follow?.url ??
+          publishedUrl,
+        text:
+          contentOverrides?.follow?.text ??
+          hostedPage?.content?.follow?.text ??
+          'Bookmark this page or share it with your team to keep up with shipped changes.',
+      },
+    },
   };
 }
 
@@ -268,4 +311,17 @@ function buildBrandMark(name: string) {
 
 function normalizeUrl(value: string) {
   return /^https?:\/\//i.test(value) ? value : `https://${value}`;
+}
+
+function defaultFeaturedLinks(feed: DiscoFeed) {
+  const links: Array<{ label: string; url: string }> = [];
+
+  if (feed.project.siteUrl) {
+    links.push({
+      label: `${feed.project.name} site`,
+      url: feed.project.siteUrl,
+    });
+  }
+
+  return links;
 }
