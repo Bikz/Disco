@@ -135,8 +135,8 @@ async function main() {
   const commits = await collectCommits(repoPath, config);
   const visibleCommits = commits.filter(isCustomerVisible);
   const entries = bundleCommits(visibleCommits, config);
-  await enrichWithAI(entries, config);
   const outputPath = resolveOutputPath();
+  await enrichWithAI(entries, config, outputPath);
 
   const payload = {
     product: {
@@ -412,16 +412,27 @@ GOOD:
 async function enrichWithAI(
   entries: DiscoEntry[],
   config: DiscoConfig,
+  outputPath: string,
 ): Promise<void> {
-  const apiKey = process.env.GOOGLE_GENERATIVE_AI_KEY;
-  if (!apiKey) {
-    console.log('No GOOGLE_GENERATIVE_AI_KEY found — skipping AI enrichment.');
-    return;
+  // Load existing feed to use as a cache layer for day groups that haven't changed
+  const cachedDays = new Map<string, any[]>();
+  try {
+    const rawFeed = await readFile(outputPath, 'utf-8');
+    const existingData = JSON.parse(rawFeed);
+    if (existingData && Array.isArray(existingData.entries)) {
+      for (const entry of existingData.entries) {
+        if (!entry.shippedAt) continue;
+        const day = getDayKey(entry.shippedAt);
+        const group = cachedDays.get(day) ?? [];
+        group.push(entry);
+        cachedDays.set(day, group);
+      }
+    }
+  } catch (err) {
+    // File doesn't exist or is invalid JSON; proceed with empty cache
   }
 
-  const ai = new GoogleGenAI({ apiKey });
-
-  // Group entries by calendar day
+  // Group incoming entries by calendar day
   const dayMap = new Map<string, DiscoEntry[]>();
   for (const entry of entries) {
     const key = getDayKey(entry.shippedAt);
@@ -430,7 +441,45 @@ async function enrichWithAI(
     dayMap.set(key, group);
   }
 
-  console.log(`Enriching ${dayMap.size} day groups with Gemini...`);
+  // Skip Gemini generation for day groups whose underlying commits haven't changed
+  let matchedCacheCount = 0;
+  for (const [dayKey, currentGroup] of dayMap.entries()) {
+    const cachedGroup = cachedDays.get(dayKey);
+    if (!cachedGroup) continue;
+
+    // A day is "unchanged" if it has exactly the same commit IDs
+    const currentIds = currentGroup.map((e) => e.id).sort().join(',');
+    const cachedIds = cachedGroup.map((e: any) => e.id).sort().join(',');
+
+    if (currentIds === cachedIds) {
+      // Delta matches! Copy the AI-generated titles/summaries over and remove from the Gemini queue
+      for (const currentEntry of currentGroup) {
+        const match = cachedGroup.find((c: any) => c.id === currentEntry.id);
+        if (match) {
+          currentEntry.title = match.title ?? currentEntry.title;
+          currentEntry.summary = match.summary ?? currentEntry.summary;
+          currentEntry.dayTitle = match.dayTitle;
+          currentEntry.dayDescription = match.dayDescription;
+        }
+      }
+      dayMap.delete(dayKey);
+      matchedCacheCount++;
+    }
+  }
+
+  console.log(
+    `Reused ${matchedCacheCount} unmodified day groups from cache.`,
+  );
+
+  const apiKey = process.env.GOOGLE_GENERATIVE_AI_KEY;
+  if (!apiKey) {
+    console.log('No GOOGLE_GENERATIVE_AI_KEY found — skipping AI enrichment for remaining days.');
+    return;
+  }
+
+  console.log(`Enriching remaining ${dayMap.size} day groups with Gemini...`);
+
+  const ai = new GoogleGenAI({ apiKey });
 
   // Process days in parallel (up to 5 at a time to avoid rate limits)
   const dayKeys = [...dayMap.keys()];
