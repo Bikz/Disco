@@ -125,6 +125,7 @@ bun run check
 
 - `bun run check:fast` runs typechecking, tests, and Biome checks
 - `bun run check` runs the fast suite plus the production build
+- `bun test` now includes a temp-workspace smoke test for `generate -> draft -> approve -> writeback -> commit`
 - `.githooks/pre-commit` runs `bun run check:fast`
 - `.githooks/pre-push` runs `bun run check`
 - generated/local artifacts such as `.disco/cloud-state.json`, `disco.config.json`, `disco.entries.*`, and `src/data/generated-updates.json` are excluded from Biome-based local gates
