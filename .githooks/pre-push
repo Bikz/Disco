@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "${DISCO_SKIP_LOCAL_CHECKS:-0}" == "1" ]]; then
+  echo "Skipping Disco local checks because DISCO_SKIP_LOCAL_CHECKS=1."
+  exit 0
+fi
+
+echo "Running Disco local quality checks before push..."
+bun run check

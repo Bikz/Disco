@@ -82,6 +82,8 @@ Disco now exposes a stable command surface:
 ```bash
 bun run api
 bun run disco:init
+bun run hooks:install
+bun run check
 bun run generate
 bun run generate:preview
 bun run generate:publish
@@ -111,6 +113,22 @@ bun run api
 When a draft is approved through the local API, Disco now persists cloud state,
 regenerates the approved-entry artifacts, rebuilds the public feed, and creates
 a local Git commit on the configured writeback branch.
+
+## Local Quality Gates
+
+Disco is set up to rely on local checks instead of GitHub Actions minutes.
+
+```bash
+bun run hooks:install
+bun run check
+```
+
+- `bun run check:fast` runs typechecking, tests, and Biome checks
+- `bun run check` runs the fast suite plus the production build
+- `.githooks/pre-commit` runs `bun run check:fast`
+- `.githooks/pre-push` runs `bun run check`
+- generated/local artifacts such as `.disco/cloud-state.json`, `disco.config.json`, `disco.entries.*`, and `src/data/generated-updates.json` are excluded from Biome-based local gates
+- set `DISCO_SKIP_LOCAL_CHECKS=1` only when you intentionally need to bypass the hooks
 
 ## Feed Model
 

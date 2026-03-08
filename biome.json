@@ -12,7 +12,16 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!dist", "!node_modules"]
+    "includes": [
+      "**",
+      "!dist",
+      "!node_modules",
+      "!.disco",
+      "!disco.config.json",
+      "!disco.entries.json",
+      "!disco.entries.yaml",
+      "!src/data/generated-updates.json"
+    ]
   },
   "javascript": {
     "formatter": {
