@@ -292,6 +292,45 @@ select {
   margin-top: 18px;
 }
 
+.control-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.control-bar button,
+.control-bar__button {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 14px;
+  background: var(--lime);
+  color: #0a0b0f;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.control-bar button:disabled,
+.control-bar__button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.control-bar__button--ghost {
+  margin-top: 12px;
+  width: 100%;
+  background: rgba(123, 247, 240, 0.14);
+  color: var(--cyan);
+  border: 1px solid rgba(123, 247, 240, 0.28);
+}
+
+.hero__footnote {
+  margin-top: 14px;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
 .theme-chip,
 .momentum-pill {
   display: inline-flex;

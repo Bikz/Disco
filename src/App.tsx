@@ -1,17 +1,61 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, startTransition, useEffect, useState } from 'react';
 
 import { UpdateCard } from './components/UpdateCard';
+import {
+  approveCloudDraft,
+  fetchCloudSnapshot,
+  generateCloudDraft,
+  sendDeployEvent,
+  syncCloudProject,
+} from './core/cloud-client';
 import {
   buildHostedSurfaceModel,
   buildWidgetSurfaceModel,
 } from './core/output';
 import { deployProviderCatalog, repoProviderCatalog } from './core/providers';
 import { discoCloudProject, discoFeed } from './data/disco-cloud';
-
-const hostedModel = buildHostedSurfaceModel(discoFeed);
-const widgetModel = buildWidgetSurfaceModel(discoFeed);
+import type { CloudProject, DiscoFeed } from './lib/types';
 
 export default function App() {
+  const [feed, setFeed] = useState<DiscoFeed>(discoFeed);
+  const [project, setProject] = useState<CloudProject>(discoCloudProject);
+  const [apiStatus, setApiStatus] = useState<
+    'loading' | 'connected' | 'fallback'
+  >('loading');
+  const [mutating, setMutating] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    fetchCloudSnapshot()
+      .then((snapshot) => {
+        if (cancelled) {
+          return;
+        }
+
+        startTransition(() => {
+          setFeed(snapshot.feed);
+          setProject(snapshot.project);
+          setApiStatus('connected');
+        });
+      })
+      .catch(() => {
+        if (cancelled) {
+          return;
+        }
+
+        setApiStatus('fallback');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const hostedModel = buildHostedSurfaceModel(feed);
+  const widgetModel = buildWidgetSurfaceModel(feed);
+  const latestDraft = project.drafts[0];
+
   return (
     <main className="shell">
       <div className="background-orbit background-orbit--left" />
@@ -35,36 +79,86 @@ export default function App() {
               <MetricCard label="Workspaces" value="Git-backed" />
               <MetricCard
                 label="Deploy accuracy"
-                value={discoFeed.overview.shippedAccuracy}
+                value={feed.overview.shippedAccuracy}
               />
               <MetricCard
                 label="Channels"
-                value={`${discoCloudProject.channels.length} live surfaces`}
+                value={`${project.channels.length} live surfaces`}
               />
             </div>
           </div>
 
           <aside className="hero__panel">
             <span className="hero__panel-label">Control plane</span>
-            <h2>{discoCloudProject.name}</h2>
+            <h2>{project.name}</h2>
             <p>
-              Connected to {discoCloudProject.repository.provider} on{' '}
-              {discoCloudProject.repository.branch}. Drafts are reviewed in app
-              and written back to Git before publish.
+              Connected to {project.repository.provider} on{' '}
+              {project.repository.branch}. Drafts are reviewed in app and
+              written back to Git before publish.
             </p>
             <div className="signal-strip">
               <SignalRow
                 title="Repo connection"
-                detail={`${discoCloudProject.repository.owner}/${discoCloudProject.repository.name}`}
+                detail={`${project.repository.owner}/${project.repository.name}`}
               />
               <SignalRow
                 title="Environment"
-                detail={`${discoCloudProject.environments[0]?.name} via ${discoCloudProject.environments[0]?.provider}`}
+                detail={`${project.environments[0]?.name} via ${project.environments[0]?.provider}`}
               />
+              <SignalRow title="Review mode" detail={feed.project.reviewMode} />
+            </div>
+            <div className="control-bar">
+              <button
+                disabled={mutating}
+                onClick={() => mutate(async () => syncCloudProject())}
+                type="button"
+              >
+                Sync project
+              </button>
+              <button
+                disabled={mutating}
+                onClick={() =>
+                  mutate(async () =>
+                    sendDeployEvent({
+                      provider: 'vercel',
+                      environment: 'production',
+                      commitHash: feed.entries[0]?.sources[0]?.hash,
+                    }),
+                  )
+                }
+                type="button"
+              >
+                Ingest deploy
+              </button>
+              <button
+                disabled={mutating}
+                onClick={() => mutate(async () => generateCloudDraft())}
+                type="button"
+              >
+                Generate draft
+              </button>
+            </div>
+            <p className="hero__footnote">
+              API status:{' '}
+              {apiStatus === 'connected' ? 'live backend' : apiStatus}
+            </p>
+            <div className="signal-strip">
               <SignalRow
-                title="Review mode"
-                detail={discoFeed.project.reviewMode}
+                title="Latest draft"
+                detail={latestDraft ? latestDraft.title : 'No pending drafts'}
               />
+              {latestDraft ? (
+                <button
+                  className="control-bar__button control-bar__button--ghost"
+                  disabled={mutating}
+                  onClick={() =>
+                    mutate(async () => approveCloudDraft(latestDraft.id))
+                  }
+                  type="button"
+                >
+                  Approve latest draft
+                </button>
+              ) : null}
             </div>
           </aside>
         </div>
@@ -135,7 +229,7 @@ export default function App() {
           body="The hosted app becomes the place to review and refine changelog batches, but approved output is still durable in the repo."
         >
           <div className="review-stack">
-            {discoCloudProject.drafts.map((draft) => (
+            {project.drafts.map((draft) => (
               <article className="review-card" key={draft.id}>
                 <div className="review-card__topline">
                   <span>{draft.status.replace('_', ' ')}</span>
@@ -156,7 +250,7 @@ export default function App() {
           body="A single approved batch fans out to the Disco-hosted page, embeddable widget/feed, and notification channels."
         >
           <div className="channel-grid">
-            {discoCloudProject.channels.map((channel) => (
+            {project.channels.map((channel) => (
               <article
                 className={`channel-card channel-card--${channel.status}`}
                 key={channel.id}
@@ -183,7 +277,7 @@ export default function App() {
           </p>
         </div>
         <div className="review-summary">
-          {discoCloudProject.reviewQueue.map((decision) => (
+          {project.reviewQueue.map((decision) => (
             <div className="review-summary__item" key={decision.id}>
               <strong>{decision.reviewer}</strong>
               <span>{decision.state.replace('_', ' ')}</span>
@@ -193,12 +287,29 @@ export default function App() {
       </section>
 
       <section className="timeline">
-        {discoFeed.entries.slice(0, 6).map((entry) => (
+        {feed.entries.slice(0, 6).map((entry) => (
           <UpdateCard entry={entry} key={entry.id} />
         ))}
       </section>
     </main>
   );
+
+  async function mutate(
+    fn: () => Promise<{ feed: DiscoFeed; project: CloudProject }>,
+  ) {
+    setMutating(true);
+
+    try {
+      const snapshot = await fn();
+      setFeed(snapshot.feed);
+      setProject(snapshot.project);
+      setApiStatus('connected');
+    } catch {
+      setApiStatus('fallback');
+    } finally {
+      setMutating(false);
+    }
+  }
 }
 
 function MetricCard({ label, value }: { label: string; value: string }) {

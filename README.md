@@ -73,6 +73,7 @@ export DISCO_DEPLOY_WEBHOOK_SECRET="..."
 Disco now exposes a stable command surface:
 
 ```bash
+bun run api
 bun run disco:init
 bun run generate
 bun run generate:preview
@@ -86,6 +87,12 @@ Or call the CLI directly:
 
 ```bash
 bun run ./scripts/disco.ts generate
+```
+
+For the local Disco Cloud backend prototype, run:
+
+```bash
+bun run api
 ```
 
 ## Feed Model

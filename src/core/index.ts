@@ -1,4 +1,5 @@
 export * from './cloud';
+export * from './cloud-store';
 export * from './config';
 export * from './enrichment';
 export * from './filtering';
