@@ -80,6 +80,126 @@ export async function publishCloudChannel(channelId: string) {
   });
 }
 
+export async function retryCloudChannel(channelId: string) {
+  return request<CloudSnapshot>(`/api/channels/${channelId}/retry`, {
+    method: 'POST',
+  });
+}
+
+export async function updateCloudDraftReviewers(
+  draftId: string,
+  reviewers: Array<{ reviewerId: string; reviewerName: string }>,
+) {
+  return request<CloudSnapshot>(`/api/drafts/${draftId}/reviewers`, {
+    method: 'POST',
+    body: JSON.stringify({ reviewers }),
+  });
+}
+
+export async function submitCloudDraftReview(
+  draftId: string,
+  payload: {
+    reviewerId: string;
+    reviewerName: string;
+    state: 'approved' | 'changes_requested';
+    note?: string;
+  },
+) {
+  return request<CloudSnapshot>(`/api/drafts/${draftId}/reviews`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function addCloudChangeRequest(
+  draftId: string,
+  payload: { author: string; body: string },
+) {
+  return request<CloudSnapshot>(`/api/drafts/${draftId}/change-requests`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchCloudAnalytics() {
+  return request<{
+    pageViews: number;
+    featuredLinkClicks: number;
+    followSubmits: number;
+    subscriptions: number;
+    channelPublishes: number;
+    deliverySuccesses: number;
+    deliveryFailures: number;
+  }>('/api/projects/current/analytics', {
+    method: 'GET',
+  });
+}
+
+export async function recordCloudAnalyticsEvent(payload: {
+  kind:
+    | 'page_view'
+    | 'featured_link_click'
+    | 'follow_submit'
+    | 'subscription_success'
+    | 'channel_publish'
+    | 'delivery_success'
+    | 'delivery_failure';
+  channelKind?: string;
+  metadata?: Record<string, string | number | boolean>;
+}) {
+  return request<{
+    analytics: {
+      pageViews: number;
+      featuredLinkClicks: number;
+      followSubmits: number;
+      subscriptions: number;
+      channelPublishes: number;
+      deliverySuccesses: number;
+      deliveryFailures: number;
+    };
+  }>('/api/analytics/events', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function createCloudProject(payload: {
+  name?: string;
+  slug?: string;
+}) {
+  return request<CloudSnapshot>('/api/projects', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function connectCloudRepository(projectId: string) {
+  return request<CloudSnapshot>(`/api/projects/${projectId}/repository`, {
+    method: 'POST',
+  });
+}
+
+export async function configureCloudDeploy(projectId: string) {
+  return request<CloudSnapshot>(`/api/projects/${projectId}/deploy`, {
+    method: 'POST',
+  });
+}
+
+export async function configureCloudChannels(projectId: string) {
+  return request<CloudSnapshot>(`/api/projects/${projectId}/channels`, {
+    method: 'POST',
+  });
+}
+
+export async function unsubscribeCloudSubscriber(subscriberId: string) {
+  return request<CloudSnapshot>(
+    `/api/subscribers/${subscriberId}/unsubscribe`,
+    {
+      method: 'POST',
+    },
+  );
+}
+
 async function request<T>(pathname: string, init: RequestInit) {
   const response = await fetch(`${baseUrl}${pathname}`, {
     ...init,

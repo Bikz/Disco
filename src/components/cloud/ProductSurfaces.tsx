@@ -9,11 +9,21 @@ import type { CloudProject } from '../../lib/types';
 import { formatDate } from './date';
 
 export function ProductSurfaces(props: {
+  analytics?: {
+    pageViews: number;
+    featuredLinkClicks: number;
+    followSubmits: number;
+    subscriptions: number;
+    channelPublishes: number;
+    deliverySuccesses: number;
+    deliveryFailures: number;
+  };
   hostedChannel?: CloudProject['channels'][number];
   hostedModel: HostedSurfaceModel;
   hostedPath: string;
   hostedTitle: string;
   onPublishChannel: (channelId: string) => Promise<void>;
+  onRetryChannel?: (channelId: string) => Promise<void>;
   project: CloudProject;
   widgetCount: number;
   writebackCommitSha?: string;
@@ -31,7 +41,7 @@ export function ProductSurfaces(props: {
       ? `${props.hostedModel.publishing.subdomain}.disco.page`
       : props.hostedPath;
   const readinessItems = resolveSetupReadiness(props.project, props.hostedPath);
-  const analyticsSnapshot = resolveAnalyticsSnapshot(props.project);
+  const analyticsSnapshot = resolveAnalyticsSnapshot(props.analytics);
   const subscriberSummary = resolveSubscriberSummary(
     props.project,
     props.hostedModel,
@@ -184,6 +194,15 @@ export function ProductSurfaces(props: {
                 >
                   Publish {channel.label}
                 </button>
+                {channel.deliveryState === 'failed' && props.onRetryChannel ? (
+                  <button
+                    className="control-bar__button control-bar__button--ghost"
+                    onClick={() => void props.onRetryChannel?.(channel.id)}
+                    type="button"
+                  >
+                    Retry {channel.label}
+                  </button>
+                ) : null}
               </article>
             ))}
           </div>
@@ -428,34 +447,42 @@ function resolveSetupReadiness(project: CloudProject, hostedPath: string) {
   const hostedChannel = project.channels.find(
     (channel) => channel.kind === 'hosted-page',
   );
-  const projectRecord = project as unknown as Record<string, unknown>;
-  const readinessRecord =
-    readObject(projectRecord, ['setupReadiness', 'readiness']) ?? {};
+  const readinessRecord = project.projectSetup;
 
   return [
     buildReadinessItem(
       'Repository',
-      project.repository.status === 'connected'
-        ? 'Connected'
-        : 'Needs attention',
+      readinessRecord.repoConnected ? 'Connected' : 'Needs attention',
       `${project.repository.owner}/${project.repository.name}`,
     ),
     buildReadinessItem(
+      'Deploy tracking',
+      readinessRecord.deployConfigured ? 'Ready' : 'Draft',
+      readinessRecord.deployConfigured
+        ? `Production deploys tracked via ${project.environments[0]?.provider ?? 'provider'}.`
+        : 'Connect a deploy signal to move from git-inferred to deploy-correlated shipping.',
+    ),
+    buildReadinessItem(
       'Hosted route',
-      hostedChannel?.publishedUrl || hostedChannel?.destinationLabel
+      readinessRecord.hostedConfigured &&
+        (hostedChannel?.publishedUrl || hostedChannel?.destinationLabel)
         ? 'Ready'
         : 'Draft',
       hostedChannel?.publishedUrl ?? hostedPath,
     ),
     buildReadinessItem(
       'Review team',
-      (readNumber(readinessRecord, ['reviewersReady']) ??
-        project.reviewQueue.length) > 0
-        ? 'Ready'
-        : 'Draft',
+      readinessRecord.reviewReady ? 'Ready' : 'Draft',
       project.reviewQueue.length > 0
         ? `${project.reviewQueue.length} reviewers in queue`
         : 'Assignments will appear when the review workflow is wired.',
+    ),
+    buildReadinessItem(
+      'Publish path',
+      readinessRecord.publishReady ? 'Ready' : 'Draft',
+      readinessRecord.publishReady
+        ? 'A publishable channel path is configured.'
+        : 'Finish channel setup before handing Disco to a team.',
     ),
   ];
 }
@@ -512,34 +539,33 @@ function resolveSubscriberSummary(
   ];
 }
 
-function resolveAnalyticsSnapshot(project: CloudProject) {
-  const projectRecord = project as unknown as Record<string, unknown>;
-  const analytics =
-    readObject(projectRecord, ['analytics', 'analyticsSnapshot']) ?? {};
-
+function resolveAnalyticsSnapshot(
+  analytics:
+    | {
+        pageViews: number;
+        featuredLinkClicks: number;
+        followSubmits: number;
+        subscriptions: number;
+        channelPublishes: number;
+        deliverySuccesses: number;
+        deliveryFailures: number;
+      }
+    | undefined,
+) {
   return [
     {
       label: 'Views',
-      value:
-        formatMetricValue(readNumber(analytics, ['views', 'pageViews'])) ??
-        'Pending',
+      value: analytics ? formatMetricValue(analytics.pageViews) : 'Pending',
     },
     {
-      label: 'Followers',
-      value:
-        formatMetricValue(
-          readNumber(analytics, [
-            'subscribers',
-            'followers',
-            'subscriberCount',
-          ]),
-        ) ?? 'Pending',
+      label: 'Follow submits',
+      value: analytics ? formatMetricValue(analytics.followSubmits) : 'Pending',
     },
     {
-      label: 'CTR',
-      value:
-        formatPercent(readNumber(analytics, ['ctr', 'clickThroughRate'])) ??
-        'Pending',
+      label: 'Deliveries',
+      value: analytics
+        ? `${analytics.deliverySuccesses}/${analytics.channelPublishes}`
+        : 'Pending',
     },
   ];
 }
@@ -585,14 +611,6 @@ function formatMetricValue(value: number | undefined) {
   return value === undefined ? undefined : formatCompactNumber(value);
 }
 
-function formatPercent(value: number | undefined) {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  return `${value}%`;
-}
-
 function readArray(
   record: Record<string, unknown>,
   keys: string[],
@@ -601,20 +619,6 @@ function readArray(
     const value = record[key];
     if (Array.isArray(value)) {
       return value;
-    }
-  }
-
-  return undefined;
-}
-
-function readObject(
-  record: Record<string, unknown>,
-  keys: string[],
-): Record<string, unknown> | undefined {
-  for (const key of keys) {
-    const value = record[key];
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, unknown>;
     }
   }
 

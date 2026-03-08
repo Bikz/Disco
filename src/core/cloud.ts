@@ -77,6 +77,8 @@ export function createCloudProject(
       },
     ],
     channels: existingProject?.channels ?? createDefaultChannels(feed, config),
+    projectSetup:
+      existingProject?.projectSetup ?? createProjectSetup(feed, config),
     drafts,
     publishedEntries,
     subscribers: existingProject?.subscribers ?? [],
@@ -103,6 +105,7 @@ function createDefaultChannels(
       label: 'Hosted changelog',
       status: hostedPage?.enabled === false ? 'draft' : 'live',
       publishStatus: hostedPage?.enabled === false ? 'draft' : 'published',
+      deliveryState: hostedPage?.enabled === false ? 'idle' : 'delivered',
       deliverySummary:
         hostedPage?.enabled === false
           ? 'Hosted page is configured but not published yet.'
@@ -114,6 +117,28 @@ function createDefaultChannels(
           : 'Disco hosted preview',
       publishedUrl: hostedUrl,
       lastPublishedAt: hostedPage?.enabled === false ? undefined : publishedAt,
+      lastDelivery:
+        hostedPage?.enabled === false
+          ? undefined
+          : {
+              id: 'delivery_hosted_initial',
+              action: 'publish',
+              status: 'delivered',
+              summary: `${feed.overview.entries} changelog entries are live on the hosted page.`,
+              at: publishedAt,
+            },
+      deliveryLog:
+        hostedPage?.enabled === false
+          ? []
+          : [
+              {
+                id: 'delivery_hosted_initial',
+                action: 'publish',
+                status: 'delivered',
+                summary: `${feed.overview.entries} changelog entries are live on the hosted page.`,
+                at: publishedAt,
+              },
+            ],
       subscriberCount: 0,
       subdomain: hostedPage?.subdomain ?? feed.project.slug,
       customDomain:
@@ -128,6 +153,8 @@ function createDefaultChannels(
       status: config?.outputs?.embed?.enabled === false ? 'draft' : 'live',
       publishStatus:
         config?.outputs?.embed?.enabled === false ? 'draft' : 'published',
+      deliveryState:
+        config?.outputs?.embed?.enabled === false ? 'idle' : 'delivered',
       deliverySummary:
         config?.outputs?.embed?.enabled === false
           ? 'JSON feed generation is disabled.'
@@ -138,6 +165,7 @@ function createDefaultChannels(
           : 'Product embed feed',
       lastPublishedAt:
         config?.outputs?.embed?.enabled === false ? undefined : publishedAt,
+      deliveryLog: [],
     },
     {
       id: 'channel_widget',
@@ -145,6 +173,7 @@ function createDefaultChannels(
       label: 'Embeddable widget',
       status: config?.outputs?.embed?.widget ? 'live' : 'draft',
       publishStatus: config?.outputs?.embed?.widget ? 'published' : 'draft',
+      deliveryState: config?.outputs?.embed?.widget ? 'delivered' : 'idle',
       deliverySummary: config?.outputs?.embed?.widget
         ? 'Widget payload is ready for product embeds.'
         : 'Widget output is configured but not published yet.',
@@ -152,6 +181,7 @@ function createDefaultChannels(
         ? 'Embeddable widget ready'
         : 'Widget preview',
       lastPublishedAt: config?.outputs?.embed?.widget ? publishedAt : undefined,
+      deliveryLog: [],
     },
   ];
 
@@ -186,8 +216,10 @@ function createDefaultChannels(
       label: channel.label,
       status: channel.enabled ? 'live' : 'draft',
       publishStatus: channel.enabled ? 'published' : 'draft',
+      deliveryState: channel.enabled ? 'delivered' : 'idle',
       destinationLabel: channel.destinationLabel,
       lastPublishedAt: channel.enabled ? publishedAt : undefined,
+      deliveryLog: [],
       deliverySummary: channel.enabled
         ? `Latest approved changelog has been delivered to ${channel.label.toLowerCase()}.`
         : `${channel.label} is configured but not published yet.`,
@@ -196,6 +228,24 @@ function createDefaultChannels(
   }
 
   return channels;
+}
+
+function createProjectSetup(feed: DiscoFeed, config?: DiscoConfig) {
+  const repoConnected = true;
+  const deployConfigured =
+    (config?.deploy?.mode ?? 'git-only') !== 'manual' ||
+    feed.overview.shippedAccuracy === 'deploy-correlated';
+  const hostedConfigured =
+    config?.outputs?.hostedPage?.enabled !== false &&
+    Boolean(config?.outputs?.hostedPage?.subdomain ?? feed.project.slug);
+
+  return {
+    repoConnected,
+    deployConfigured,
+    hostedConfigured,
+    reviewReady: feed.entries.length > 0,
+    publishReady: feed.entries.length > 0 && hostedConfigured,
+  };
 }
 
 function inferRepositoryOwner(targetRepo: string) {

@@ -12,19 +12,50 @@ import { formatDate } from './date';
 
 export function ControlPlanePanel(props: {
   apiStatus: 'loading' | 'connected' | 'fallback';
+  analytics: {
+    pageViews: number;
+    featuredLinkClicks: number;
+    followSubmits: number;
+    subscriptions: number;
+    channelPublishes: number;
+    deliverySuccesses: number;
+    deliveryFailures: number;
+  };
   feed: DiscoFeed;
   hostedChannel?: CloudProject['channels'][number];
   hostedModel: HostedSurfaceModel;
   hostedPath: string;
   latestDraft: CloudProject['drafts'][number] | undefined;
   mutating: boolean;
+  onAddChangeRequest: (
+    draftId: string,
+    payload: { author: string; body: string },
+  ) => Promise<void>;
   project: CloudProject;
   writeback: CloudSnapshot['writeback'];
   onApproveLatestDraft: () => Promise<void>;
+  onAssignDraftReviewers: (
+    draftId: string,
+    reviewers: Array<{ reviewerId: string; reviewerName: string }>,
+  ) => Promise<void>;
   onGenerateDraft: () => Promise<void>;
   onIngestDeploy: () => Promise<void>;
+  onMarkChannelsConfigured: () => Promise<void>;
+  onMarkDeployConfigured: () => Promise<void>;
+  onMarkRepositoryConnected: () => Promise<void>;
   onPublishChannel: (channelId: string) => Promise<void>;
+  onRetryChannel: (channelId: string) => Promise<void>;
   onSyncProject: () => Promise<void>;
+  onSubmitReview: (
+    draftId: string,
+    payload: {
+      reviewerId: string;
+      reviewerName: string;
+      state: 'approved' | 'changes_requested';
+      note?: string;
+    },
+  ) => Promise<void>;
+  onUnsubscribeSubscriber: (subscriberId: string) => Promise<void>;
   onUpdateDraft: (
     draftId: string,
     payload: {
@@ -33,7 +64,13 @@ export function ControlPlanePanel(props: {
     },
   ) => Promise<void>;
   onUpdateHostedSettings: (payload: HostedPageSettingsUpdate) => Promise<void>;
+  onUpdateProjectIdentity: (payload: {
+    name?: string;
+    slug?: string;
+  }) => Promise<void>;
 }) {
+  const [projectName, setProjectName] = useState(props.project.name);
+  const [projectSlug, setProjectSlug] = useState(props.project.slug);
   const [customDomain, setCustomDomain] = useState(
     props.hostedModel.publishing.customDomain ?? '',
   );
@@ -80,6 +117,14 @@ export function ControlPlanePanel(props: {
   const [draftSaveState, setDraftSaveState] = useState<
     'idle' | 'saving' | 'saved'
   >('idle');
+  const [reviewerName, setReviewerName] = useState('');
+  const [reviewerId, setReviewerId] = useState('');
+  const [reviewNote, setReviewNote] = useState('');
+
+  useEffect(() => {
+    setProjectName(props.project.name);
+    setProjectSlug(props.project.slug);
+  }, [props.project.name, props.project.slug]);
 
   useEffect(() => {
     setCustomDomain(props.hostedModel.publishing.customDomain ?? '');
@@ -126,10 +171,10 @@ export function ControlPlanePanel(props: {
     props.latestDraft,
     props.project,
   );
-  const analyticsSnapshot = resolveAnalyticsSnapshot(props.project);
+  const analyticsSnapshot = resolveAnalyticsSnapshot(props.analytics);
   const [changeRequestNote, setChangeRequestNote] = useState('');
   const [changeRequestState, setChangeRequestState] = useState<
-    'idle' | 'queued'
+    'idle' | 'saving' | 'saved'
   >('idle');
 
   return (
@@ -152,6 +197,44 @@ export function ControlPlanePanel(props: {
         />
         <SignalRow title="Review mode" detail={props.feed.project.reviewMode} />
       </div>
+      <form
+        className="settings-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void props.onUpdateProjectIdentity({
+            name: projectName,
+            slug: projectSlug,
+          });
+        }}
+      >
+        <div className="settings-form__pair">
+          <input
+            onChange={(event) => setProjectName(event.target.value)}
+            placeholder="Project name"
+            type="text"
+            value={projectName}
+          />
+          <input
+            onChange={(event) => setProjectSlug(event.target.value)}
+            placeholder="project-slug"
+            type="text"
+            value={projectSlug}
+          />
+        </div>
+        <div className="settings-form__actions">
+          <button
+            className="control-bar__button control-bar__button--ghost"
+            disabled={props.mutating}
+            type="submit"
+          >
+            Save project identity
+          </button>
+          <span className="settings-form__status">
+            Workspace and hosted routing stay aligned with the local control
+            plane.
+          </span>
+        </div>
+      </form>
       <div className="hosted-identity-card">
         <div className="hosted-identity-card__topline">
           <div className="hosted-logo-lockup">
@@ -400,6 +483,45 @@ export function ControlPlanePanel(props: {
           Generate draft
         </button>
       </div>
+      <div className="writeback-card">
+        <strong>Project setup</strong>
+        <div className="review-actions-row">
+          <button
+            className="control-bar__button control-bar__button--ghost"
+            disabled={
+              props.mutating || props.project.projectSetup.repoConnected
+            }
+            onClick={() => void props.onMarkRepositoryConnected()}
+            type="button"
+          >
+            {props.project.projectSetup.repoConnected
+              ? 'Repository connected'
+              : 'Mark repo connected'}
+          </button>
+          <button
+            className="control-bar__button control-bar__button--ghost"
+            disabled={
+              props.mutating || props.project.projectSetup.deployConfigured
+            }
+            onClick={() => void props.onMarkDeployConfigured()}
+            type="button"
+          >
+            {props.project.projectSetup.deployConfigured
+              ? 'Deploy configured'
+              : 'Mark deploy configured'}
+          </button>
+          <button
+            className="control-bar__button control-bar__button--ghost"
+            disabled={props.mutating || props.project.projectSetup.publishReady}
+            onClick={() => void props.onMarkChannelsConfigured()}
+            type="button"
+          >
+            {props.project.projectSetup.publishReady
+              ? 'Channels ready'
+              : 'Mark channels ready'}
+          </button>
+        </div>
+      </div>
       <p className="hero__footnote">
         API status:{' '}
         {props.apiStatus === 'connected' ? 'live backend' : props.apiStatus}
@@ -606,6 +728,65 @@ export function ControlPlanePanel(props: {
               </div>
             ))}
           </div>
+          <div className="settings-form__pair">
+            <input
+              onChange={(event) => {
+                setReviewerName(event.target.value);
+                if (!reviewerId) {
+                  setReviewerId(
+                    event.target.value
+                      .trim()
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, '-'),
+                  );
+                }
+              }}
+              placeholder="Reviewer name"
+              type="text"
+              value={reviewerName}
+            />
+            <input
+              onChange={(event) => setReviewerId(event.target.value)}
+              placeholder="reviewer-id"
+              type="text"
+              value={reviewerId}
+            />
+          </div>
+          <div className="review-actions-row">
+            <button
+              className="control-bar__button control-bar__button--ghost"
+              disabled={
+                props.mutating ||
+                !props.latestDraft ||
+                !reviewerId.trim() ||
+                !reviewerName.trim()
+              }
+              onClick={() => {
+                if (!props.latestDraft) {
+                  return;
+                }
+
+                void props.onAssignDraftReviewers(props.latestDraft.id, [
+                  {
+                    reviewerId: reviewerId.trim(),
+                    reviewerName: reviewerName.trim(),
+                  },
+                ]);
+              }}
+              type="button"
+            >
+              Assign reviewer
+            </button>
+          </div>
+          <label className="settings-form__field">
+            <span>Review note</span>
+            <textarea
+              onChange={(event) => setReviewNote(event.target.value)}
+              placeholder="Approval note or requested changes."
+              rows={3}
+              value={reviewNote}
+            />
+          </label>
           <label className="settings-form__field">
             <span>Change request</span>
             <textarea
@@ -623,22 +804,80 @@ export function ControlPlanePanel(props: {
           <div className="review-actions-row">
             <button
               className="control-bar__button control-bar__button--ghost"
-              disabled={props.mutating}
-              onClick={() => {
-                setChangeRequestState('queued');
+              disabled={
+                props.mutating ||
+                !props.latestDraft ||
+                !changeRequestNote.trim()
+              }
+              onClick={async () => {
+                if (!props.latestDraft || !changeRequestNote.trim()) {
+                  return;
+                }
+                setChangeRequestState('saving');
+                try {
+                  await props.onAddChangeRequest(props.latestDraft.id, {
+                    author: reviewerName.trim() || 'Disco reviewer',
+                    body: changeRequestNote.trim(),
+                  });
+                  setChangeRequestNote('');
+                  setChangeRequestState('saved');
+                } finally {
+                  setTimeout(() => {
+                    setChangeRequestState((current) =>
+                      current === 'saved' ? 'idle' : current,
+                    );
+                  }, 1500);
+                }
               }}
               type="button"
             >
-              Queue change request
+              Request changes
+            </button>
+            <button
+              className="control-bar__button control-bar__button--ghost"
+              disabled={
+                props.mutating ||
+                !props.latestDraft ||
+                !reviewerId.trim() ||
+                !reviewerName.trim()
+              }
+              onClick={() => {
+                if (!props.latestDraft) {
+                  return;
+                }
+
+                void props.onSubmitReview(props.latestDraft.id, {
+                  reviewerId: reviewerId.trim(),
+                  reviewerName: reviewerName.trim(),
+                  state: 'approved',
+                  note: reviewNote.trim() || undefined,
+                });
+              }}
+              type="button"
+            >
+              Approve as reviewer
             </button>
             <span className="settings-form__status">
-              {changeRequestState === 'queued'
-                ? changeRequestNote.trim()
-                  ? `Change request staged: ${changeRequestNote.trim()}`
-                  : 'Change request staged for the next reviewer handoff.'
-                : 'UI is ready for change-request actions when backend support lands.'}
+              {props.latestDraft.publishReadiness?.ready
+                ? 'Ready for publish.'
+                : (props.latestDraft.publishReadiness?.reason ??
+                  'Awaiting reviewer approval.')}
             </span>
           </div>
+          {(props.latestDraft.reviewComments ?? []).length > 0 ? (
+            <div className="draft-history-list">
+              {props.latestDraft.reviewComments?.slice(-3).map((comment) => (
+                <div className="draft-history-item" key={comment.id}>
+                  <span className="draft-history-item__meta">
+                    {humanizeToken(comment.kind)} •{' '}
+                    {formatDate(comment.createdAt)}
+                  </span>
+                  <strong>{comment.author}</strong>
+                  <p>{comment.body}</p>
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : null}
       <div className="writeback-card">
@@ -662,6 +901,16 @@ export function ControlPlanePanel(props: {
             >
               Publish
             </button>
+            {channel.deliveryState === 'failed' ? (
+              <button
+                className="control-bar__button control-bar__button--ghost"
+                disabled={props.mutating}
+                onClick={() => void props.onRetryChannel(channel.id)}
+                type="button"
+              >
+                Retry
+              </button>
+            ) : null}
           </div>
         ))}
       </div>
@@ -674,6 +923,50 @@ export function ControlPlanePanel(props: {
               <strong>{item.value}</strong>
             </div>
           ))}
+        </div>
+      </div>
+      <div className="writeback-card">
+        <strong>Subscribers</strong>
+        <div className="draft-history-list">
+          {props.project.subscribers.length > 0 ? (
+            props.project.subscribers.slice(0, 5).map((subscriber) => (
+              <div className="draft-history-item" key={subscriber.id}>
+                <span className="draft-history-item__meta">
+                  {humanizeToken(subscriber.status)} •{' '}
+                  {formatDate(
+                    subscriber.unsubscribedAt ??
+                      subscriber.confirmedAt ??
+                      subscriber.createdAt,
+                  )}
+                </span>
+                <strong>{subscriber.email}</strong>
+                <p>
+                  Source: {subscriber.source}
+                  {subscriber.deliveryPreferences?.emailDigest
+                    ? ' • Email digest enabled'
+                    : ''}
+                </p>
+                {subscriber.status === 'active' ? (
+                  <button
+                    className="control-bar__button control-bar__button--ghost"
+                    disabled={props.mutating}
+                    onClick={() =>
+                      void props.onUnsubscribeSubscriber(subscriber.id)
+                    }
+                    type="button"
+                  >
+                    Unsubscribe
+                  </button>
+                ) : null}
+              </div>
+            ))
+          ) : (
+            <div className="draft-history-item">
+              <span className="draft-history-item__meta">Audience</span>
+              <strong>No subscribers yet</strong>
+              <p>The hosted page follow form will populate this list.</p>
+            </div>
+          )}
         </div>
       </div>
     </aside>
@@ -1027,48 +1320,33 @@ function normalizeReviewerAssignment(value: unknown, index: number) {
   };
 }
 
-function resolveAnalyticsSnapshot(project: CloudProject) {
-  const projectRecord = project as unknown as Record<string, unknown>;
-  const analytics =
-    readObject(projectRecord, ['analytics', 'analyticsSnapshot']) ?? {};
-
+function resolveAnalyticsSnapshot(analytics: {
+  pageViews: number;
+  featuredLinkClicks: number;
+  followSubmits: number;
+  subscriptions: number;
+  channelPublishes: number;
+  deliverySuccesses: number;
+  deliveryFailures: number;
+}) {
   return [
     {
       label: 'Views',
-      value:
-        formatMetricValue(readNumber(analytics, ['views', 'pageViews'])) ??
-        'Pending',
+      value: formatMetricValue(analytics.pageViews) ?? '0',
     },
     {
-      label: 'Followers',
-      value:
-        formatMetricValue(
-          readNumber(analytics, [
-            'subscribers',
-            'followers',
-            'subscriberCount',
-          ]),
-        ) ?? 'Pending',
+      label: 'Subscriptions',
+      value: formatMetricValue(analytics.subscriptions) ?? '0',
     },
     {
-      label: 'CTR',
-      value:
-        formatPercent(readNumber(analytics, ['ctr', 'clickThroughRate'])) ??
-        'Pending',
+      label: 'Deliveries',
+      value: `${analytics.deliverySuccesses}/${analytics.channelPublishes}`,
     },
   ];
 }
 
 function formatMetricValue(value: number | undefined) {
   return value === undefined ? undefined : formatCompactNumber(value);
-}
-
-function formatPercent(value: number | undefined) {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  return `${value}%`;
 }
 
 function readArray(
@@ -1079,20 +1357,6 @@ function readArray(
     const value = record[key];
     if (Array.isArray(value)) {
       return value;
-    }
-  }
-
-  return undefined;
-}
-
-function readObject(
-  record: Record<string, unknown>,
-  keys: string[],
-): Record<string, unknown> | undefined {
-  for (const key of keys) {
-    const value = record[key];
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, unknown>;
     }
   }
 

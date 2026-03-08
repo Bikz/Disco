@@ -88,10 +88,13 @@ describe('cloud api', () => {
       assert.ok(address && typeof address === 'object');
       const baseUrl = `http://127.0.0.1:${address.port}`;
 
-      const generated = await requestJson(`${baseUrl}/api/drafts/generate`, {
-        method: 'POST',
-      });
-      const updatedHostedPage = await requestJson(
+      const generated = await requestJson<CloudSnapshot>(
+        `${baseUrl}/api/drafts/generate`,
+        {
+          method: 'POST',
+        },
+      );
+      const updatedHostedPage = await requestJson<CloudSnapshot>(
         `${baseUrl}/api/projects/hosted-page`,
         {
           method: 'POST',
@@ -132,18 +135,21 @@ describe('cloud api', () => {
           }),
         },
       );
-      const subscribed = await requestJson(`${baseUrl}/api/subscribers`, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
+      const subscribed = await requestJson<CloudSnapshot>(
+        `${baseUrl}/api/subscribers`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            email: 'team@acme.test',
+          }),
         },
-        body: JSON.stringify({
-          email: 'team@acme.test',
-        }),
-      });
+      );
       const draftId = generated.project.drafts[0]?.id;
       assert.ok(draftId);
-      const editedDraft = await requestJson(
+      const editedDraft = await requestJson<CloudSnapshot>(
         `${baseUrl}/api/drafts/${draftId}`,
         {
           method: 'POST',
@@ -164,39 +170,44 @@ describe('cloud api', () => {
         },
       );
 
-      const approved = await requestJson(
+      const approved = await requestJson<CloudSnapshot>(
         `${baseUrl}/api/drafts/${draftId}/approve`,
         {
           method: 'POST',
         },
       );
-      const emailPublished = await requestJson(
+      const emailPublished = await requestJson<CloudSnapshot>(
         `${baseUrl}/api/channels/channel_email/publish`,
         {
           method: 'POST',
         },
       );
-      const deployed = await requestJson(`${baseUrl}/api/deploy-events`, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({
-          type: 'deployment.succeeded',
-          createdAt: publishedAt,
-          payload: {
-            target: 'production',
-            deployment: {
-              id: 'dpl_test_1',
-              url: 'https://acme.vercel.app',
-              meta: {
-                githubCommitSha: feed.entries[0]?.sources[0]?.hash,
+      const deployed = await requestJson<CloudSnapshot>(
+        `${baseUrl}/api/deploy-events`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            type: 'deployment.succeeded',
+            createdAt: publishedAt,
+            payload: {
+              target: 'production',
+              deployment: {
+                id: 'dpl_test_1',
+                url: 'https://acme.vercel.app',
+                meta: {
+                  githubCommitSha: feed.entries[0]?.sources[0]?.hash,
+                },
               },
             },
-          },
-        }),
-      });
-      const project = await requestJson(`${baseUrl}/api/project`);
+          }),
+        },
+      );
+      const project = await requestJson<CloudSnapshot>(
+        `${baseUrl}/api/project`,
+      );
       const persistedState = await readFile(
         resolveCloudStatePath(workspace),
         'utf8',
@@ -280,21 +291,185 @@ describe('cloud api', () => {
     }
   });
 
-  test.todo(
-    'supports reviewer assignment and changes-request workflows over HTTP before a draft can be approved',
-  );
+  test('supports reviewer workflows, unsubscribe, analytics, and setup state over HTTP', async () => {
+    const harness = await createApiHarness();
 
-  test.todo(
-    'returns channel delivery logs with retry metadata after a publish attempt fails and is retried',
-  );
+    try {
+      const generated = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/drafts/generate`,
+        {
+          method: 'POST',
+        },
+      );
+      const draftId = generated.project.drafts[0]?.id;
+      assert.ok(draftId);
 
-  test.todo(
-    'accepts subscriber unsubscribe requests and reflects active audience counts in the hosted snapshot',
-  );
+      const reviewers = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/drafts/${draftId}/reviewers`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            reviewers: [{ reviewerId: 'pm', reviewerName: 'Product lead' }],
+          }),
+        },
+      );
+      assert.equal(
+        reviewers.project.drafts[0]?.assignedReviewers?.[0]?.reviewerName,
+        'Product lead',
+      );
 
-  test.todo(
-    'returns analytics event summaries and project setup readiness in the project snapshot payload',
-  );
+      const changeRequested = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/drafts/${draftId}/change-requests`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            author: 'Product lead',
+            body: 'Clarify the customer benefit before publishing.',
+          }),
+        },
+      );
+      assert.equal(
+        changeRequested.project.drafts[0]?.status,
+        'changes_requested',
+      );
+      assert.equal(
+        changeRequested.project.drafts[0]?.publishReadiness?.ready,
+        false,
+      );
+
+      const blockedApprove = await fetch(
+        `${harness.baseUrl}/api/drafts/${draftId}/approve`,
+        { method: 'POST' },
+      );
+      assert.equal(blockedApprove.status, 400);
+
+      const approvedByReviewer = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/drafts/${draftId}/reviews`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            reviewerId: 'pm',
+            reviewerName: 'Product lead',
+            state: 'approved',
+            note: 'Copy is ready now.',
+          }),
+        },
+      );
+      assert.equal(
+        approvedByReviewer.project.drafts[0]?.publishReadiness?.ready,
+        true,
+      );
+
+      const subscribed = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/subscribers`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email: 'team@acme.test' }),
+        },
+      );
+      const subscriberId = subscribed.project.subscribers[0]?.id;
+      assert.ok(subscriberId);
+
+      const unsubscribed = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/subscribers/${subscriberId}/unsubscribe`,
+        {
+          method: 'POST',
+        },
+      );
+      assert.equal(unsubscribed.project.subscribers[0]?.status, 'unsubscribed');
+
+      await requestJson<{ analytics: CloudSnapshot['analytics'] }>(
+        `${harness.baseUrl}/api/analytics/events`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            kind: 'page_view',
+            metadata: { slug: 'acme' },
+          }),
+        },
+      );
+      const analytics = await requestJson<CloudSnapshot['analytics']>(
+        `${harness.baseUrl}/api/projects/current/analytics`,
+      );
+      assert.equal(analytics.pageViews >= 1, true);
+      assert.equal(analytics.followSubmits >= 1, true);
+
+      await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/projects/${harness.state.project.id}/repository`,
+        { method: 'POST' },
+      );
+      await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/projects/${harness.state.project.id}/deploy`,
+        { method: 'POST' },
+      );
+      const setup = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/projects/${harness.state.project.id}/channels`,
+        { method: 'POST' },
+      );
+      assert.deepEqual(setup.project.projectSetup, {
+        repoConnected: true,
+        deployConfigured: true,
+        hostedConfigured: true,
+        reviewReady: true,
+        publishReady: true,
+      });
+    } finally {
+      await closeServer(harness.server);
+    }
+  });
+
+  test('returns delivery logs after publish failure and retry', async () => {
+    const harness = await createApiHarness();
+
+    try {
+      const generated = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/drafts/generate`,
+        { method: 'POST' },
+      );
+      const draftId = generated.project.drafts[0]?.id;
+      assert.ok(draftId);
+      await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/drafts/${draftId}/approve`,
+        { method: 'POST' },
+      );
+
+      const failedPublish = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/channels/channel_slack/publish`,
+        { method: 'POST' },
+      );
+      assert.equal(
+        failedPublish.project.channels.find(
+          (channel) => channel.id === 'channel_slack',
+        )?.deliveryState,
+        'failed',
+      );
+
+      const retried = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/channels/channel_hosted/retry`,
+        { method: 'POST' },
+      );
+      assert.equal(
+        retried.project.channels.find(
+          (channel) => channel.id === 'channel_hosted',
+        )?.deliveryState,
+        'delivered',
+      );
+
+      const deliveries = await requestJson<{
+        deliveries: Array<{ action: string; status: string }>;
+      }>(`${harness.baseUrl}/api/channels/channel_slack/deliveries`);
+      assert.equal(deliveries.deliveries.length >= 1, true);
+      assert.equal(deliveries.deliveries[0]?.action, 'publish');
+      assert.equal(deliveries.deliveries[0]?.status, 'failed');
+    } finally {
+      await closeServer(harness.server);
+    }
+  });
 });
 
 async function initRepo(
@@ -330,14 +505,11 @@ async function writeRepoFile(cwd: string, filePath: string, content: string) {
   await writeFile(absolutePath, content, { flag: 'w' });
 }
 
-async function requestJson(
-  input: string,
-  init?: RequestInit,
-): Promise<CloudSnapshot> {
+async function requestJson<T>(input: string, init?: RequestInit): Promise<T> {
   const response = await fetch(input, init);
   const body = await response.text();
   assert.equal(response.ok, true, body);
-  return JSON.parse(body) as CloudSnapshot;
+  return JSON.parse(body) as T;
 }
 
 function runGit(cwd: string, args: string[]) {
@@ -351,4 +523,91 @@ function runGit(cwd: string, args: string[]) {
   }
 
   return result.stdout;
+}
+
+async function createApiHarness() {
+  const root = await mkdtemp(path.join(tmpdir(), 'disco-api-'));
+  const workspace = path.join(root, 'workspace');
+  const targetRepo = path.join(root, 'target-repo');
+  const publishedAt = '2026-03-08T21:00:00.000Z';
+
+  await initRepo(workspace, {
+    '.gitignore': '.disco\n',
+    'README.md': '# Disco workspace\n',
+    'disco.config.json': JSON.stringify(
+      {
+        productName: 'Acme',
+        repoPath: targetRepo,
+        bundling: {
+          mode: 'deploy',
+          days: 30,
+          maxEntries: 12,
+        },
+        deploy: {
+          provider: 'none',
+          mode: 'git-only',
+        },
+        outputs: {
+          feedPath: 'output/changelog-feed.json',
+          entriesPath: 'output/disco.entries.json',
+          entriesYamlPath: 'output/disco.entries.yaml',
+          projectSettingsPath: 'output/disco.project.json',
+        },
+        review: {
+          writebackBranch: 'disco/published-changelog',
+          writebackStrategy: 'commit',
+        },
+      },
+      null,
+      2,
+    ),
+  });
+
+  await initRepo(targetRepo, {
+    'README.md': '# Target repo\n',
+  });
+  await commitFile(
+    targetRepo,
+    'src/app/changelog/page.tsx',
+    'export const changelogPage = true;\n',
+    'feat: launch hosted changelog page',
+  );
+
+  const config = await loadDiscoConfig(workspace);
+  const outputPath = resolveConfiguredOutputPath(config, workspace);
+  const feed = await generateUpdates({
+    config,
+    outputPath,
+    skipWebhook: true,
+    skipEnrichment: true,
+  });
+  const state = await loadCloudState(feed, workspace);
+  const server = createDiscoCloudApiServer({
+    config,
+    initialState: state,
+    seedFeed: feed,
+    repoRoot: workspace,
+    now: () => publishedAt,
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+
+  return {
+    baseUrl: `http://127.0.0.1:${address.port}`,
+    config,
+    feed,
+    server,
+    state,
+    workspace,
+  };
+}
+
+async function closeServer(
+  server: ReturnType<typeof createDiscoCloudApiServer>,
+) {
+  await new Promise<void>((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  );
 }

@@ -6,6 +6,7 @@ export type DeployProviderKind = 'vercel' | 'render' | 'generic' | 'none';
 export type DeployMode = 'webhook' | 'git-only' | 'manual';
 export type ReviewMode = 'app-writeback' | 'repo-only' | 'dashboard-canonical';
 export type WritebackStrategy = 'commit' | 'pull-request';
+export type DraftReviewPolicy = 'single-approval' | 'all-assigned-reviewers';
 export type HostedPageNameTreatment =
   | 'product-name'
   | 'wordmark'
@@ -20,6 +21,12 @@ export type OutputChannelKind =
   | 'slack'
   | 'discord'
   | 'email-digest';
+export type ChannelDeliveryState =
+  | 'idle'
+  | 'queued'
+  | 'delivering'
+  | 'delivered'
+  | 'failed';
 
 export interface DiscoHighlight {
   headline: string;
@@ -297,8 +304,17 @@ export interface DraftChangelogBatch {
   id: string;
   title: string;
   shippedAt: string;
-  status: 'draft' | 'needs_review' | 'approved' | 'published';
+  status:
+    | 'draft'
+    | 'needs_review'
+    | 'changes_requested'
+    | 'approved'
+    | 'published';
   reviewMode: ReviewMode;
+  reviewPolicy?: DraftReviewPolicy;
+  assignedReviewers?: DraftReviewerAssignment[];
+  reviewComments?: DraftReviewComment[];
+  publishReadiness?: DraftPublishReadiness;
   editedAt?: string;
   generatedTitle?: string;
   generatedEntries?: DiscoEntry[];
@@ -319,10 +335,38 @@ export interface DraftBatchUpdate {
 
 export interface DraftHistoryEvent {
   id: string;
-  kind: 'generated' | 'edited' | 'approved';
+  kind:
+    | 'generated'
+    | 'edited'
+    | 'reviewer_assigned'
+    | 'change_requested'
+    | 'approved'
+    | 'published';
   actor: string;
   at: string;
   summary: string;
+}
+
+export interface DraftReviewerAssignment {
+  reviewerId: string;
+  reviewerName: string;
+  state: 'pending' | 'approved' | 'changes_requested';
+  assignedAt: string;
+  decidedAt?: string;
+  note?: string;
+}
+
+export interface DraftReviewComment {
+  id: string;
+  author: string;
+  kind: 'approval_note' | 'change_request' | 'comment';
+  body: string;
+  createdAt: string;
+}
+
+export interface DraftPublishReadiness {
+  ready: boolean;
+  reason?: string;
 }
 
 export interface PublishedChangelogEntry {
@@ -336,9 +380,14 @@ export interface DiscoSubscriber {
   id: string;
   email: string;
   source: 'hosted-page' | 'manual';
-  status: 'active' | 'unsubscribed';
+  status: 'pending_confirmation' | 'active' | 'unsubscribed' | 'bounced';
   createdAt: string;
   confirmedAt?: string;
+  unsubscribedAt?: string;
+  deliveryPreferences?: {
+    emailDigest?: boolean;
+  };
+  sourceChannel?: OutputChannelKind;
 }
 
 export interface ApprovedDiscoEntry {
@@ -412,9 +461,12 @@ export interface ProjectOutputChannel {
   label: string;
   status: 'live' | 'draft' | 'attention';
   publishStatus?: 'draft' | 'queued' | 'publishing' | 'published' | 'failed';
+  deliveryState?: ChannelDeliveryState;
   destinationLabel?: string;
   publishedUrl?: string;
   lastPublishedAt?: string;
+  lastDelivery?: ChannelDeliveryRecord;
+  deliveryLog?: ChannelDeliveryRecord[];
   deliverySummary?: string;
   subscriberCount?: number;
   subdomain?: string;
@@ -434,6 +486,49 @@ export interface HostedPageSettingsUpdate {
   content?: DiscoHostedPageContentConfig;
 }
 
+export interface ChannelDeliveryRecord {
+  id: string;
+  action: 'publish' | 'retry';
+  status: 'delivered' | 'failed';
+  summary: string;
+  at: string;
+  error?: string;
+}
+
+export interface ProjectSetupState {
+  repoConnected: boolean;
+  deployConfigured: boolean;
+  hostedConfigured: boolean;
+  reviewReady: boolean;
+  publishReady: boolean;
+}
+
+export interface AnalyticsEvent {
+  id: string;
+  projectId: string;
+  kind:
+    | 'page_view'
+    | 'featured_link_click'
+    | 'follow_submit'
+    | 'subscription_success'
+    | 'channel_publish'
+    | 'delivery_success'
+    | 'delivery_failure';
+  channelKind?: OutputChannelKind;
+  metadata?: Record<string, string | number | boolean>;
+  occurredAt: string;
+}
+
+export interface AnalyticsSummary {
+  pageViews: number;
+  featuredLinkClicks: number;
+  followSubmits: number;
+  subscriptions: number;
+  channelPublishes: number;
+  deliverySuccesses: number;
+  deliveryFailures: number;
+}
+
 export interface CloudProject {
   id: string;
   name: string;
@@ -442,6 +537,7 @@ export interface CloudProject {
   repository: RepositoryConnection;
   environments: ProjectEnvironment[];
   channels: ProjectOutputChannel[];
+  projectSetup: ProjectSetupState;
   drafts: DraftChangelogBatch[];
   publishedEntries: PublishedChangelogEntry[];
   subscribers: DiscoSubscriber[];
@@ -458,6 +554,7 @@ export interface CloudState {
   feed: DiscoFeed;
   project: CloudProject;
   approvedEntries: ApprovedEntriesDocument;
+  analyticsEvents: AnalyticsEvent[];
   lastWriteback?: WritebackResult;
   metadata: CloudStateMetadata;
 }

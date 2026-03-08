@@ -11,18 +11,29 @@ import { useCloudProject } from './hooks/useCloudProject';
 export default function App() {
   const {
     apiStatus,
+    addChangeRequest,
+    analytics,
     approveLatestDraft,
+    assignDraftReviewers,
     feed,
     generateDraft,
     ingestDeploy,
     latestDraft,
+    markChannelsConfigured,
+    markDeployConfigured,
+    markRepositoryConnected,
     mutating,
     publishChannel,
     project,
+    recordAnalytics,
+    retryChannel,
     subscribe,
+    submitReview,
     syncProject,
+    unsubscribeSubscriber,
     updateDraft,
     updateHostedSettings,
+    updateProjectIdentity,
     writeback,
   } = useCloudProject();
   const pathname =
@@ -42,6 +53,7 @@ export default function App() {
         feed={feed}
         hosted={hostedModel}
         mutating={mutating}
+        onRecordAnalytics={recordAnalytics}
         onSubscribe={subscribe}
       />
     );
@@ -82,19 +94,29 @@ export default function App() {
 
           <ControlPlanePanel
             apiStatus={apiStatus}
+            analytics={analytics}
             feed={feed}
             hostedChannel={hostedChannel}
             hostedModel={hostedModel}
             hostedPath={hostedPath}
             latestDraft={latestDraft}
             mutating={mutating}
+            onAddChangeRequest={addChangeRequest}
             onApproveLatestDraft={approveLatestDraft}
+            onAssignDraftReviewers={assignDraftReviewers}
             onGenerateDraft={generateDraft}
             onIngestDeploy={ingestDeploy}
+            onMarkChannelsConfigured={markChannelsConfigured}
+            onMarkDeployConfigured={markDeployConfigured}
+            onMarkRepositoryConnected={markRepositoryConnected}
             onPublishChannel={publishChannel}
+            onRetryChannel={retryChannel}
             onSyncProject={syncProject}
+            onSubmitReview={submitReview}
+            onUnsubscribeSubscriber={unsubscribeSubscriber}
             onUpdateDraft={updateDraft}
             onUpdateHostedSettings={updateHostedSettings}
+            onUpdateProjectIdentity={updateProjectIdentity}
             project={project}
             writeback={writeback}
           />
@@ -136,10 +158,12 @@ export default function App() {
       </section>
 
       <ProductSurfaces
+        analytics={analytics}
         hostedChannel={hostedChannel}
         hostedModel={hostedModel}
         hostedPath={hostedPath}
         hostedTitle={hostedModel.hero.title}
+        onRetryChannel={retryChannel}
         project={project}
         onPublishChannel={publishChannel}
         writebackCommitSha={writeback?.commitSha}

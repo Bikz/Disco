@@ -46,6 +46,7 @@ export function createCloudState(
     feed,
     project,
     approvedEntries,
+    analyticsEvents: [],
     metadata: {
       stateVersion: 1,
       lastPublishAt: feed.project.publishedAt,

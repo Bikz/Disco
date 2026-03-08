@@ -3,16 +3,23 @@ import { describe, test } from 'node:test';
 
 import { createCloudProject, getReviewDecisionIdForDraft } from './cloud';
 import {
+  addDraftChangeRequest,
   approveDraft,
+  assignDraftReviewers,
   createCloudSnapshot,
   createGeneratedDraft,
+  getChannelDeliveryLog,
   ingestDeployEvent,
   publishChannel,
   seedCloudStateFromFeed,
+  submitDraftReview,
   subscribeToProject,
+  summarizeAnalytics,
   syncCloudState,
+  unsubscribeSubscriber,
   updateDraftBatch,
   updateHostedPageSettings,
+  updateProjectSetup,
 } from './cloud-store';
 import { mergeConfig } from './config';
 import { bundleCommits } from './generation';
@@ -399,7 +406,10 @@ describe('cloud-store', () => {
       },
     };
 
-    const nextState = subscribeToProject(unsubscribedState, 'returning@acme.test');
+    const nextState = subscribeToProject(
+      unsubscribedState,
+      'returning@acme.test',
+    );
     const subscriber = nextState.project.subscribers[0];
     const hostedChannel = nextState.project.channels.find(
       (channel) => channel.kind === 'hosted-page',
@@ -455,8 +465,14 @@ describe('cloud-store', () => {
       (channel) => channel.kind === 'slack',
     );
 
-    assert.match(hostedChannel?.deliverySummary ?? '', /changelog entries are live/i);
-    assert.match(hostedChannel?.deliverySummary ?? '', /1 followers? are subscribed/i);
+    assert.match(
+      hostedChannel?.deliverySummary ?? '',
+      /changelog entries are live/i,
+    );
+    assert.match(
+      hostedChannel?.deliverySummary ?? '',
+      /1 followers? are subscribed/i,
+    );
     assert.match(slackChannel?.deliverySummary ?? '', /delivered to slack/i);
     assert.equal(
       hostedChannel?.lastPublishedAt,
@@ -502,27 +518,177 @@ describe('cloud-store', () => {
     assert.equal(updatedDraft?.history?.at(-1)?.kind, 'edited');
   });
 
-  test.todo(
-    'assigns configured reviewers to generated drafts and blocks approval until an assignee approves',
-  );
+  test('assigns reviewers and blocks approval until the policy is satisfied', () => {
+    let { state } = createTestState();
+    state = createGeneratedDraft(state);
+    const latestDraft = state.project.drafts[0];
+    assert.ok(latestDraft);
 
-  test.todo(
-    'records change requests on a draft, keeps it unpublished, and preserves the latest requested changes summary',
-  );
+    state = assignDraftReviewers(state, latestDraft.id, [
+      { reviewerId: 'pm', reviewerName: 'Product lead' },
+      { reviewerId: 'eng', reviewerName: 'Engineering lead' },
+    ]);
+    state = {
+      ...state,
+      project: {
+        ...state.project,
+        drafts: state.project.drafts.map((draft) =>
+          draft.id === latestDraft.id
+            ? { ...draft, reviewPolicy: 'all-assigned-reviewers' as const }
+            : draft,
+        ),
+      },
+    };
 
-  test.todo(
-    'tracks per-channel delivery logs with retry state transitions without changing published entry channel coverage',
-  );
+    assert.throws(() => approveDraft(state, latestDraft.id), /must approve/i);
 
-  test.todo(
-    'unsubscribes a subscriber, removes them from active channel counts, and preserves their audit history',
-  );
+    state = submitDraftReview(state, latestDraft.id, {
+      reviewerId: 'pm',
+      reviewerName: 'Product lead',
+      state: 'approved',
+      note: 'Looks good from product.',
+    });
+    assert.throws(() => approveDraft(state, latestDraft.id), /must approve/i);
 
-  test.todo(
-    'aggregates analytics event summaries for hosted page visits, subscriptions, and channel deliveries',
-  );
+    state = submitDraftReview(state, latestDraft.id, {
+      reviewerId: 'eng',
+      reviewerName: 'Engineering lead',
+      state: 'approved',
+    });
+    const approvedState = approveDraft(state, latestDraft.id);
+    const approvedDraft = approvedState.project.drafts.find(
+      (draft) => draft.id === latestDraft.id,
+    );
 
-  test.todo(
-    'computes project setup readiness from repository, deploy, review, publish, and subscriber capture prerequisites',
-  );
+    assert.equal(approvedDraft?.status, 'published');
+    assert.equal(
+      approvedDraft?.assignedReviewers?.every(
+        (reviewer) => reviewer.state === 'approved',
+      ),
+      true,
+    );
+  });
+
+  test('records change requests and keeps the draft blocked from publish', () => {
+    let { state } = createTestState();
+    state = createGeneratedDraft(state);
+    const latestDraft = state.project.drafts[0];
+    assert.ok(latestDraft);
+
+    state = assignDraftReviewers(state, latestDraft.id, [
+      { reviewerId: 'pm', reviewerName: 'Product lead' },
+    ]);
+    state = addDraftChangeRequest(state, latestDraft.id, {
+      author: 'Product lead',
+      body: 'Clarify the customer-facing benefit before publishing.',
+    });
+
+    const draft = state.project.drafts.find(
+      (entry) => entry.id === latestDraft.id,
+    );
+    assert.equal(draft?.status, 'changes_requested');
+    assert.equal(draft?.publishReadiness?.ready, false);
+    assert.match(draft?.publishReadiness?.reason ?? '', /change/i);
+    assert.equal(draft?.reviewComments?.at(-1)?.kind, 'change_request');
+    assert.throws(
+      () => approveDraft(state, latestDraft.id),
+      /approve|resolve/i,
+    );
+  });
+
+  test('tracks delivery logs and analytics across failed publish and retry flows', () => {
+    let { state } = createTestState();
+    state = createGeneratedDraft(state);
+    const latestDraft = state.project.drafts[0];
+    assert.ok(latestDraft);
+    state = approveDraft(state, latestDraft.id);
+
+    state = publishChannel(state, 'channel_slack', '2026-03-08T21:00:00.000Z', {
+      action: 'publish',
+      status: 'failed',
+      summary: 'Slack delivery failed.',
+      error: 'Webhook returned 500.',
+    });
+    state = publishChannel(state, 'channel_slack', '2026-03-08T21:05:00.000Z', {
+      action: 'retry',
+      status: 'delivered',
+      summary: 'Slack delivery succeeded.',
+    });
+
+    const logs = getChannelDeliveryLog(state, 'channel_slack');
+    const analytics = summarizeAnalytics(state);
+    const slackChannel = state.project.channels.find(
+      (channel) => channel.id === 'channel_slack',
+    );
+
+    assert.equal(logs.length, 2);
+    assert.equal(logs[0]?.status, 'failed');
+    assert.equal(logs[1]?.action, 'retry');
+    assert.equal(slackChannel?.deliveryState, 'delivered');
+    assert.equal(analytics.channelPublishes, 2);
+    assert.equal(analytics.deliveryFailures, 1);
+    assert.equal(analytics.deliverySuccesses, 1);
+  });
+
+  test('unsubscribes a subscriber and removes them from active channel counts', () => {
+    let { state } = createTestState();
+    state = subscribeToProject(state, 'first@acme.test');
+    state = subscribeToProject(state, 'second@acme.test');
+    const firstSubscriber = state.project.subscribers.find(
+      (subscriber) => subscriber.email === 'first@acme.test',
+    );
+    assert.ok(firstSubscriber);
+
+    const nextState = unsubscribeSubscriber(state, firstSubscriber.id);
+    const hostedChannel = nextState.project.channels.find(
+      (channel) => channel.kind === 'hosted-page',
+    );
+    const emailChannel = nextState.project.channels.find(
+      (channel) => channel.kind === 'email-digest',
+    );
+    const unsubscribed = nextState.project.subscribers.find(
+      (subscriber) => subscriber.id === firstSubscriber.id,
+    );
+
+    assert.equal(unsubscribed?.status, 'unsubscribed');
+    assert.ok(unsubscribed?.unsubscribedAt);
+    assert.equal(hostedChannel?.subscriberCount, 1);
+    assert.equal(emailChannel?.subscriberCount, 1);
+  });
+
+  test('computes project setup readiness from onboarding updates', () => {
+    let { state } = createTestState();
+
+    state = updateProjectSetup(state, {
+      repoConnected: true,
+      deployConfigured: true,
+      hostedConfigured: true,
+      reviewReady: true,
+      publishReady: true,
+    });
+
+    assert.deepEqual(state.project.projectSetup, {
+      repoConnected: true,
+      deployConfigured: true,
+      hostedConfigured: true,
+      reviewReady: true,
+      publishReady: true,
+    });
+  });
+
+  test('aggregates analytics for subscriptions and deliveries', () => {
+    let { state } = createTestState();
+    state = subscribeToProject(state, 'team@acme.test');
+    state = createGeneratedDraft(state);
+    const latestDraft = state.project.drafts[0];
+    assert.ok(latestDraft);
+    state = approveDraft(state, latestDraft.id);
+    state = publishChannel(state, 'channel_email', '2026-03-08T22:00:00.000Z');
+
+    const analytics = summarizeAnalytics(state);
+    assert.equal(analytics.followSubmits, 1);
+    assert.equal(analytics.subscriptions, 1);
+    assert.equal(analytics.channelPublishes, 1);
+    assert.equal(analytics.deliverySuccesses, 1);
+  });
 });

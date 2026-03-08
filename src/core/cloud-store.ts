@@ -1,13 +1,18 @@
 import { createCloudProject, getReviewDecisionIdForDraft } from './cloud';
 import { buildHostedSurfaceModel, buildWidgetSurfaceModel } from './output';
 import type {
+  AnalyticsSummary,
   ApprovedEntriesDocument,
+  ChannelDeliveryRecord,
   CloudProject,
   CloudState,
   DiscoFeed,
   DiscoSubscriber,
   DraftBatchUpdate,
   DraftChangelogBatch,
+  DraftPublishReadiness,
+  DraftReviewComment,
+  DraftReviewerAssignment,
   HostedPageSettingsUpdate,
   OutputChannelKind,
   ProjectOutputChannel,
@@ -19,6 +24,7 @@ export interface CloudSnapshot {
   feed: DiscoFeed;
   project: CloudProject;
   approvedEntries: ApprovedEntriesDocument;
+  analytics: AnalyticsSummary;
   writeback?: WritebackResult;
   hosted: ReturnType<typeof buildHostedSurfaceModel>;
   widget: ReturnType<typeof buildWidgetSurfaceModel>;
@@ -32,6 +38,7 @@ export function createCloudSnapshot(state: CloudState): CloudSnapshot {
     feed: state.feed,
     project: state.project,
     approvedEntries: state.approvedEntries,
+    analytics: summarizeAnalytics(state),
     writeback: state.lastWriteback,
     hosted: buildHostedSurfaceModel(state.feed, undefined, hostedChannel),
     widget: buildWidgetSurfaceModel(state.feed),
@@ -74,6 +81,9 @@ export function createGeneratedDraft(state: CloudState): CloudState {
     shippedAt: candidateEntries[0]?.shippedAt ?? new Date().toISOString(),
     status: 'needs_review',
     reviewMode: state.feed.project.reviewMode,
+    reviewPolicy: 'single-approval',
+    assignedReviewers: [],
+    reviewComments: [],
     generatedTitle:
       candidateEntries[0]?.dayTitle ??
       candidateEntries[0]?.title ??
@@ -90,6 +100,7 @@ export function createGeneratedDraft(state: CloudState): CloudState {
     ],
     entries: candidateEntries,
   };
+  draft.publishReadiness = computeDraftPublishReadiness(draft);
   const reviewDecisionId = getReviewDecisionIdForDraft(draft.id);
 
   return {
@@ -168,8 +179,210 @@ export function updateDraftBatch(
                   summary: diff.summary,
                 },
               ],
+              publishReadiness: computeDraftPublishReadiness({
+                ...candidate,
+                title: nextTitle,
+                entries: nextEntries,
+              }),
             }
           : candidate,
+      ),
+    },
+  };
+}
+
+export function assignDraftReviewers(
+  state: CloudState,
+  draftId: string,
+  reviewers: Array<{ reviewerId: string; reviewerName: string }>,
+): CloudState {
+  const assignedAt = new Date().toISOString();
+  const assignedReviewers: DraftReviewerAssignment[] = reviewers.map(
+    (reviewer) => ({
+      reviewerId: reviewer.reviewerId,
+      reviewerName: reviewer.reviewerName,
+      state: 'pending',
+      assignedAt,
+    }),
+  );
+
+  return {
+    ...state,
+    project: {
+      ...state.project,
+      drafts: state.project.drafts.map((candidate) =>
+        candidate.id === draftId
+          ? {
+              ...candidate,
+              assignedReviewers,
+              publishReadiness: computeDraftPublishReadiness({
+                ...candidate,
+                assignedReviewers,
+              }),
+              history: [
+                ...(candidate.history ?? []),
+                {
+                  id: `event_reviewers_${Date.now()}`,
+                  kind: 'reviewer_assigned',
+                  actor: 'Disco Cloud',
+                  at: assignedAt,
+                  summary: `Assigned ${assignedReviewers.length} reviewer${assignedReviewers.length === 1 ? '' : 's'} for approval.`,
+                },
+              ],
+            }
+          : candidate,
+      ),
+      reviewQueue: state.project.reviewQueue.map((decision) =>
+        decision.id === getReviewDecisionIdForDraft(draftId)
+          ? {
+              ...decision,
+              reviewer:
+                assignedReviewers
+                  .map((reviewer) => reviewer.reviewerName)
+                  .join(', ') || 'Disco Cloud',
+              state: 'pending',
+              decidedAt: undefined,
+            }
+          : decision,
+      ),
+    },
+  };
+}
+
+export function submitDraftReview(
+  state: CloudState,
+  draftId: string,
+  input: {
+    reviewerId: string;
+    reviewerName: string;
+    state: 'approved' | 'changes_requested';
+    note?: string;
+  },
+): CloudState {
+  const draft = getDraftOrThrow(state, draftId);
+  const decidedAt = new Date().toISOString();
+  const assignedReviewers = upsertReviewerState(
+    draft.assignedReviewers ?? [],
+    input,
+    decidedAt,
+  );
+  const reviewComments = [
+    ...(draft.reviewComments ?? []),
+    createReviewComment(
+      input.reviewerName,
+      input.state === 'approved' ? 'approval_note' : 'change_request',
+      input.note ??
+        (input.state === 'approved'
+          ? 'Approved for publish.'
+          : 'Changes requested before publish.'),
+      decidedAt,
+    ),
+  ];
+  const nextStatus =
+    input.state === 'changes_requested' ? 'changes_requested' : draft.status;
+  const draftWithReview = {
+    ...draft,
+    assignedReviewers,
+    reviewComments,
+    status: nextStatus,
+  };
+  const publishReadiness = computeDraftPublishReadiness(draftWithReview);
+
+  return {
+    ...state,
+    project: {
+      ...state.project,
+      drafts: state.project.drafts.map((candidate) =>
+        candidate.id === draftId
+          ? {
+              ...draftWithReview,
+              publishReadiness,
+              history: [
+                ...(candidate.history ?? []),
+                {
+                  id: `event_review_${Date.now()}`,
+                  kind:
+                    input.state === 'approved'
+                      ? 'approved'
+                      : 'change_requested',
+                  actor: input.reviewerName,
+                  at: decidedAt,
+                  summary:
+                    input.state === 'approved'
+                      ? `Approved draft for publish${input.note ? `: ${input.note}` : '.'}`
+                      : `Requested changes${input.note ? `: ${input.note}` : '.'}`,
+                },
+              ],
+            }
+          : candidate,
+      ),
+      reviewQueue: state.project.reviewQueue.map((decision) =>
+        decision.id === getReviewDecisionIdForDraft(draftId)
+          ? {
+              ...decision,
+              reviewer: input.reviewerName,
+              state:
+                input.state === 'approved' && publishReadiness.ready
+                  ? 'approved'
+                  : input.state === 'changes_requested'
+                    ? 'changes_requested'
+                    : 'pending',
+              decidedAt,
+            }
+          : decision,
+      ),
+    },
+  };
+}
+
+export function addDraftChangeRequest(
+  state: CloudState,
+  draftId: string,
+  input: { author: string; body: string },
+): CloudState {
+  const draft = getDraftOrThrow(state, draftId);
+  const createdAt = new Date().toISOString();
+  const reviewComments = [
+    ...(draft.reviewComments ?? []),
+    createReviewComment(input.author, 'change_request', input.body, createdAt),
+  ];
+
+  return {
+    ...state,
+    project: {
+      ...state.project,
+      drafts: state.project.drafts.map((candidate) =>
+        candidate.id === draftId
+          ? {
+              ...candidate,
+              status: 'changes_requested',
+              reviewComments,
+              publishReadiness: {
+                ready: false,
+                reason: 'Resolve change requests before publishing.',
+              },
+              history: [
+                ...(candidate.history ?? []),
+                {
+                  id: `event_change_request_${Date.now()}`,
+                  kind: 'change_requested',
+                  actor: input.author,
+                  at: createdAt,
+                  summary: `Requested changes: ${input.body}`,
+                },
+              ],
+            }
+          : candidate,
+      ),
+      reviewQueue: state.project.reviewQueue.map((decision) =>
+        decision.id === getReviewDecisionIdForDraft(draftId)
+          ? {
+              ...decision,
+              reviewer: input.author,
+              state: 'changes_requested',
+              decidedAt: createdAt,
+            }
+          : decision,
       ),
     },
   };
@@ -181,6 +394,13 @@ export function approveDraft(state: CloudState, draftId: string): CloudState {
   );
   if (!draft) {
     return state;
+  }
+
+  const publishReadiness = computeDraftPublishReadiness(draft);
+  if (!publishReadiness.ready) {
+    throw new Error(
+      publishReadiness.reason ?? 'Draft is not ready to publish yet.',
+    );
   }
 
   const publishedAt = new Date().toISOString();
@@ -202,6 +422,7 @@ export function approveDraft(state: CloudState, draftId: string): CloudState {
   }
 
   return {
+    ...state,
     feed: {
       ...state.feed,
       project: {
@@ -216,6 +437,7 @@ export function approveDraft(state: CloudState, draftId: string): CloudState {
           ? {
               ...candidate,
               status: 'published',
+              publishReadiness,
               history: [
                 ...(candidate.history ?? []),
                 {
@@ -256,6 +478,7 @@ export function approveDraft(state: CloudState, draftId: string): CloudState {
       ),
     },
     approvedEntries: state.approvedEntries,
+    analyticsEvents: state.analyticsEvents,
     lastWriteback: state.lastWriteback,
     metadata: {
       ...state.metadata,
@@ -285,6 +508,7 @@ export function ingestDeployEvent(
   }
 
   return {
+    ...state,
     feed: {
       ...state.feed,
       overview: {
@@ -318,6 +542,7 @@ export function ingestDeployEvent(
       ),
     },
     approvedEntries: state.approvedEntries,
+    analyticsEvents: state.analyticsEvents,
     lastWriteback: state.lastWriteback,
     metadata: state.metadata,
   };
@@ -394,6 +619,7 @@ export function subscribeToProject(
               ...subscriber,
               status: 'active' as const,
               confirmedAt: subscriber.confirmedAt ?? timestamp,
+              unsubscribedAt: undefined,
             }
           : subscriber,
       )
@@ -405,9 +631,64 @@ export function subscribeToProject(
           status: 'active' as const,
           createdAt: timestamp,
           confirmedAt: timestamp,
+          deliveryPreferences: {
+            emailDigest: true,
+          },
+          sourceChannel: 'hosted-page',
         },
         ...state.project.subscribers,
       ];
+  const activeSubscriberCount = subscribers.filter(
+    (subscriber) => subscriber.status === 'active',
+  ).length;
+
+  return {
+    ...state,
+    analyticsEvents: [
+      ...state.analyticsEvents,
+      createAnalyticsEvent(state.project.id, 'follow_submit'),
+      createAnalyticsEvent(state.project.id, 'subscription_success'),
+    ],
+    project: {
+      ...state.project,
+      subscribers,
+      channels: state.project.channels.map((channel) =>
+        channel.kind === 'hosted-page' || channel.kind === 'email-digest'
+          ? {
+              ...channel,
+              subscriberCount: activeSubscriberCount,
+              deliverySummary:
+                channel.kind === 'email-digest'
+                  ? buildEmailDigestSummary(
+                      channel.publishStatus ?? 'draft',
+                      activeSubscriberCount,
+                    )
+                  : buildHostedPageSummary(
+                      state.feed.overview.entries,
+                      activeSubscriberCount,
+                      channel.publishStatus ?? 'published',
+                    ),
+            }
+          : channel,
+      ),
+    },
+  };
+}
+
+export function unsubscribeSubscriber(
+  state: CloudState,
+  subscriberId: string,
+): CloudState {
+  const timestamp = new Date().toISOString();
+  const subscribers = state.project.subscribers.map((subscriber) =>
+    subscriber.id === subscriberId
+      ? {
+          ...subscriber,
+          status: 'unsubscribed' as const,
+          unsubscribedAt: timestamp,
+        }
+      : subscriber,
+  );
   const activeSubscriberCount = subscribers.filter(
     (subscriber) => subscriber.status === 'active',
   ).length;
@@ -444,6 +725,12 @@ export function publishChannel(
   state: CloudState,
   channelId: string,
   publishedAt: string,
+  options?: {
+    action?: 'publish' | 'retry';
+    status?: 'delivered' | 'failed';
+    summary?: string;
+    error?: string;
+  },
 ): CloudState {
   if (state.project.publishedEntries.length === 0) {
     throw new Error('No approved changelog entries are available to publish.');
@@ -456,8 +743,40 @@ export function publishChannel(
     throw new Error(`Channel ${channelId} not found.`);
   }
 
+  const deliveryRecord = createDeliveryRecord(
+    channel.kind,
+    publishedAt,
+    options,
+    channel.subscriberCount,
+    state.feed.overview.entries,
+  );
+
   return {
     ...state,
+    analyticsEvents: [
+      ...state.analyticsEvents,
+      createAnalyticsEvent(
+        state.project.id,
+        'channel_publish',
+        {
+          channelId,
+        },
+        channel.kind,
+        publishedAt,
+      ),
+      createAnalyticsEvent(
+        state.project.id,
+        deliveryRecord.status === 'delivered'
+          ? 'delivery_success'
+          : 'delivery_failure',
+        {
+          channelId,
+          summary: deliveryRecord.summary,
+        },
+        channel.kind,
+        publishedAt,
+      ),
+    ],
     feed: {
       ...state.feed,
       project: {
@@ -473,12 +792,15 @@ export function publishChannel(
               ...candidate,
               status: 'live',
               publishStatus: 'published',
+              deliveryState:
+                deliveryRecord.status === 'delivered' ? 'delivered' : 'failed',
               lastPublishedAt: publishedAt,
-              deliverySummary: describeChannelPublish(
-                candidate.kind,
-                state.feed.overview.entries,
-                candidate.subscriberCount,
-              ),
+              lastDelivery: deliveryRecord,
+              deliveryLog: [
+                ...(candidate.deliveryLog ?? []),
+                deliveryRecord,
+              ].slice(-10),
+              deliverySummary: deliveryRecord.summary,
             }
           : candidate,
       ),
@@ -496,6 +818,58 @@ export function publishChannel(
   };
 }
 
+export function getChannelDeliveryLog(
+  state: CloudState,
+  channelId: string,
+): ChannelDeliveryRecord[] {
+  return (
+    state.project.channels.find((channel) => channel.id === channelId)
+      ?.deliveryLog ?? []
+  );
+}
+
+export function updateProjectSetup(
+  state: CloudState,
+  updates: Partial<CloudProject['projectSetup']>,
+): CloudState {
+  const projectSetup = {
+    ...state.project.projectSetup,
+    ...updates,
+  };
+
+  return {
+    ...state,
+    project: {
+      ...state.project,
+      projectSetup,
+    },
+  };
+}
+
+export function recordAnalyticsEvent(
+  state: CloudState,
+  input: {
+    kind: CloudState['analyticsEvents'][number]['kind'];
+    channelKind?: OutputChannelKind;
+    metadata?: Record<string, string | number | boolean>;
+    occurredAt?: string;
+  },
+): CloudState {
+  return {
+    ...state,
+    analyticsEvents: [
+      ...state.analyticsEvents,
+      createAnalyticsEvent(
+        state.project.id,
+        input.kind,
+        input.metadata,
+        input.channelKind,
+        input.occurredAt,
+      ),
+    ],
+  };
+}
+
 export function seedCloudStateFromFeed(
   feed: DiscoFeed,
   project: CloudProject,
@@ -504,6 +878,7 @@ export function seedCloudStateFromFeed(
     feed,
     project,
     approvedEntries: createApprovedEntriesDocument(feed),
+    analyticsEvents: [],
     metadata: {
       stateVersion: 1,
       lastPublishAt: feed.project.publishedAt,
@@ -525,6 +900,7 @@ export function syncCloudState(
     },
     project: createCloudProject(nextFeed, state.project),
     approvedEntries: state.approvedEntries,
+    analyticsEvents: state.analyticsEvents,
     lastWriteback: state.lastWriteback,
     metadata: {
       ...state.metadata,
@@ -671,4 +1047,198 @@ function summarizeDraftChanges(
     summary:
       parts.length > 0 ? `Draft refined: ${parts.join(', ')}.` : 'No changes.',
   };
+}
+
+function getDraftOrThrow(state: CloudState, draftId: string) {
+  const draft = state.project.drafts.find(
+    (candidate) => candidate.id === draftId,
+  );
+  if (!draft) {
+    throw new Error(`Draft ${draftId} not found.`);
+  }
+
+  return draft;
+}
+
+function upsertReviewerState(
+  reviewers: DraftReviewerAssignment[],
+  input: {
+    reviewerId: string;
+    reviewerName: string;
+    state: 'approved' | 'changes_requested';
+    note?: string;
+  },
+  decidedAt: string,
+) {
+  const existing = reviewers.some(
+    (reviewer) => reviewer.reviewerId === input.reviewerId,
+  );
+  const nextReviewers = existing
+    ? reviewers.map((reviewer) =>
+        reviewer.reviewerId === input.reviewerId
+          ? {
+              ...reviewer,
+              reviewerName: input.reviewerName,
+              state: input.state,
+              decidedAt,
+              note: input.note,
+            }
+          : reviewer,
+      )
+    : [
+        ...reviewers,
+        {
+          reviewerId: input.reviewerId,
+          reviewerName: input.reviewerName,
+          state: input.state,
+          assignedAt: decidedAt,
+          decidedAt,
+          note: input.note,
+        },
+      ];
+
+  return nextReviewers;
+}
+
+function createReviewComment(
+  author: string,
+  kind: DraftReviewComment['kind'],
+  body: string,
+  createdAt: string,
+): DraftReviewComment {
+  return {
+    id: `comment_${createdAt}_${Math.random().toString(36).slice(2, 8)}`,
+    author,
+    kind,
+    body,
+    createdAt,
+  };
+}
+
+function computeDraftPublishReadiness(
+  draft: DraftChangelogBatch,
+): DraftPublishReadiness {
+  const reviewers = draft.assignedReviewers ?? [];
+
+  if (reviewers.some((reviewer) => reviewer.state === 'changes_requested')) {
+    return {
+      ready: false,
+      reason: 'Resolve requested changes before publishing.',
+    };
+  }
+
+  if (reviewers.length === 0) {
+    return {
+      ready: true,
+    };
+  }
+
+  if ((draft.reviewPolicy ?? 'single-approval') === 'all-assigned-reviewers') {
+    const allApproved = reviewers.every(
+      (reviewer) => reviewer.state === 'approved',
+    );
+    return allApproved
+      ? { ready: true }
+      : {
+          ready: false,
+          reason: 'All assigned reviewers must approve before publishing.',
+        };
+  }
+
+  const anyApproved = reviewers.some(
+    (reviewer) => reviewer.state === 'approved',
+  );
+  return anyApproved
+    ? { ready: true }
+    : {
+        ready: false,
+        reason:
+          'At least one assigned reviewer must approve before publishing.',
+      };
+}
+
+function createDeliveryRecord(
+  kind: OutputChannelKind,
+  at: string,
+  options:
+    | {
+        action?: 'publish' | 'retry';
+        status?: 'delivered' | 'failed';
+        summary?: string;
+        error?: string;
+      }
+    | undefined,
+  subscriberCount: number | undefined,
+  entryCount: number,
+): ChannelDeliveryRecord {
+  const status = options?.status ?? 'delivered';
+
+  return {
+    id: `delivery_${kind}_${Date.now()}`,
+    action: options?.action ?? 'publish',
+    status,
+    summary:
+      options?.summary ??
+      describeChannelPublish(kind, entryCount, subscriberCount),
+    at,
+    error: options?.error,
+  };
+}
+
+function createAnalyticsEvent(
+  projectId: string,
+  kind: CloudState['analyticsEvents'][number]['kind'],
+  metadata?: Record<string, string | number | boolean>,
+  channelKind?: OutputChannelKind,
+  occurredAt = new Date().toISOString(),
+) {
+  return {
+    id: `analytics_${kind}_${Date.now()}`,
+    projectId,
+    kind,
+    channelKind,
+    metadata,
+    occurredAt,
+  };
+}
+
+export function summarizeAnalytics(state: CloudState): AnalyticsSummary {
+  return state.analyticsEvents.reduce<AnalyticsSummary>(
+    (summary, event) => {
+      switch (event.kind) {
+        case 'page_view':
+          summary.pageViews += 1;
+          break;
+        case 'featured_link_click':
+          summary.featuredLinkClicks += 1;
+          break;
+        case 'follow_submit':
+          summary.followSubmits += 1;
+          break;
+        case 'subscription_success':
+          summary.subscriptions += 1;
+          break;
+        case 'channel_publish':
+          summary.channelPublishes += 1;
+          break;
+        case 'delivery_success':
+          summary.deliverySuccesses += 1;
+          break;
+        case 'delivery_failure':
+          summary.deliveryFailures += 1;
+          break;
+      }
+
+      return summary;
+    },
+    {
+      pageViews: 0,
+      featuredLinkClicks: 0,
+      followSubmits: 0,
+      subscriptions: 0,
+      channelPublishes: 0,
+      deliverySuccesses: 0,
+      deliveryFailures: 0,
+    },
+  );
 }

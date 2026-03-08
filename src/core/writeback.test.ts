@@ -134,6 +134,13 @@ describe('writeback', () => {
           },
         },
       ],
+      projectSetup: {
+        repoConnected: true,
+        deployConfigured: false,
+        hostedConfigured: true,
+        reviewReady: true,
+        publishReady: true,
+      },
       drafts: [],
       publishedEntries: [],
       subscribers: [],

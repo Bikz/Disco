@@ -4,16 +4,25 @@ import {
   type Server,
   type ServerResponse,
 } from 'node:http';
+import { publishToChannel } from './channel-publishers';
 import { publishApprovedDraft } from './cloud-publish';
 import {
+  addDraftChangeRequest,
+  assignDraftReviewers,
   createCloudSnapshot,
   createGeneratedDraft,
+  getChannelDeliveryLog,
   ingestDeployEvent,
   publishChannel,
+  recordAnalyticsEvent,
+  submitDraftReview,
   subscribeToProject,
+  summarizeAnalytics,
   syncCloudState,
+  unsubscribeSubscriber,
   updateDraftBatch,
   updateHostedPageSettings,
+  updateProjectSetup,
 } from './cloud-store';
 import { resolveProjectSettingsPath } from './config';
 import {
@@ -69,8 +78,110 @@ export function createDiscoCloudApiServer(
       return sendJson(response, 200, createCloudSnapshot(state));
     }
 
+    if (
+      request.method === 'GET' &&
+      url.pathname === '/api/projects/current/analytics'
+    ) {
+      return sendJson(response, 200, summarizeAnalytics(state));
+    }
+
+    if (request.method === 'POST' && url.pathname === '/api/analytics/events') {
+      const payload = await readJson(request);
+      if (
+        !isRecord(payload) ||
+        typeof payload.kind !== 'string' ||
+        !isAnalyticsKind(payload.kind)
+      ) {
+        return sendJson(response, 400, {
+          error: 'A valid analytics event kind is required.',
+        });
+      }
+
+      state = recordAnalyticsEvent(state, {
+        kind: payload.kind,
+        channelKind:
+          typeof payload.channelKind === 'string'
+            ? (payload.channelKind as CloudState['project']['channels'][number]['kind'])
+            : undefined,
+        metadata: isRecord(payload.metadata)
+          ? coerceAnalyticsMetadata(payload.metadata)
+          : undefined,
+        occurredAt:
+          typeof payload.occurredAt === 'string'
+            ? payload.occurredAt
+            : undefined,
+      });
+      await persistState(state);
+      return sendJson(response, 200, {
+        analytics: summarizeAnalytics(state),
+      });
+    }
+
+    if (request.method === 'GET' && url.pathname === '/api/subscribers') {
+      return sendJson(response, 200, {
+        subscribers: state.project.subscribers,
+      });
+    }
+
     if (request.method === 'POST' && url.pathname === '/api/projects/sync') {
       state = syncCloudState(state, options.seedFeed);
+      await persistState(state);
+      return sendJson(response, 200, createCloudSnapshot(state));
+    }
+
+    if (request.method === 'POST' && url.pathname === '/api/projects') {
+      const payload = await readJson(request);
+      if (isRecord(payload)) {
+        state = {
+          ...state,
+          project: {
+            ...state.project,
+            name:
+              typeof payload.name === 'string' && payload.name.trim()
+                ? payload.name
+                : state.project.name,
+            slug:
+              typeof payload.slug === 'string' && payload.slug.trim()
+                ? payload.slug
+                : state.project.slug,
+          },
+        };
+        await persistState(state);
+      }
+      return sendJson(response, 200, createCloudSnapshot(state));
+    }
+
+    if (
+      request.method === 'POST' &&
+      url.pathname === `/api/projects/${state.project.id}/repository`
+    ) {
+      state = updateProjectSetup(state, {
+        repoConnected: true,
+        reviewReady: true,
+      });
+      await persistState(state);
+      return sendJson(response, 200, createCloudSnapshot(state));
+    }
+
+    if (
+      request.method === 'POST' &&
+      url.pathname === `/api/projects/${state.project.id}/deploy`
+    ) {
+      state = updateProjectSetup(state, {
+        deployConfigured: true,
+      });
+      await persistState(state);
+      return sendJson(response, 200, createCloudSnapshot(state));
+    }
+
+    if (
+      request.method === 'POST' &&
+      url.pathname === `/api/projects/${state.project.id}/channels`
+    ) {
+      state = updateProjectSetup(state, {
+        hostedConfigured: true,
+        publishReady: true,
+      });
       await persistState(state);
       return sendJson(response, 200, createCloudSnapshot(state));
     }
@@ -158,6 +269,17 @@ export function createDiscoCloudApiServer(
       }
     }
 
+    if (
+      request.method === 'POST' &&
+      url.pathname.startsWith('/api/subscribers/') &&
+      url.pathname.endsWith('/unsubscribe')
+    ) {
+      const [, , , subscriberId] = url.pathname.split('/');
+      state = unsubscribeSubscriber(state, subscriberId);
+      await persistState(state);
+      return sendJson(response, 200, createCloudSnapshot(state));
+    }
+
     if (request.method === 'POST' && url.pathname === '/api/drafts/generate') {
       state = createGeneratedDraft(state);
       await persistState(state);
@@ -207,6 +329,89 @@ export function createDiscoCloudApiServer(
           });
         }
       }
+
+      if (action === 'reviewers' && draftId) {
+        const payload = await readJson(request);
+        const reviewers = Array.isArray(
+          (payload as Record<string, unknown>).reviewers,
+        )
+          ? ((payload as Record<string, unknown>).reviewers as unknown[])
+              .filter(isRecord)
+              .map((reviewer) => ({
+                reviewerId:
+                  typeof reviewer.reviewerId === 'string'
+                    ? reviewer.reviewerId
+                    : '',
+                reviewerName:
+                  typeof reviewer.reviewerName === 'string'
+                    ? reviewer.reviewerName
+                    : '',
+              }))
+              .filter(
+                (reviewer) => reviewer.reviewerId && reviewer.reviewerName,
+              )
+          : [];
+        state = assignDraftReviewers(state, draftId, reviewers);
+        await persistState(state);
+        return sendJson(response, 200, createCloudSnapshot(state));
+      }
+
+      if (action === 'reviews' && draftId) {
+        const payload = await readJson(request);
+        if (!isRecord(payload)) {
+          return sendJson(response, 400, {
+            error: 'Review payload is required.',
+          });
+        }
+
+        state = submitDraftReview(state, draftId, {
+          reviewerId:
+            typeof payload.reviewerId === 'string'
+              ? payload.reviewerId
+              : 'reviewer_local',
+          reviewerName:
+            typeof payload.reviewerName === 'string'
+              ? payload.reviewerName
+              : 'Disco reviewer',
+          state:
+            payload.state === 'changes_requested'
+              ? 'changes_requested'
+              : 'approved',
+          note: typeof payload.note === 'string' ? payload.note : undefined,
+        });
+        await persistState(state);
+        return sendJson(response, 200, createCloudSnapshot(state));
+      }
+
+      if (action === 'change-requests' && draftId) {
+        const payload = await readJson(request);
+        if (!isRecord(payload) || typeof payload.body !== 'string') {
+          return sendJson(response, 400, {
+            error: 'Change request body is required.',
+          });
+        }
+
+        state = addDraftChangeRequest(state, draftId, {
+          author:
+            typeof payload.author === 'string'
+              ? payload.author
+              : 'Disco reviewer',
+          body: payload.body,
+        });
+        await persistState(state);
+        return sendJson(response, 200, createCloudSnapshot(state));
+      }
+    }
+
+    if (
+      request.method === 'GET' &&
+      url.pathname.startsWith('/api/channels/') &&
+      url.pathname.endsWith('/deliveries')
+    ) {
+      const [, , , channelId] = url.pathname.split('/');
+      return sendJson(response, 200, {
+        deliveries: getChannelDeliveryLog(state, channelId),
+      });
     }
 
     if (
@@ -216,7 +421,61 @@ export function createDiscoCloudApiServer(
     ) {
       const [, , , channelId] = url.pathname.split('/');
       try {
-        state = publishChannel(state, channelId, now());
+        const snapshot = createCloudSnapshot(state);
+        const channel = state.project.channels.find(
+          (candidate) => candidate.id === channelId,
+        );
+        if (!channel) {
+          throw new Error(`Channel ${channelId} not found.`);
+        }
+        const result = await publishToChannel(
+          snapshot,
+          channel,
+          options.config,
+        );
+        state = publishChannel(state, channelId, now(), {
+          action: 'publish',
+          status: result.status,
+          summary: result.summary,
+          error: result.error,
+        });
+        await persistState(state);
+        return sendJson(response, 200, createCloudSnapshot(state));
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : 'Unknown error';
+        const status = message.includes('not found') ? 404 : 400;
+        return sendJson(response, status, {
+          error: message,
+        });
+      }
+    }
+
+    if (
+      request.method === 'POST' &&
+      url.pathname.startsWith('/api/channels/') &&
+      url.pathname.endsWith('/retry')
+    ) {
+      const [, , , channelId] = url.pathname.split('/');
+      try {
+        const snapshot = createCloudSnapshot(state);
+        const channel = state.project.channels.find(
+          (candidate) => candidate.id === channelId,
+        );
+        if (!channel) {
+          throw new Error(`Channel ${channelId} not found.`);
+        }
+        const result = await publishToChannel(
+          snapshot,
+          channel,
+          options.config,
+        );
+        state = publishChannel(state, channelId, now(), {
+          action: 'retry',
+          status: result.status,
+          summary: result.summary,
+          error: result.error,
+        });
         await persistState(state);
         return sendJson(response, 200, createCloudSnapshot(state));
       } catch (error) {
@@ -325,6 +584,30 @@ function inferDeployProviderKind(
   }
 
   return config.deploy?.provider ?? 'generic';
+}
+
+function isAnalyticsKind(
+  value: string,
+): value is CloudState['analyticsEvents'][number]['kind'] {
+  return [
+    'page_view',
+    'featured_link_click',
+    'follow_submit',
+    'subscription_success',
+    'channel_publish',
+    'delivery_success',
+    'delivery_failure',
+  ].includes(value);
+}
+
+function coerceAnalyticsMetadata(
+  payload: Record<string, unknown>,
+): Record<string, string | number | boolean> {
+  return Object.fromEntries(
+    Object.entries(payload).filter(([, value]) =>
+      ['string', 'number', 'boolean'].includes(typeof value),
+    ) as Array<[string, string | number | boolean]>,
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

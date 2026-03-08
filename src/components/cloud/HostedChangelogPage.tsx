@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { HostedSurfaceModel } from '../../core/output';
 import type { DiscoFeed } from '../../lib/types';
@@ -10,6 +10,18 @@ export function HostedChangelogPage(props: {
   feed: DiscoFeed;
   hosted: HostedSurfaceModel;
   mutating?: boolean;
+  onRecordAnalytics?: (
+    kind:
+      | 'page_view'
+      | 'featured_link_click'
+      | 'follow_submit'
+      | 'subscription_success'
+      | 'channel_publish'
+      | 'delivery_success'
+      | 'delivery_failure',
+    metadata?: Record<string, string | number | boolean>,
+    channelKind?: string,
+  ) => Promise<void>;
   onSubscribe?: (email: string) => Promise<void>;
 }) {
   const [email, setEmail] = useState('');
@@ -27,6 +39,12 @@ export function HostedChangelogPage(props: {
     props.hosted.publishing.customDomain && props.hosted.publishing.subdomain
       ? `${props.hosted.publishing.subdomain}.disco.page`
       : `/changelog/${props.feed.project.slug}`;
+
+  useEffect(() => {
+    void props.onRecordAnalytics?.('page_view', {
+      slug: props.feed.project.slug,
+    });
+  }, [props.feed.project.slug, props.onRecordAnalytics]);
 
   return (
     <main
@@ -110,6 +128,12 @@ export function HostedChangelogPage(props: {
                   className="hosted-feature-link"
                   href={link.url}
                   key={link.url}
+                  onClick={() => {
+                    void props.onRecordAnalytics?.('featured_link_click', {
+                      label: link.label,
+                      url: link.url,
+                    });
+                  }}
                   rel="noreferrer"
                   target="_blank"
                 >
@@ -236,7 +260,13 @@ export function HostedChangelogPage(props: {
     setSubscriptionState('saving');
 
     try {
+      await props.onRecordAnalytics?.('follow_submit', {
+        slug: props.feed.project.slug,
+      });
       await props.onSubscribe(trimmedEmail);
+      await props.onRecordAnalytics?.('subscription_success', {
+        slug: props.feed.project.slug,
+      });
       setEmail('');
       setSubscriptionState('saved');
     } catch {

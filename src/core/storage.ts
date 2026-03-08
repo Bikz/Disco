@@ -103,6 +103,7 @@ function normalizeCloudState(
     approvedEntries:
       state.approvedEntries ??
       createApprovedEntriesDocument(state.feed ?? seedFeed),
+    analyticsEvents: state.analyticsEvents ?? [],
     lastWriteback: state.lastWriteback,
     metadata: {
       stateVersion: 1,
