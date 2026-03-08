@@ -50,6 +50,22 @@ export async function updateCloudHostedPageSettings(
   });
 }
 
+export async function subscribeToCloudProject(email: string) {
+  return request<CloudSnapshot>('/api/subscribers', {
+    method: 'POST',
+    body: JSON.stringify({
+      email,
+      source: 'hosted-page',
+    }),
+  });
+}
+
+export async function publishCloudChannel(channelId: string) {
+  return request<CloudSnapshot>(`/api/channels/${channelId}/publish`, {
+    method: 'POST',
+  });
+}
+
 async function request<T>(pathname: string, init: RequestInit) {
   const response = await fetch(`${baseUrl}${pathname}`, {
     ...init,

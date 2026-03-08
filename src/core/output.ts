@@ -53,6 +53,8 @@ export interface HostedSurfaceModel {
       label: string;
       url?: string;
       text: string;
+      subscriberCount: number;
+      subscriberLabel: string;
     };
   };
 }
@@ -253,6 +255,8 @@ export function buildHostedSurfaceModel(
           contentOverrides?.follow?.text ??
           hostedPage?.content?.follow?.text ??
           'Bookmark this page or share it with your team to keep up with shipped changes.',
+        subscriberCount: channel?.subscriberCount ?? 0,
+        subscriberLabel: formatSubscriberLabel(channel?.subscriberCount ?? 0),
       },
     },
   };
@@ -324,4 +328,16 @@ function defaultFeaturedLinks(feed: DiscoFeed) {
   }
 
   return links;
+}
+
+function formatSubscriberLabel(count: number) {
+  if (count === 0) {
+    return 'Be the first subscriber';
+  }
+
+  if (count === 1) {
+    return '1 subscriber';
+  }
+
+  return `${count} subscribers`;
 }

@@ -7,7 +7,9 @@ import {
   createCloudSnapshot,
   createGeneratedDraft,
   ingestDeployEvent,
+  publishChannel,
   seedCloudStateFromFeed,
+  subscribeToProject,
   syncCloudState,
   updateHostedPageSettings,
 } from './cloud-store';
@@ -350,5 +352,55 @@ describe('cloud-store', () => {
       hostedChannel?.contentOverrides?.follow?.url,
       'https://updates.acme.test',
     );
+  });
+
+  test('stores subscribers and reflects counts on hosted and email surfaces', () => {
+    const { state } = createTestState();
+
+    const subscribed = subscribeToProject(
+      subscribeToProject(state, 'first@acme.test'),
+      'second@acme.test',
+    );
+    const hostedChannel = subscribed.project.channels.find(
+      (channel) => channel.kind === 'hosted-page',
+    );
+    const emailChannel = subscribed.project.channels.find(
+      (channel) => channel.kind === 'email-digest',
+    );
+    const snapshot = createCloudSnapshot(subscribed);
+
+    assert.equal(subscribed.project.subscribers.length, 2);
+    assert.equal(hostedChannel?.subscriberCount, 2);
+    assert.equal(emailChannel?.subscriberCount, 2);
+    assert.equal(snapshot.hosted.content.follow.subscriberCount, 2);
+    assert.equal(
+      snapshot.hosted.content.follow.subscriberLabel,
+      '2 subscribers',
+    );
+  });
+
+  test('publishes a single channel and updates published entry surfaces', () => {
+    let { state } = createTestState();
+    state = createGeneratedDraft(state);
+    const latestDraft = state.project.drafts[0];
+
+    assert.ok(latestDraft);
+    state = approveDraft(state, latestDraft.id);
+
+    const publishedAt = '2026-03-08T22:00:00.000Z';
+    const nextState = publishChannel(state, 'channel_email', publishedAt);
+    const emailChannel = nextState.project.channels.find(
+      (channel) => channel.id === 'channel_email',
+    );
+
+    assert.equal(emailChannel?.publishStatus, 'published');
+    assert.equal(emailChannel?.lastPublishedAt, publishedAt);
+    assert.equal(
+      nextState.project.publishedEntries[0]?.channelKinds.includes(
+        'email-digest',
+      ),
+      true,
+    );
+    assert.equal(nextState.feed.project.publishedAt, publishedAt);
   });
 });

@@ -97,7 +97,7 @@ function normalizeCloudState(
   return {
     feed: state.feed ?? seedFeed,
     project: applyProjectSettingsDocument(
-      state.project ?? createCloudProject(seedFeed, undefined, config),
+      createCloudProject(seedFeed, state.project, config),
       projectSettings,
     ),
     approvedEntries:

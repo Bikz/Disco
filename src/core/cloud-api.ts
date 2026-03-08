@@ -9,6 +9,8 @@ import {
   createCloudSnapshot,
   createGeneratedDraft,
   ingestDeployEvent,
+  publishChannel,
+  subscribeToProject,
   syncCloudState,
   updateHostedPageSettings,
 } from './cloud-store';
@@ -123,6 +125,38 @@ export function createDiscoCloudApiServer(
       }
     }
 
+    if (request.method === 'POST' && url.pathname === '/api/subscribers') {
+      try {
+        const payload = await readJson(request);
+        if (!isRecord(payload) || typeof payload.email !== 'string') {
+          return sendJson(response, 400, {
+            error: 'An email address is required.',
+          });
+        }
+
+        const email = payload.email.trim().toLowerCase();
+        if (!looksLikeEmail(email)) {
+          return sendJson(response, 400, {
+            error: 'Enter a valid email address.',
+          });
+        }
+
+        state = subscribeToProject(
+          state,
+          email,
+          payload.source === 'manual' ? 'manual' : 'hosted-page',
+        );
+        await persistState(state);
+        return sendJson(response, 200, createCloudSnapshot(state));
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : 'Unknown error';
+        return sendJson(response, 400, {
+          error: message,
+        });
+      }
+    }
+
     if (request.method === 'POST' && url.pathname === '/api/drafts/generate') {
       state = createGeneratedDraft(state);
       await persistState(state);
@@ -151,6 +185,26 @@ export function createDiscoCloudApiServer(
             error: message,
           });
         }
+      }
+    }
+
+    if (
+      request.method === 'POST' &&
+      url.pathname.startsWith('/api/channels/') &&
+      url.pathname.endsWith('/publish')
+    ) {
+      const [, , , channelId] = url.pathname.split('/');
+      try {
+        state = publishChannel(state, channelId, now());
+        await persistState(state);
+        return sendJson(response, 200, createCloudSnapshot(state));
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : 'Unknown error';
+        const status = message.includes('not found') ? 404 : 400;
+        return sendJson(response, status, {
+          error: message,
+        });
       }
     }
 
@@ -254,6 +308,10 @@ function inferDeployProviderKind(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
+}
+
+function looksLikeEmail(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
 function coerceHostedSettingsPayload(

@@ -16,6 +16,7 @@ export type {
   DiscoHighlight,
   DiscoProjectSettingsDocument,
   DiscoSourceCommit,
+  DiscoSubscriber,
   HostedPageSettingsUpdate,
   OutputChannelKind,
   Publisher,

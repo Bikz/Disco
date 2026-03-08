@@ -690,6 +690,12 @@ select {
   display: block;
 }
 
+.channel-card__summary {
+  margin: 10px 0 0;
+  color: var(--text);
+  line-height: 1.5;
+}
+
 .channel-card--live strong {
   color: var(--cyan);
 }
@@ -719,6 +725,20 @@ select {
 .writeback-card span {
   color: var(--muted);
   font-size: 0.92rem;
+}
+
+.writeback-card__channel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.writeback-card__meta {
+  display: block;
+  margin-top: 4px;
 }
 
 .widget-preview strong,
@@ -926,6 +946,26 @@ select {
   letter-spacing: 0.04em;
 }
 
+.hosted-follow-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.hosted-follow-form__input {
+  width: 100%;
+}
+
+.hosted-follow-card__notice {
+  margin: 12px 0 0;
+  color: var(--text);
+}
+
+.hosted-follow-card__notice--error {
+  color: var(--rose);
+}
+
 .hosted-day__header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 220px;
@@ -1128,6 +1168,10 @@ select {
   }
 
   .settings-form__pair {
+    grid-template-columns: 1fr;
+  }
+
+  .hosted-follow-form {
     grid-template-columns: 1fr;
   }
 

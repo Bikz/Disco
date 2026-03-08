@@ -5,9 +5,11 @@ import type {
   CloudProject,
   CloudState,
   DiscoFeed,
+  DiscoSubscriber,
   DraftChangelogBatch,
   HostedPageSettingsUpdate,
   OutputChannelKind,
+  ProjectOutputChannel,
   WritebackResult,
 } from './types';
 import { createApprovedEntriesDocument } from './writeback';
@@ -100,16 +102,14 @@ export function approveDraft(state: CloudState, draftId: string): CloudState {
     return state;
   }
 
-  const channelKinds: OutputChannelKind[] = [
-    'hosted-page',
-    'embed-feed',
-    'slack',
-  ];
   const publishedAt = new Date().toISOString();
   const reviewDecisionId = getReviewDecisionIdForDraft(draftId);
   const publishedEntries = new Map(
     state.project.publishedEntries.map((entry) => [entry.id, entry]),
   );
+  const channelKinds = state.project.channels
+    .filter((channel) => channel.publishStatus === 'published')
+    .map((channel) => channel.kind);
 
   for (const entry of draft.entries) {
     publishedEntries.set(entry.id, {
@@ -149,6 +149,19 @@ export function approveDraft(state: CloudState, draftId: string): CloudState {
               decidedAt: publishedAt,
             }
           : decision,
+      ),
+      channels: state.project.channels.map((channel) =>
+        channel.publishStatus === 'published'
+          ? {
+              ...channel,
+              lastPublishedAt: publishedAt,
+              deliverySummary: describeChannelPublish(
+                channel.kind,
+                state.feed.overview.entries,
+                channel.subscriberCount,
+              ),
+            }
+          : channel,
       ),
     },
     approvedEntries: state.approvedEntries,
@@ -273,6 +286,125 @@ export function updateHostedPageSettings(
   };
 }
 
+export function subscribeToProject(
+  state: CloudState,
+  email: string,
+  source: DiscoSubscriber['source'] = 'hosted-page',
+): CloudState {
+  const normalizedEmail = normalizeEmail(email);
+  const existingSubscriber = state.project.subscribers.find(
+    (subscriber) => subscriber.email === normalizedEmail,
+  );
+  const timestamp = new Date().toISOString();
+  const subscribers: DiscoSubscriber[] = existingSubscriber
+    ? state.project.subscribers.map((subscriber) =>
+        subscriber.email === normalizedEmail
+          ? {
+              ...subscriber,
+              status: 'active' as const,
+              confirmedAt: subscriber.confirmedAt ?? timestamp,
+            }
+          : subscriber,
+      )
+    : [
+        {
+          id: createSubscriberId(normalizedEmail),
+          email: normalizedEmail,
+          source,
+          status: 'active' as const,
+          createdAt: timestamp,
+          confirmedAt: timestamp,
+        },
+        ...state.project.subscribers,
+      ];
+  const activeSubscriberCount = subscribers.filter(
+    (subscriber) => subscriber.status === 'active',
+  ).length;
+
+  return {
+    ...state,
+    project: {
+      ...state.project,
+      subscribers,
+      channels: state.project.channels.map((channel) =>
+        channel.kind === 'hosted-page' || channel.kind === 'email-digest'
+          ? {
+              ...channel,
+              subscriberCount: activeSubscriberCount,
+              deliverySummary:
+                channel.kind === 'email-digest'
+                  ? buildEmailDigestSummary(
+                      channel.publishStatus ?? 'draft',
+                      activeSubscriberCount,
+                    )
+                  : buildHostedPageSummary(
+                      state.feed.overview.entries,
+                      activeSubscriberCount,
+                      channel.publishStatus ?? 'published',
+                    ),
+            }
+          : channel,
+      ),
+    },
+  };
+}
+
+export function publishChannel(
+  state: CloudState,
+  channelId: string,
+  publishedAt: string,
+): CloudState {
+  if (state.project.publishedEntries.length === 0) {
+    throw new Error('No approved changelog entries are available to publish.');
+  }
+
+  const channel = state.project.channels.find(
+    (candidate) => candidate.id === channelId,
+  );
+  if (!channel) {
+    throw new Error(`Channel ${channelId} not found.`);
+  }
+
+  return {
+    ...state,
+    feed: {
+      ...state.feed,
+      project: {
+        ...state.feed.project,
+        publishedAt,
+      },
+    },
+    project: {
+      ...state.project,
+      channels: state.project.channels.map((candidate) =>
+        candidate.id === channelId
+          ? {
+              ...candidate,
+              status: 'live',
+              publishStatus: 'published',
+              lastPublishedAt: publishedAt,
+              deliverySummary: describeChannelPublish(
+                candidate.kind,
+                state.feed.overview.entries,
+                candidate.subscriberCount,
+              ),
+            }
+          : candidate,
+      ),
+      publishedEntries: state.project.publishedEntries.map((entry) => ({
+        ...entry,
+        channelKinds: entry.channelKinds.includes(channel.kind)
+          ? entry.channelKinds
+          : [...entry.channelKinds, channel.kind],
+      })),
+    },
+    metadata: {
+      ...state.metadata,
+      lastPublishAt: publishedAt,
+    },
+  };
+}
+
 export function seedCloudStateFromFeed(
   feed: DiscoFeed,
   project: CloudProject,
@@ -345,4 +477,64 @@ function normalizeOptionalString(value: string | undefined) {
 
 function normalizeUrl(value: string) {
   return /^https?:\/\//i.test(value) ? value : `https://${value}`;
+}
+
+function normalizeEmail(value: string) {
+  return value.trim().toLowerCase();
+}
+
+function createSubscriberId(email: string) {
+  return `subscriber_${email.replace(/[^a-z0-9]+/g, '_')}`;
+}
+
+function describeChannelPublish(
+  kind: OutputChannelKind,
+  entryCount: number,
+  subscriberCount?: number,
+) {
+  switch (kind) {
+    case 'hosted-page':
+      return buildHostedPageSummary(entryCount, subscriberCount, 'published');
+    case 'embed-feed':
+      return `${entryCount} approved changelog entries are available in the embed feed.`;
+    case 'widget':
+      return `${entryCount} approved changelog entries are ready in the widget payload.`;
+    case 'slack':
+      return `Latest approved changelog was delivered to Slack.`;
+    case 'discord':
+      return `Latest approved changelog was delivered to Discord.`;
+    case 'email-digest':
+      return buildEmailDigestSummary('published', subscriberCount ?? 0);
+  }
+}
+
+function buildHostedPageSummary(
+  entryCount: number,
+  subscriberCount = 0,
+  publishStatus: ProjectOutputChannel['publishStatus'] = 'published',
+) {
+  if (publishStatus !== 'published') {
+    return 'Hosted page is configured but not published yet.';
+  }
+
+  if (subscriberCount > 0) {
+    return `${entryCount} changelog entries are live and ${subscriberCount} followers are subscribed for updates.`;
+  }
+
+  return `${entryCount} changelog entries are live on the hosted page.`;
+}
+
+function buildEmailDigestSummary(
+  publishStatus: ProjectOutputChannel['publishStatus'] = 'draft',
+  subscriberCount = 0,
+) {
+  if (publishStatus !== 'published') {
+    return subscriberCount > 0
+      ? `${subscriberCount} subscribers are ready for the next email digest.`
+      : 'Email digest is configured but has no subscribers yet.';
+  }
+
+  return subscriberCount > 0
+    ? `Latest digest was delivered to ${subscriberCount} subscribers.`
+    : 'Latest digest was published with no active subscribers.';
 }

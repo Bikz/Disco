@@ -22,6 +22,7 @@ export function ControlPlanePanel(props: {
   onApproveLatestDraft: () => Promise<void>;
   onGenerateDraft: () => Promise<void>;
   onIngestDeploy: () => Promise<void>;
+  onPublishChannel: (channelId: string) => Promise<void>;
   onSyncProject: () => Promise<void>;
   onUpdateHostedSettings: (payload: HostedPageSettingsUpdate) => Promise<void>;
 }) {
@@ -451,6 +452,30 @@ export function ControlPlanePanel(props: {
           </div>
         </div>
       ) : null}
+      <div className="writeback-card">
+        <strong>Distribution status</strong>
+        {props.project.channels.map((channel) => (
+          <div className="writeback-card__channel" key={channel.id}>
+            <div>
+              <span>{channel.label}</span>
+              <span className="writeback-card__meta">
+                {humanizeToken(channel.publishStatus ?? channel.status)}
+                {channel.lastPublishedAt
+                  ? ` • ${formatDate(channel.lastPublishedAt)}`
+                  : ''}
+              </span>
+            </div>
+            <button
+              className="control-bar__button control-bar__button--ghost"
+              disabled={props.mutating}
+              onClick={() => void props.onPublishChannel(channel.id)}
+              type="button"
+            >
+              Publish
+            </button>
+          </div>
+        ))}
+      </div>
     </aside>
   );
 

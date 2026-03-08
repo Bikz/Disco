@@ -79,6 +79,7 @@ export function createCloudProject(
     channels: existingProject?.channels ?? createDefaultChannels(feed, config),
     drafts,
     publishedEntries,
+    subscribers: existingProject?.subscribers ?? [],
     reviewQueue,
     overrideRules: existingProject?.overrideRules ?? [],
   };
@@ -102,6 +103,10 @@ function createDefaultChannels(
       label: 'Hosted changelog',
       status: hostedPage?.enabled === false ? 'draft' : 'live',
       publishStatus: hostedPage?.enabled === false ? 'draft' : 'published',
+      deliverySummary:
+        hostedPage?.enabled === false
+          ? 'Hosted page is configured but not published yet.'
+          : `${feed.overview.entries} changelog entries are live on the hosted page.`,
       destinationLabel: hostedPage?.customDomain
         ? hostedPage.customDomain
         : hostedPage?.subdomain
@@ -109,6 +114,7 @@ function createDefaultChannels(
           : 'Disco hosted preview',
       publishedUrl: hostedUrl,
       lastPublishedAt: hostedPage?.enabled === false ? undefined : publishedAt,
+      subscriberCount: 0,
       subdomain: hostedPage?.subdomain ?? feed.project.slug,
       customDomain:
         hostedPage?.customDomain ?? extractDomain(feed.project.siteUrl),
@@ -122,6 +128,10 @@ function createDefaultChannels(
       status: config?.outputs?.embed?.enabled === false ? 'draft' : 'live',
       publishStatus:
         config?.outputs?.embed?.enabled === false ? 'draft' : 'published',
+      deliverySummary:
+        config?.outputs?.embed?.enabled === false
+          ? 'JSON feed generation is disabled.'
+          : `${feed.overview.entries} entries are available in the embed feed.`,
       destinationLabel:
         config?.outputs?.embed?.json === false
           ? 'Embed feed disabled'
@@ -135,6 +145,9 @@ function createDefaultChannels(
       label: 'Embeddable widget',
       status: config?.outputs?.embed?.widget ? 'live' : 'draft',
       publishStatus: config?.outputs?.embed?.widget ? 'published' : 'draft',
+      deliverySummary: config?.outputs?.embed?.widget
+        ? 'Widget payload is ready for product embeds.'
+        : 'Widget output is configured but not published yet.',
       destinationLabel: config?.outputs?.embed?.widget
         ? 'Embeddable widget ready'
         : 'Widget preview',
@@ -175,6 +188,10 @@ function createDefaultChannels(
       publishStatus: channel.enabled ? 'published' : 'draft',
       destinationLabel: channel.destinationLabel,
       lastPublishedAt: channel.enabled ? publishedAt : undefined,
+      deliverySummary: channel.enabled
+        ? `Latest approved changelog has been delivered to ${channel.label.toLowerCase()}.`
+        : `${channel.label} is configured but not published yet.`,
+      subscriberCount: channel.kind === 'email-digest' ? 0 : undefined,
     });
   }
 

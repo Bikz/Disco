@@ -136,6 +136,7 @@ describe('writeback', () => {
       ],
       drafts: [],
       publishedEntries: [],
+      subscribers: [],
       reviewQueue: [],
       overrideRules: [],
     };

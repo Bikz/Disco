@@ -132,11 +132,26 @@ describe('cloud api', () => {
           }),
         },
       );
+      const subscribed = await requestJson(`${baseUrl}/api/subscribers`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: 'team@acme.test',
+        }),
+      });
       const draftId = generated.project.drafts[0]?.id;
       assert.ok(draftId);
 
       const approved = await requestJson(
         `${baseUrl}/api/drafts/${draftId}/approve`,
+        {
+          method: 'POST',
+        },
+      );
+      const emailPublished = await requestJson(
+        `${baseUrl}/api/channels/channel_email/publish`,
         {
           method: 'POST',
         },
@@ -193,6 +208,14 @@ describe('cloud api', () => {
         updatedHostedPage.hosted.content.follow.label,
         'Follow updates',
       );
+      assert.equal(subscribed.project.subscribers[0]?.email, 'team@acme.test');
+      assert.equal(subscribed.hosted.content.follow.subscriberCount, 1);
+      assert.equal(
+        emailPublished.project.channels.find(
+          (channel) => channel.id === 'channel_email',
+        )?.publishStatus,
+        'published',
+      );
       assert.equal(deployed.feed.overview.shippedAccuracy, 'deploy-correlated');
       const deployedEntry = deployed.feed.entries.find(
         (entry) =>
@@ -214,6 +237,7 @@ describe('cloud api', () => {
       );
       assert.match(persistedState, /"lastWriteback"/);
       assert.match(persistedState, /updates\.acme\.test/);
+      assert.match(persistedState, /team@acme\.test/);
       assert.match(persistedProjectSettings, /"accentTone": "peach"/);
       assert.match(persistedProjectSettings, /Acme Launches/);
       assert.match(persistedProjectSettings, /https:\/\/docs\.acme\.test/);

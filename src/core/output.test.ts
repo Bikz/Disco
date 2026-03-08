@@ -91,6 +91,7 @@ describe('output', () => {
       destinationLabel: 'Customer changelog',
       publishedUrl: 'https://updates.acme.test',
       lastPublishedAt: '2026-03-08T12:31:00.000Z',
+      subscriberCount: 42,
       heroOverrides: {
         title: 'What shipped in Acme',
       },
@@ -126,5 +127,7 @@ describe('output', () => {
     );
     assert.equal(surface.content.featuredLinks[0]?.label, 'Product docs');
     assert.equal(surface.content.follow.label, 'Follow Acme updates');
+    assert.equal(surface.content.follow.subscriberCount, 42);
+    assert.equal(surface.content.follow.subscriberLabel, '42 subscribers');
   });
 });

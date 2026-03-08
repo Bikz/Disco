@@ -1,12 +1,21 @@
+import { useState } from 'react';
+
 import type { HostedSurfaceModel } from '../../core/output';
 import type { DiscoFeed } from '../../lib/types';
 import { UpdateCard } from '../UpdateCard';
 import { formatDate } from './date';
 
 export function HostedChangelogPage(props: {
+  apiStatus?: 'loading' | 'connected' | 'fallback';
   feed: DiscoFeed;
   hosted: HostedSurfaceModel;
+  mutating?: boolean;
+  onSubscribe?: (email: string) => Promise<void>;
 }) {
+  const [email, setEmail] = useState('');
+  const [subscriptionState, setSubscriptionState] = useState<
+    'idle' | 'saving' | 'saved' | 'error'
+  >('idle');
   const groupedEntries = groupEntriesByDay(props.feed.entries);
   const followMeta = resolveFollowMeta(props.hosted);
   const primaryDomain =
@@ -134,6 +143,48 @@ export function HostedChangelogPage(props: {
               </span>
             ) : null}
           </div>
+          {props.apiStatus === 'connected' && props.onSubscribe ? (
+            <form
+              className="hosted-follow-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void subscribe();
+              }}
+            >
+              <input
+                autoComplete="email"
+                className="hosted-follow-form__input"
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  if (subscriptionState !== 'idle') {
+                    setSubscriptionState('idle');
+                  }
+                }}
+                placeholder="you@company.com"
+                type="email"
+                value={email}
+              />
+              <button
+                className="control-bar__button"
+                disabled={props.mutating || subscriptionState === 'saving'}
+                type="submit"
+              >
+                {subscriptionState === 'saving'
+                  ? 'Subscribing...'
+                  : 'Follow by email'}
+              </button>
+            </form>
+          ) : null}
+          {subscriptionState === 'saved' ? (
+            <p className="hosted-follow-card__notice">
+              You are on the list for future changelog digests.
+            </p>
+          ) : null}
+          {subscriptionState === 'error' ? (
+            <p className="hosted-follow-card__notice hosted-follow-card__notice--error">
+              Enter a valid email to follow updates.
+            </p>
+          ) : null}
           {props.hosted.content.follow.url ? (
             <a
               className="control-bar__link hosted-follow-card__cta"
@@ -174,6 +225,24 @@ export function HostedChangelogPage(props: {
       ))}
     </main>
   );
+
+  async function subscribe() {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !props.onSubscribe) {
+      setSubscriptionState('error');
+      return;
+    }
+
+    setSubscriptionState('saving');
+
+    try {
+      await props.onSubscribe(trimmedEmail);
+      setEmail('');
+      setSubscriptionState('saved');
+    } catch {
+      setSubscriptionState('error');
+    }
+  }
 }
 
 function groupEntriesByDay(entries: DiscoFeed['entries']) {

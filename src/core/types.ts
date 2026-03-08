@@ -309,6 +309,15 @@ export interface PublishedChangelogEntry {
   channelKinds: OutputChannelKind[];
 }
 
+export interface DiscoSubscriber {
+  id: string;
+  email: string;
+  source: 'hosted-page' | 'manual';
+  status: 'active' | 'unsubscribed';
+  createdAt: string;
+  confirmedAt?: string;
+}
+
 export interface ApprovedDiscoEntry {
   id: string;
   projectSlug: string;
@@ -383,6 +392,8 @@ export interface ProjectOutputChannel {
   destinationLabel?: string;
   publishedUrl?: string;
   lastPublishedAt?: string;
+  deliverySummary?: string;
+  subscriberCount?: number;
   subdomain?: string;
   customDomain?: string;
   heroOverrides?: DiscoHostedPageHeroConfig;
@@ -410,6 +421,7 @@ export interface CloudProject {
   channels: ProjectOutputChannel[];
   drafts: DraftChangelogBatch[];
   publishedEntries: PublishedChangelogEntry[];
+  subscribers: DiscoSubscriber[];
   reviewQueue: ReviewDecision[];
   overrideRules: OverrideRule[];
 }

@@ -17,7 +17,9 @@ export default function App() {
     ingestDeploy,
     latestDraft,
     mutating,
+    publishChannel,
     project,
+    subscribe,
     syncProject,
     updateHostedSettings,
     writeback,
@@ -33,7 +35,15 @@ export default function App() {
   const writebackMode = readWritebackMode(writeback);
 
   if (pathname.startsWith('/changelog/')) {
-    return <HostedChangelogPage feed={feed} hosted={hostedModel} />;
+    return (
+      <HostedChangelogPage
+        apiStatus={apiStatus}
+        feed={feed}
+        hosted={hostedModel}
+        mutating={mutating}
+        onSubscribe={subscribe}
+      />
+    );
   }
 
   return (
@@ -80,6 +90,7 @@ export default function App() {
             onApproveLatestDraft={approveLatestDraft}
             onGenerateDraft={generateDraft}
             onIngestDeploy={ingestDeploy}
+            onPublishChannel={publishChannel}
             onSyncProject={syncProject}
             onUpdateHostedSettings={updateHostedSettings}
             project={project}
@@ -128,6 +139,7 @@ export default function App() {
         hostedPath={hostedPath}
         hostedTitle={hostedModel.hero.title}
         project={project}
+        onPublishChannel={publishChannel}
         writebackCommitSha={writeback?.commitSha}
         writebackMode={writebackMode}
         widgetCount={widgetModel.count}

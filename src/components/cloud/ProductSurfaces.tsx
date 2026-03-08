@@ -13,6 +13,7 @@ export function ProductSurfaces(props: {
   hostedModel: HostedSurfaceModel;
   hostedPath: string;
   hostedTitle: string;
+  onPublishChannel: (channelId: string) => Promise<void>;
   project: CloudProject;
   widgetCount: number;
   writebackCommitSha?: string;
@@ -149,12 +150,23 @@ export function ProductSurfaces(props: {
                     ? primaryDomain
                     : (channel.publishedUrl ?? channel.kind)}
                 </span>
+                <p className="channel-card__summary">
+                  {channel.deliverySummary ??
+                    'This surface is ready for the next approved changelog.'}
+                </p>
                 {channel.lastPublishedAt ? (
                   <span>Published {formatDate(channel.lastPublishedAt)}</span>
                 ) : null}
                 {channel.kind === 'hosted-page' && followMeta ? (
                   <span>{followMeta}</span>
                 ) : null}
+                <button
+                  className="control-bar__button control-bar__button--ghost"
+                  onClick={() => void props.onPublishChannel(channel.id)}
+                  type="button"
+                >
+                  Publish {channel.label}
+                </button>
               </article>
             ))}
           </div>

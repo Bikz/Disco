@@ -4,7 +4,9 @@ import {
   approveCloudDraft,
   fetchCloudSnapshot,
   generateCloudDraft,
+  publishCloudChannel,
   sendDeployEvent,
+  subscribeToCloudProject,
   syncCloudProject,
   updateCloudHostedPageSettings,
 } from '../core/cloud-client';
@@ -65,6 +67,8 @@ export function useCloudProject() {
     approveLatestDraft,
     generateDraft,
     ingestDeploy,
+    publishChannel,
+    subscribe,
     syncProject,
     updateHostedSettings,
   };
@@ -89,6 +93,14 @@ export function useCloudProject() {
 
   async function updateHostedSettings(payload: HostedPageSettingsUpdate) {
     await mutate(() => updateCloudHostedPageSettings(payload));
+  }
+
+  async function subscribe(email: string) {
+    await mutate(() => subscribeToCloudProject(email));
+  }
+
+  async function publishChannel(channelId: string) {
+    await mutate(() => publishCloudChannel(channelId));
   }
 
   async function approveLatestDraft() {
