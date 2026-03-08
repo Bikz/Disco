@@ -55,10 +55,17 @@ describe('providers', () => {
 
   test('repo providers delegate commit loading and expose expected keys', async () => {
     const listCommits = async () => [baseCommit];
+    const listPullRequests = async () => [
+      {
+        id: '42',
+        title: 'Launch public changelog',
+        commitHashes: [baseCommit.hash],
+      },
+    ];
 
     const local = createLocalRepoProvider(listCommits);
-    const github = createGithubRepoProvider(listCommits);
-    const gitlab = createGitlabRepoProvider(listCommits);
+    const github = createGithubRepoProvider(listCommits, listPullRequests);
+    const gitlab = createGitlabRepoProvider(listCommits, listPullRequests);
 
     assert.equal(local.key, 'local');
     assert.equal(github.key, 'github');
@@ -66,7 +73,13 @@ describe('providers', () => {
     assert.deepEqual(await github.listCommits('/tmp/repo', 30, 10), [
       baseCommit,
     ]);
-    assert.deepEqual(await gitlab.listPullRequests?.('/tmp/repo', ['abc']), []);
+    assert.deepEqual(await gitlab.listPullRequests?.('/tmp/repo', ['abc']), [
+      {
+        id: '42',
+        title: 'Launch public changelog',
+        commitHashes: [baseCommit.hash],
+      },
+    ]);
     assert.equal(resolveRepoProvider('github').key, 'github');
     assert.equal(resolveRepoProvider('gitlab').key, 'gitlab');
     assert.equal(resolveRepoProvider('local').key, 'local');

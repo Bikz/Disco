@@ -3,6 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import {
+  attachPullRequestLinks,
   bundleCommits,
   DEFAULT_CONFIG,
   type DiscoConfig,
@@ -42,7 +43,18 @@ export async function generateUpdates(options: GenerateUpdatesOptions = {}) {
   const visibleCommits = commits.filter((commit) =>
     isCustomerVisible(commit, visibilityRules),
   );
-  const entries = bundleCommits(visibleCommits, config);
+  const pullRequests =
+    provider.listPullRequests && visibleCommits.length > 0
+      ? await provider.listPullRequests(
+          repoPath,
+          visibleCommits.map((commit) => commit.hash),
+        )
+      : [];
+  const entries = attachPullRequestLinks(
+    bundleCommits(visibleCommits, config),
+    pullRequests,
+    config,
+  );
   const outputPath = options.outputPath ?? resolveOutputPath(config);
 
   if (!options.skipEnrichment) {

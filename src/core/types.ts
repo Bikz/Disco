@@ -176,6 +176,7 @@ export interface RepoPullRequestRecord {
   url?: string;
   mergedAt?: string;
   labels?: string[];
+  commitHashes?: string[];
 }
 
 export interface DeployEvent {
