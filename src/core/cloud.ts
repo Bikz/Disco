@@ -1,5 +1,7 @@
 import type {
   CloudProject,
+  CloudUser,
+  CloudViewerContext,
   DiscoConfig,
   DiscoFeed,
   DraftChangelogBatch,
@@ -7,6 +9,7 @@ import type {
   PublishedChangelogEntry,
   ReviewDecision,
   Workspace,
+  WorkspaceMembership,
 } from './types';
 
 export function createCloudWorkspace(
@@ -84,6 +87,79 @@ export function createCloudProject(
     subscribers: existingProject?.subscribers ?? [],
     reviewQueue,
     overrideRules: existingProject?.overrideRules ?? [],
+  };
+}
+
+export function createCloudUser(existingUser?: CloudUser): CloudUser {
+  if (existingUser) {
+    return existingUser;
+  }
+
+  const now = new Date().toISOString();
+  return {
+    id: 'user_disco_demo',
+    name: 'Disco Operator',
+    email: 'operator@disco.local',
+    authSubject: 'local:operator',
+    createdAt: now,
+    lastSeenAt: now,
+  };
+}
+
+export function createWorkspaceMembership(
+  workspace: Workspace,
+  user: CloudUser,
+  existingMembership?: WorkspaceMembership,
+): WorkspaceMembership {
+  if (existingMembership) {
+    return {
+      ...existingMembership,
+      workspaceId: workspace.id,
+      userId: user.id,
+    };
+  }
+
+  return {
+    id: `membership_${workspace.id}_${user.id}`,
+    workspaceId: workspace.id,
+    userId: user.id,
+    role: 'admin',
+    status: 'active',
+    joinedAt: user.createdAt,
+  };
+}
+
+export function createCloudViewerContext(
+  project: CloudProject,
+  existingViewer?: CloudViewerContext,
+): CloudViewerContext {
+  const user = createCloudUser(existingViewer?.user);
+  const membership = createWorkspaceMembership(
+    project.workspace,
+    user,
+    existingViewer?.membership,
+  );
+  const currentProject = {
+    id: project.id,
+    workspaceId: project.workspace.id,
+    name: project.name,
+    slug: project.slug,
+  };
+
+  return {
+    user,
+    workspace: project.workspace,
+    membership,
+    availableProjects:
+      existingViewer?.availableProjects?.length &&
+      existingViewer.availableProjects.some(
+        (candidate) => candidate.id === currentProject.id,
+      )
+        ? existingViewer.availableProjects.map((candidate) =>
+            candidate.id === currentProject.id ? currentProject : candidate,
+          )
+        : [currentProject],
+    currentProjectId: project.id,
   };
 }
 

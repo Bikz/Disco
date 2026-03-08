@@ -4,6 +4,7 @@ import type { HostedSurfaceModel } from '../../core/output';
 import type {
   CloudProject,
   CloudSnapshot,
+  CloudViewerContext,
   DiscoFeed,
   DraftChangelogBatch,
   HostedPageSettingsUpdate,
@@ -46,6 +47,7 @@ export function ControlPlanePanel(props: {
   onMarkRepositoryConnected: () => Promise<void>;
   onPublishChannel: (channelId: string) => Promise<void>;
   onRetryChannel: (channelId: string) => Promise<void>;
+  onSelectProject: (projectSlug: string) => void;
   onSyncProject: () => Promise<void>;
   onSubmitReview: (
     draftId: string,
@@ -69,6 +71,7 @@ export function ControlPlanePanel(props: {
     name?: string;
     slug?: string;
   }) => Promise<void>;
+  viewer: CloudViewerContext;
 }) {
   const [projectName, setProjectName] = useState(props.project.name);
   const [projectSlug, setProjectSlug] = useState(props.project.slug);
@@ -133,6 +136,11 @@ export function ControlPlanePanel(props: {
   const [reviewerName, setReviewerName] = useState('');
   const [reviewerId, setReviewerId] = useState('');
   const [reviewNote, setReviewNote] = useState('');
+
+  useEffect(() => {
+    setReviewerName(props.viewer.user.name);
+    setReviewerId(props.viewer.user.id);
+  }, [props.viewer.user.id, props.viewer.user.name]);
 
   useEffect(() => {
     setProjectName(props.project.name);
@@ -207,6 +215,36 @@ export function ControlPlanePanel(props: {
         {props.project.repository.branch}. Drafts are reviewed in app and
         written back to Git before publish.
       </p>
+      <div className="settings-form settings-form--stacked">
+        <div className="settings-form__pair">
+          <div className="settings-form__meta">
+            <span className="settings-form__label">Workspace</span>
+            <strong>{props.viewer.workspace.name}</strong>
+          </div>
+          <div className="settings-form__meta">
+            <span className="settings-form__label">Signed in as</span>
+            <strong>{props.viewer.user.name}</strong>
+            <span>{props.viewer.user.email}</span>
+          </div>
+        </div>
+        <div className="settings-form__pair">
+          <select
+            aria-label="Current project"
+            onChange={(event) => props.onSelectProject(event.target.value)}
+            value={props.project.slug}
+          >
+            {props.viewer.availableProjects.map((availableProject) => (
+              <option key={availableProject.id} value={availableProject.slug}>
+                {availableProject.name}
+              </option>
+            ))}
+          </select>
+          <div className="settings-form__meta">
+            <span className="settings-form__label">Role</span>
+            <strong>{props.viewer.membership.role}</strong>
+          </div>
+        </div>
+      </div>
       <div className="signal-strip">
         <SignalRow
           title="Repo connection"
@@ -252,8 +290,8 @@ export function ControlPlanePanel(props: {
             Save project identity
           </button>
           <span className="settings-form__status">
-            Workspace and hosted routing stay aligned with the local control
-            plane.
+            Workspace, project routing, and hosted identity stay aligned with
+            the current Cloud context.
           </span>
         </div>
       </form>

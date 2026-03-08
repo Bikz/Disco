@@ -1,3 +1,4 @@
+import { createCloudViewerContext } from './cloud';
 import type {
   ApprovedEntriesDocument,
   CloudProject,
@@ -28,6 +29,7 @@ export function createCloudState(
   return {
     feed,
     project,
+    viewer: createCloudViewerContext(project),
     approvedEntries,
     analyticsEvents: [],
     metadata: {

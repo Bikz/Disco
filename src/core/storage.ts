@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { createCloudProject } from './cloud';
+import { createCloudProject, createCloudViewerContext } from './cloud';
 import { createApprovedEntriesDocument, createCloudState } from './cloud-state';
 import type {
   CloudState,
@@ -98,6 +98,13 @@ function normalizeCloudState(
     project: applyProjectSettingsDocument(
       createCloudProject(seedFeed, state.project, config),
       projectSettings,
+    ),
+    viewer: createCloudViewerContext(
+      applyProjectSettingsDocument(
+        createCloudProject(seedFeed, state.project, config),
+        projectSettings,
+      ),
+      state.viewer,
     ),
     approvedEntries:
       state.approvedEntries ??

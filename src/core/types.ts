@@ -308,6 +308,21 @@ export interface WorkspaceMembership {
   joinedAt: string;
 }
 
+export interface CloudProjectReference {
+  id: string;
+  workspaceId: string;
+  name: string;
+  slug: string;
+}
+
+export interface CloudViewerContext {
+  user: CloudUser;
+  workspace: Workspace;
+  membership: WorkspaceMembership;
+  availableProjects: CloudProjectReference[];
+  currentProjectId: string;
+}
+
 export interface ProjectEnvironment {
   id: string;
   name: string;
@@ -577,6 +592,7 @@ export interface CloudStateMetadata {
 export interface CloudState {
   feed: DiscoFeed;
   project: CloudProject;
+  viewer: CloudViewerContext;
   approvedEntries: ApprovedEntriesDocument;
   analyticsEvents: AnalyticsEvent[];
   lastWriteback?: WritebackResult;

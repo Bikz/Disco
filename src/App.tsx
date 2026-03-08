@@ -27,8 +27,10 @@ export default function App() {
     mutating,
     publishChannel,
     project,
+    viewer,
     recordAnalytics,
     retryChannel,
+    selectProject,
     subscribe,
     submitReview,
     syncProject,
@@ -115,6 +117,7 @@ export default function App() {
             onMarkRepositoryConnected={markRepositoryConnected}
             onPublishChannel={publishChannel}
             onRetryChannel={retryChannel}
+            onSelectProject={selectProject}
             onSyncProject={syncProject}
             onSubmitReview={submitReview}
             onUnsubscribeSubscriber={unsubscribeSubscriber}
@@ -122,6 +125,7 @@ export default function App() {
             onUpdateHostedSettings={updateHostedSettings}
             onUpdateProjectIdentity={updateProjectIdentity}
             project={project}
+            viewer={viewer}
             writeback={writeback}
           />
         </div>

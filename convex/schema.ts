@@ -4,9 +4,14 @@ import { v } from 'convex/values';
 export default defineSchema({
   cloudSnapshots: defineTable({
     key: v.string(),
+    workspaceSlug: v.string(),
+    projectSlug: v.string(),
     state: v.any(),
     updatedAt: v.string(),
-  }).index('by_key', ['key']),
+  })
+    .index('by_key', ['key'])
+    .index('by_workspace', ['workspaceSlug'])
+    .index('by_workspace_and_project', ['workspaceSlug', 'projectSlug']),
   users: defineTable({
     authSubject: v.optional(v.string()),
     email: v.string(),

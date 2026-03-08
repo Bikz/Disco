@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
-
+import { createCloudViewerContext } from '../core/cloud';
 import {
   approveCloudDraft,
   fetchCloudSnapshot,
@@ -23,6 +23,7 @@ import type {
   AnalyticsSummary,
   ApprovedEntriesDocument,
   CloudSnapshot,
+  CloudViewerContext,
   DiscoFeed,
   DraftBatchUpdate,
   HostedPageSettingsUpdate,
@@ -39,7 +40,7 @@ type CloudMutationRef<
 
 const convexFns = {
   snapshot: 'cloud:snapshot' as unknown as CloudQueryRef<
-    Record<string, never>,
+    { workspaceSlug?: string; projectSlug?: string },
     CloudSnapshot | null
   >,
   bootstrap: 'cloud:bootstrap' as unknown as CloudMutationRef<
@@ -51,20 +52,27 @@ const convexFns = {
     CloudSnapshot
   >,
   syncProject: 'cloud:syncProject' as unknown as CloudMutationRef<
-    { feed: DiscoFeed },
+    { workspaceSlug?: string; projectSlug?: string; feed: DiscoFeed },
     CloudSnapshot
   >,
   generateDraft: 'cloud:generateDraft' as unknown as CloudMutationRef<
-    Record<string, never>,
+    { workspaceSlug?: string; projectSlug?: string },
     CloudSnapshot
   >,
   updateDraft: 'cloud:updateDraft' as unknown as CloudMutationRef<
-    { draftId: string; updates: DraftBatchUpdate },
+    {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      draftId: string;
+      updates: DraftBatchUpdate;
+    },
     CloudSnapshot
   >,
   assignReviewers: 'cloud:assignReviewers' as unknown as CloudMutationRef<
     {
       draftId: string;
+      workspaceSlug?: string;
+      projectSlug?: string;
       reviewers: Array<{ reviewerId: string; reviewerName: string }>;
     },
     CloudSnapshot
@@ -72,6 +80,8 @@ const convexFns = {
   submitReview: 'cloud:submitReview' as unknown as CloudMutationRef<
     {
       draftId: string;
+      workspaceSlug?: string;
+      projectSlug?: string;
       reviewerId: string;
       reviewerName: string;
       state: 'approved' | 'changes_requested';
@@ -80,19 +90,32 @@ const convexFns = {
     CloudSnapshot
   >,
   addChangeRequest: 'cloud:addChangeRequest' as unknown as CloudMutationRef<
-    { draftId: string; author: string; body: string },
+    {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      draftId: string;
+      author: string;
+      body: string;
+    },
     CloudSnapshot
   >,
   subscribe: 'cloud:subscribe' as unknown as CloudMutationRef<
-    { email: string; source?: 'hosted-page' | 'manual' },
+    {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      email: string;
+      source?: 'hosted-page' | 'manual';
+    },
     CloudSnapshot
   >,
   unsubscribe: 'cloud:unsubscribe' as unknown as CloudMutationRef<
-    { subscriberId: string },
+    { workspaceSlug?: string; projectSlug?: string; subscriberId: string },
     CloudSnapshot
   >,
   recordEvent: 'cloud:recordEvent' as unknown as CloudMutationRef<
     {
+      workspaceSlug?: string;
+      projectSlug?: string;
       kind:
         | 'page_view'
         | 'featured_link_click'
@@ -108,26 +131,33 @@ const convexFns = {
     CloudSnapshot
   >,
   createProject: 'cloud:createProject' as unknown as CloudMutationRef<
-    { name?: string; slug?: string },
+    {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      name?: string;
+      slug?: string;
+    },
     CloudSnapshot
   >,
   markRepositoryConnected:
     'cloud:markRepositoryConnected' as unknown as CloudMutationRef<
-      Record<string, never>,
+      { workspaceSlug?: string; projectSlug?: string },
       CloudSnapshot
     >,
   markDeployConfigured:
     'cloud:markDeployConfigured' as unknown as CloudMutationRef<
-      Record<string, never>,
+      { workspaceSlug?: string; projectSlug?: string },
       CloudSnapshot
     >,
   markChannelsConfigured:
     'cloud:markChannelsConfigured' as unknown as CloudMutationRef<
-      Record<string, never>,
+      { workspaceSlug?: string; projectSlug?: string },
       CloudSnapshot
     >,
   ingestDeploy: 'cloud:ingestDeploy' as unknown as CloudMutationRef<
     {
+      workspaceSlug?: string;
+      projectSlug?: string;
       event: {
         provider: 'vercel' | 'render' | 'generic' | 'none';
         environment: string;
@@ -139,7 +169,12 @@ const convexFns = {
     CloudSnapshot
   >,
   publishChannel: 'cloud:publishChannel' as unknown as CloudMutationRef<
-    { channelId: string; action: 'publish' | 'retry' },
+    {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      channelId: string;
+      action: 'publish' | 'retry';
+    },
     CloudSnapshot
   >,
 };
@@ -159,8 +194,9 @@ export function useConvexCloudProject() {
     'loading' | 'connected' | 'fallback'
   >('loading');
   const [mutating, setMutating] = useState(false);
+  const [selection, setSelection] = useState(() => readStoredScope());
   const bootstrappingRef = useRef(false);
-  const snapshot = useQuery(convexFns.snapshot, {});
+  const snapshot = useQuery(convexFns.snapshot, selection);
   const seedSnapshot = useMemo(() => createSeedSnapshot(), []);
 
   const bootstrap = useMutation(convexFns.bootstrap);
@@ -225,6 +261,29 @@ export function useConvexCloudProject() {
   });
 
   const currentSnapshot = snapshot ?? seedSnapshot;
+  const scope = {
+    workspaceSlug:
+      selection.workspaceSlug ?? currentSnapshot.viewer.workspace.slug,
+    projectSlug: selection.projectSlug ?? currentSnapshot.project.slug,
+  };
+
+  useEffect(() => {
+    const nextScope = {
+      workspaceSlug: currentSnapshot.viewer.workspace.slug,
+      projectSlug: currentSnapshot.project.slug,
+    };
+    setSelection((current) => {
+      if (
+        current.workspaceSlug === nextScope.workspaceSlug &&
+        current.projectSlug === nextScope.projectSlug
+      ) {
+        return current;
+      }
+
+      writeStoredScope(nextScope);
+      return nextScope;
+    });
+  }, [currentSnapshot.project.slug, currentSnapshot.viewer.workspace.slug]);
 
   return {
     apiStatus:
@@ -234,6 +293,7 @@ export function useConvexCloudProject() {
     latestDraft: currentSnapshot.project.drafts[0],
     mutating,
     project: currentSnapshot.project,
+    viewer: currentSnapshot.viewer,
     addChangeRequest,
     writeback: currentSnapshot.writeback,
     approveLatestDraft,
@@ -253,15 +313,17 @@ export function useConvexCloudProject() {
     updateDraft,
     updateHostedSettings,
     updateProjectIdentity,
+    selectProject,
   };
 
   async function syncProject() {
-    await mutate(() => syncProjectMutation({ feed: discoFeed }));
+    await mutate(() => syncProjectMutation({ ...scope, feed: discoFeed }));
   }
 
   async function ingestDeploy() {
     await mutate(() =>
       ingestDeployMutation({
+        ...scope,
         event: {
           provider: 'vercel',
           environment: 'production',
@@ -273,7 +335,7 @@ export function useConvexCloudProject() {
   }
 
   async function generateDraft() {
-    await mutate(() => generateDraftMutation({}));
+    await mutate(() => generateDraftMutation(scope));
   }
 
   async function updateHostedSettings(payload: HostedPageSettingsUpdate) {
@@ -285,6 +347,7 @@ export function useConvexCloudProject() {
   async function subscribe(email: string) {
     await mutate(() =>
       subscribeMutation({
+        ...scope,
         email,
         source: 'hosted-page',
       }),
@@ -294,6 +357,7 @@ export function useConvexCloudProject() {
   async function publishChannel(channelId: string) {
     await mutate(() =>
       publishChannelMutation({
+        ...scope,
         channelId,
         action: 'publish',
       }),
@@ -303,6 +367,7 @@ export function useConvexCloudProject() {
   async function retryChannel(channelId: string) {
     await mutate(() =>
       publishChannelMutation({
+        ...scope,
         channelId,
         action: 'retry',
       }),
@@ -323,6 +388,7 @@ export function useConvexCloudProject() {
   ) {
     try {
       await recordEventMutation({
+        ...scope,
         kind,
         metadata,
         channelKind,
@@ -336,6 +402,7 @@ export function useConvexCloudProject() {
   async function updateDraft(draftId: string, payload: DraftBatchUpdate) {
     await mutate(() =>
       updateDraftMutation({
+        ...scope,
         draftId,
         updates: payload,
       }),
@@ -348,6 +415,7 @@ export function useConvexCloudProject() {
   ) {
     await mutate(() =>
       assignReviewersMutation({
+        ...scope,
         draftId,
         reviewers,
       }),
@@ -365,6 +433,7 @@ export function useConvexCloudProject() {
   ) {
     await mutate(() =>
       submitReviewMutation({
+        ...scope,
         draftId,
         reviewerId: payload.reviewerId,
         reviewerName: payload.reviewerName,
@@ -380,6 +449,7 @@ export function useConvexCloudProject() {
   ) {
     await mutate(() =>
       addChangeRequestMutation({
+        ...scope,
         draftId,
         author: payload.author,
         body: payload.body,
@@ -390,6 +460,7 @@ export function useConvexCloudProject() {
   async function unsubscribeSubscriber(subscriberId: string) {
     await mutate(() =>
       unsubscribeMutation({
+        ...scope,
         subscriberId,
       }),
     );
@@ -399,19 +470,19 @@ export function useConvexCloudProject() {
     name?: string;
     slug?: string;
   }) {
-    await mutate(() => createProjectMutation(payload));
+    await mutate(() => createProjectMutation({ ...scope, ...payload }));
   }
 
   async function markRepositoryConnected() {
-    await mutate(() => markRepositoryConnectedMutation({}));
+    await mutate(() => markRepositoryConnectedMutation(scope));
   }
 
   async function markDeployConfigured() {
-    await mutate(() => markDeployConfiguredMutation({}));
+    await mutate(() => markDeployConfiguredMutation(scope));
   }
 
   async function markChannelsConfigured() {
-    await mutate(() => markChannelsConfiguredMutation({}));
+    await mutate(() => markChannelsConfiguredMutation(scope));
   }
 
   async function approveLatestDraft() {
@@ -422,6 +493,15 @@ export function useConvexCloudProject() {
     await mutateWithLocalSideEffect(() =>
       approveCloudDraft(currentSnapshot.project.drafts[0].id),
     );
+  }
+
+  function selectProject(projectSlug: string) {
+    const nextScope = {
+      workspaceSlug: currentSnapshot.viewer.workspace.slug,
+      projectSlug,
+    };
+    writeStoredScope(nextScope);
+    setSelection(nextScope);
   }
 
   async function mutate(fn: () => Promise<unknown>) {
@@ -458,12 +538,43 @@ function createSeedSnapshot(): CloudSnapshot {
   return {
     feed: discoFeed,
     project: discoCloudProject,
+    viewer: createCloudViewerContext(discoCloudProject) as CloudViewerContext,
     approvedEntries: createSeedApprovedEntries(),
     analytics: zeroAnalytics,
     writeback: undefined,
     hosted: buildHostedSurfaceModel(discoFeed),
     widget: buildWidgetSurfaceModel(discoFeed),
   };
+}
+
+function readStoredScope() {
+  if (typeof window === 'undefined') {
+    return {};
+  }
+
+  try {
+    const raw = window.localStorage.getItem('disco-cloud-scope');
+    if (!raw) {
+      return {};
+    }
+    return JSON.parse(raw) as {
+      workspaceSlug?: string;
+      projectSlug?: string;
+    };
+  } catch {
+    return {};
+  }
+}
+
+function writeStoredScope(scope: {
+  workspaceSlug?: string;
+  projectSlug?: string;
+}) {
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  window.localStorage.setItem('disco-cloud-scope', JSON.stringify(scope));
 }
 
 function createSeedApprovedEntries(): ApprovedEntriesDocument {

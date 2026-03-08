@@ -6,6 +6,7 @@ import {
   queryGeneric,
 } from 'convex/server';
 import { v } from 'convex/values';
+import { createCloudViewerContext } from '../src/core/cloud';
 import type { CloudSnapshot } from '../src/core/cloud-store';
 import {
   addDraftChangeRequest,
@@ -27,31 +28,41 @@ import {
 import type {
   ChannelDeliveryRecord,
   CloudState,
+  CloudViewerContext,
   OutputChannelKind,
 } from '../src/core/types';
 
-const SNAPSHOT_KEY = 'default';
 const query = queryGeneric;
 const mutation = mutationGeneric;
 type CloudReadCtx = Pick<GenericQueryCtx<AnyDataModel>, 'db'>;
 type CloudWriteCtx = Pick<GenericMutationCtx<AnyDataModel>, 'db'>;
+const scopeArgs = {
+  workspaceSlug: v.optional(v.string()),
+  projectSlug: v.optional(v.string()),
+};
 
 export const snapshot = query({
-  args: {},
-  handler: async (ctx: GenericQueryCtx<AnyDataModel>) => {
-    const document = await getSnapshotDocument(ctx);
+  args: scopeArgs,
+  handler: async (
+    ctx: GenericQueryCtx<AnyDataModel>,
+    args: { workspaceSlug?: string; projectSlug?: string },
+  ) => {
+    const document = await getSnapshotDocument(ctx, args);
     if (!document) {
       return null;
     }
 
-    return createCloudSnapshot(document.state as CloudState);
+    return await createScopedSnapshot(ctx, document.state as CloudState);
   },
 });
 
 export const analytics = query({
-  args: {},
-  handler: async (ctx: GenericQueryCtx<AnyDataModel>) => {
-    const document = await getSnapshotDocument(ctx);
+  args: scopeArgs,
+  handler: async (
+    ctx: GenericQueryCtx<AnyDataModel>,
+    args: { workspaceSlug?: string; projectSlug?: string },
+  ) => {
+    const document = await getSnapshotDocument(ctx, args);
     if (!document) {
       return null;
     }
@@ -62,13 +73,14 @@ export const analytics = query({
 
 export const channelDeliveries = query({
   args: {
+    ...scopeArgs,
     channelId: v.string(),
   },
   handler: async (
     ctx: GenericQueryCtx<AnyDataModel>,
-    args: { channelId: string },
+    args: { workspaceSlug?: string; projectSlug?: string; channelId: string },
   ) => {
-    const document = await getSnapshotDocument(ctx);
+    const document = await getSnapshotDocument(ctx, args);
     if (!document) {
       return [];
     }
@@ -85,19 +97,27 @@ export const bootstrap = mutation({
     ctx: GenericMutationCtx<AnyDataModel>,
     args: { snapshot: CloudSnapshot },
   ) => {
-    const existing = await getSnapshotDocument(ctx);
+    const existing = await getSnapshotDocument(ctx, {
+      workspaceSlug: args.snapshot.project.workspace.slug,
+      projectSlug: args.snapshot.project.slug,
+    });
     if (existing) {
-      return createCloudSnapshot(existing.state as CloudState);
+      return await createScopedSnapshot(ctx, existing.state as CloudState);
     }
 
-    const state = snapshotToState(args.snapshot as CloudSnapshot);
+    const state = await ensureEntitiesFromState(
+      ctx,
+      snapshotToState(args.snapshot as CloudSnapshot),
+    );
     await ctx.db.insert('cloudSnapshots', {
-      key: SNAPSHOT_KEY,
+      key: createSnapshotKey(state.project.workspace.slug, state.project.slug),
+      workspaceSlug: state.project.workspace.slug,
+      projectSlug: state.project.slug,
       state,
       updatedAt: new Date().toISOString(),
     });
 
-    return createCloudSnapshot(state);
+    return await createScopedSnapshot(ctx, state);
   },
 });
 
@@ -109,43 +129,61 @@ export const replaceSnapshot = mutation({
     ctx: GenericMutationCtx<AnyDataModel>,
     args: { snapshot: CloudSnapshot },
   ) =>
-    mutateState(ctx, (state) =>
-      replaceStateFromSnapshot(state, args.snapshot as CloudSnapshot),
+    mutateState(
+      ctx,
+      {
+        workspaceSlug: args.snapshot.project.workspace.slug,
+        projectSlug: args.snapshot.project.slug,
+      },
+      (state) =>
+        replaceStateFromSnapshot(state, args.snapshot as CloudSnapshot),
     ),
 });
 
 export const syncProject = mutation({
   args: {
+    ...scopeArgs,
     feed: v.any(),
   },
   handler: async (
     ctx: GenericMutationCtx<AnyDataModel>,
-    args: { feed: CloudState['feed'] },
-  ) => mutateState(ctx, (state) => syncCloudState(state, args.feed)),
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      feed: CloudState['feed'];
+    },
+  ) => mutateState(ctx, args, (state) => syncCloudState(state, args.feed)),
 });
 
 export const generateDraft = mutation({
-  args: {},
+  args: scopeArgs,
   handler: async (ctx: GenericMutationCtx<AnyDataModel>) =>
-    mutateState(ctx, (state) => createGeneratedDraft(state)),
+    mutateState(ctx, {}, (state) => createGeneratedDraft(state)),
 });
 
 export const updateDraft = mutation({
   args: {
+    ...scopeArgs,
     draftId: v.string(),
     updates: v.any(),
   },
   handler: async (
     ctx: GenericMutationCtx<AnyDataModel>,
-    args: { draftId: string; updates: Parameters<typeof updateDraftBatch>[2] },
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      draftId: string;
+      updates: Parameters<typeof updateDraftBatch>[2];
+    },
   ) =>
-    mutateState(ctx, (state) =>
+    mutateState(ctx, args, (state) =>
       updateDraftBatch(state, args.draftId, args.updates),
     ),
 });
 
 export const assignReviewers = mutation({
   args: {
+    ...scopeArgs,
     draftId: v.string(),
     reviewers: v.array(
       v.object({
@@ -157,17 +195,20 @@ export const assignReviewers = mutation({
   handler: async (
     ctx: GenericMutationCtx<AnyDataModel>,
     args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
       draftId: string;
       reviewers: Array<{ reviewerId: string; reviewerName: string }>;
     },
   ) =>
-    mutateState(ctx, (state) =>
+    mutateState(ctx, args, (state) =>
       assignDraftReviewers(state, args.draftId, args.reviewers),
     ),
 });
 
 export const submitReview = mutation({
   args: {
+    ...scopeArgs,
     draftId: v.string(),
     reviewerId: v.string(),
     reviewerName: v.string(),
@@ -177,6 +218,8 @@ export const submitReview = mutation({
   handler: async (
     ctx: GenericMutationCtx<AnyDataModel>,
     args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
       draftId: string;
       reviewerId: string;
       reviewerName: string;
@@ -184,7 +227,7 @@ export const submitReview = mutation({
       note?: string;
     },
   ) =>
-    mutateState(ctx, (state) =>
+    mutateState(ctx, args, (state) =>
       submitDraftReview(state, args.draftId, {
         reviewerId: args.reviewerId,
         reviewerName: args.reviewerName,
@@ -196,15 +239,22 @@ export const submitReview = mutation({
 
 export const addChangeRequest = mutation({
   args: {
+    ...scopeArgs,
     draftId: v.string(),
     author: v.string(),
     body: v.string(),
   },
   handler: async (
     ctx: GenericMutationCtx<AnyDataModel>,
-    args: { draftId: string; author: string; body: string },
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      draftId: string;
+      author: string;
+      body: string;
+    },
   ) =>
-    mutateState(ctx, (state) =>
+    mutateState(ctx, args, (state) =>
       addDraftChangeRequest(state, args.draftId, {
         author: args.author,
         body: args.body,
@@ -214,33 +264,45 @@ export const addChangeRequest = mutation({
 
 export const subscribe = mutation({
   args: {
+    ...scopeArgs,
     email: v.string(),
     source: v.optional(v.union(v.literal('hosted-page'), v.literal('manual'))),
   },
   handler: async (
     ctx: GenericMutationCtx<AnyDataModel>,
-    args: { email: string; source?: 'hosted-page' | 'manual' },
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      email: string;
+      source?: 'hosted-page' | 'manual';
+    },
   ) =>
-    mutateState(ctx, (state) =>
+    mutateState(ctx, args, (state) =>
       subscribeToProject(state, args.email, args.source ?? 'hosted-page'),
     ),
 });
 
 export const unsubscribe = mutation({
   args: {
+    ...scopeArgs,
     subscriberId: v.string(),
   },
   handler: async (
     ctx: GenericMutationCtx<AnyDataModel>,
-    args: { subscriberId: string },
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      subscriberId: string;
+    },
   ) =>
-    mutateState(ctx, (state) =>
+    mutateState(ctx, args, (state) =>
       unsubscribeSubscriber(state, args.subscriberId),
     ),
 });
 
 export const recordEvent = mutation({
   args: {
+    ...scopeArgs,
     kind: v.union(
       v.literal('page_view'),
       v.literal('featured_link_click'),
@@ -266,6 +328,8 @@ export const recordEvent = mutation({
   handler: async (
     ctx: GenericMutationCtx<AnyDataModel>,
     args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
       kind:
         | 'page_view'
         | 'featured_link_click'
@@ -279,7 +343,7 @@ export const recordEvent = mutation({
       occurredAt?: string;
     },
   ) =>
-    mutateState(ctx, (state) =>
+    mutateState(ctx, args, (state) =>
       recordAnalyticsEvent(state, {
         kind: args.kind,
         channelKind: args.channelKind,
@@ -291,14 +355,20 @@ export const recordEvent = mutation({
 
 export const createProject = mutation({
   args: {
+    ...scopeArgs,
     name: v.optional(v.string()),
     slug: v.optional(v.string()),
   },
   handler: async (
     ctx: GenericMutationCtx<AnyDataModel>,
-    args: { name?: string; slug?: string },
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      name?: string;
+      slug?: string;
+    },
   ) =>
-    mutateState(ctx, (state) => ({
+    mutateState(ctx, args, (state) => ({
       ...state,
       project: {
         ...state.project,
@@ -309,9 +379,12 @@ export const createProject = mutation({
 });
 
 export const markRepositoryConnected = mutation({
-  args: {},
-  handler: async (ctx: GenericMutationCtx<AnyDataModel>) =>
-    mutateState(ctx, (state) =>
+  args: scopeArgs,
+  handler: async (
+    ctx: GenericMutationCtx<AnyDataModel>,
+    args: { workspaceSlug?: string; projectSlug?: string },
+  ) =>
+    mutateState(ctx, args, (state) =>
       updateProjectSetup(state, {
         repoConnected: true,
         reviewReady: true,
@@ -320,9 +393,12 @@ export const markRepositoryConnected = mutation({
 });
 
 export const markDeployConfigured = mutation({
-  args: {},
-  handler: async (ctx: GenericMutationCtx<AnyDataModel>) =>
-    mutateState(ctx, (state) =>
+  args: scopeArgs,
+  handler: async (
+    ctx: GenericMutationCtx<AnyDataModel>,
+    args: { workspaceSlug?: string; projectSlug?: string },
+  ) =>
+    mutateState(ctx, args, (state) =>
       updateProjectSetup(state, {
         deployConfigured: true,
       }),
@@ -330,9 +406,12 @@ export const markDeployConfigured = mutation({
 });
 
 export const markChannelsConfigured = mutation({
-  args: {},
-  handler: async (ctx: GenericMutationCtx<AnyDataModel>) =>
-    mutateState(ctx, (state) =>
+  args: scopeArgs,
+  handler: async (
+    ctx: GenericMutationCtx<AnyDataModel>,
+    args: { workspaceSlug?: string; projectSlug?: string },
+  ) =>
+    mutateState(ctx, args, (state) =>
       updateProjectSetup(state, {
         hostedConfigured: true,
         publishReady: true,
@@ -342,11 +421,14 @@ export const markChannelsConfigured = mutation({
 
 export const ingestDeploy = mutation({
   args: {
+    ...scopeArgs,
     event: v.any(),
   },
   handler: async (
     ctx: GenericMutationCtx<AnyDataModel>,
     args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
       event: {
         provider: OutputChannelKind | 'vercel' | 'render' | 'generic' | 'none';
         environment: string;
@@ -356,7 +438,7 @@ export const ingestDeploy = mutation({
       };
     },
   ) =>
-    mutateState(ctx, (state) => {
+    mutateState(ctx, args, (state) => {
       if (!args.event.commitHash || !args.event.deployedAt) {
         throw new Error('Deploy events require commitHash and deployedAt.');
       }
@@ -379,14 +461,20 @@ export const ingestDeploy = mutation({
 
 export const publishChannel = mutation({
   args: {
+    ...scopeArgs,
     channelId: v.string(),
     action: v.union(v.literal('publish'), v.literal('retry')),
   },
   handler: async (
     ctx: GenericMutationCtx<AnyDataModel>,
-    args: { channelId: string; action: 'publish' | 'retry' },
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      channelId: string;
+      action: 'publish' | 'retry';
+    },
   ) =>
-    mutateState(ctx, (state) => {
+    mutateState(ctx, args, (state) => {
       const channel = state.project.channels.find(
         (candidate) => candidate.id === args.channelId,
       );
@@ -405,24 +493,64 @@ export const publishChannel = mutation({
 
 async function mutateState(
   ctx: CloudWriteCtx,
+  scope: {
+    workspaceSlug?: string;
+    projectSlug?: string;
+  },
   apply: (state: CloudState) => CloudState,
 ) {
-  const document = await requireSnapshotDocument(ctx);
-  const nextState = apply(document.state as CloudState);
+  const document = await requireSnapshotDocument(ctx, scope);
+  const nextState = await ensureEntitiesFromState(
+    ctx,
+    apply(document.state as CloudState),
+  );
   await ctx.db.patch(document._id, {
+    key: createSnapshotKey(
+      nextState.project.workspace.slug,
+      nextState.project.slug,
+    ),
+    workspaceSlug: nextState.project.workspace.slug,
+    projectSlug: nextState.project.slug,
     state: nextState,
     updatedAt: new Date().toISOString(),
   });
-  return createCloudSnapshot(nextState);
+  return await createScopedSnapshot(ctx, nextState);
 }
 
-async function getSnapshotDocument(ctx: CloudReadCtx) {
+async function getSnapshotDocument(
+  ctx: CloudReadCtx,
+  scope?: {
+    workspaceSlug?: string;
+    projectSlug?: string;
+  },
+) {
   const documents = await ctx.db.query('cloudSnapshots').collect();
-  return documents.find((document) => document.key === SNAPSHOT_KEY) ?? null;
+  const scoped = documents.find((document) => {
+    if (
+      scope?.workspaceSlug &&
+      document.workspaceSlug !== scope.workspaceSlug
+    ) {
+      return false;
+    }
+
+    if (scope?.projectSlug && document.projectSlug !== scope.projectSlug) {
+      return false;
+    }
+
+    return true;
+  });
+
+  return scoped ?? documents[0] ?? null;
 }
 
-async function requireSnapshotDocument(ctx: CloudReadCtx) {
-  const document = await getSnapshotDocument(ctx);
+async function requireSnapshotDocument(
+  ctx: CloudReadCtx,
+  scope?: {
+    workspaceSlug?: string;
+    projectSlug?: string;
+  },
+) {
+  const document = await getSnapshotDocument(ctx, scope);
   if (!document) {
     throw new Error('Convex cloud state has not been bootstrapped yet.');
   }
@@ -433,6 +561,7 @@ function snapshotToState(snapshot: CloudSnapshot): CloudState {
   return {
     feed: snapshot.feed,
     project: snapshot.project,
+    viewer: snapshot.viewer,
     approvedEntries: snapshot.approvedEntries,
     analyticsEvents: [],
     lastWriteback: snapshot.writeback,
@@ -452,6 +581,7 @@ function replaceStateFromSnapshot(
     ...previousState,
     feed: snapshot.feed,
     project: snapshot.project,
+    viewer: snapshot.viewer,
     approvedEntries: snapshot.approvedEntries,
     lastWriteback: snapshot.writeback,
     metadata: {
@@ -460,6 +590,239 @@ function replaceStateFromSnapshot(
         snapshot.writeback?.publishedAt ?? snapshot.feed.project.publishedAt,
     },
   };
+}
+
+async function createScopedSnapshot(ctx: CloudReadCtx, state: CloudState) {
+  const viewer = await hydrateViewerContext(ctx, state);
+  return createCloudSnapshot({
+    ...state,
+    viewer,
+  });
+}
+
+async function hydrateViewerContext(
+  ctx: CloudReadCtx,
+  state: CloudState,
+): Promise<CloudViewerContext> {
+  const workspaces = await ctx.db.query('workspaces').collect();
+  const workspaceRecord =
+    workspaces.find((record) => record.slug === state.project.workspace.slug) ??
+    null;
+  const workspaceId = workspaceRecord
+    ? String(workspaceRecord._id)
+    : state.project.workspace.id;
+  const projects = await ctx.db.query('projects').collect();
+  const availableProjects = projects
+    .filter((record) => String(record.workspaceId) === workspaceId)
+    .map((record) => ({
+      id: String(record._id),
+      workspaceId,
+      name: record.name,
+      slug: record.slug,
+    }));
+  const viewer = createCloudViewerContext(state.project, state.viewer);
+
+  return {
+    ...viewer,
+    workspace: {
+      ...viewer.workspace,
+      id: workspaceId,
+    },
+    availableProjects:
+      availableProjects.length > 0
+        ? availableProjects
+        : viewer.availableProjects,
+    currentProjectId: state.project.id,
+  };
+}
+
+async function ensureEntitiesFromState(
+  ctx: CloudWriteCtx,
+  state: CloudState,
+): Promise<CloudState> {
+  const now = new Date().toISOString();
+  const users = await ctx.db.query('users').collect();
+  let userRecord =
+    users.find((record) => record.email === state.viewer.user.email) ?? null;
+
+  if (!userRecord) {
+    const userId = await ctx.db.insert('users', {
+      authSubject: state.viewer.user.authSubject,
+      email: state.viewer.user.email,
+      name: state.viewer.user.name,
+      imageUrl: state.viewer.user.imageUrl,
+      createdAt: state.viewer.user.createdAt,
+      lastSeenAt: now,
+    });
+    userRecord = {
+      _id: userId,
+      authSubject: state.viewer.user.authSubject,
+      email: state.viewer.user.email,
+      name: state.viewer.user.name,
+      imageUrl: state.viewer.user.imageUrl,
+      createdAt: state.viewer.user.createdAt,
+      lastSeenAt: now,
+      currentWorkspaceId: undefined,
+    };
+  } else {
+    await ctx.db.patch(userRecord._id, {
+      name: state.viewer.user.name,
+      imageUrl: state.viewer.user.imageUrl,
+      lastSeenAt: now,
+    });
+  }
+
+  const workspaces = await ctx.db.query('workspaces').collect();
+  let workspaceRecord =
+    workspaces.find((record) => record.slug === state.project.workspace.slug) ??
+    null;
+
+  if (!workspaceRecord) {
+    const workspaceId = await ctx.db.insert('workspaces', {
+      name: state.project.workspace.name,
+      slug: state.project.workspace.slug,
+      plan: state.project.workspace.plan,
+      ownerUserId: userRecord._id,
+      createdAt: now,
+    });
+    workspaceRecord = {
+      _id: workspaceId,
+      name: state.project.workspace.name,
+      slug: state.project.workspace.slug,
+      plan: state.project.workspace.plan,
+      ownerUserId: userRecord._id,
+      createdAt: now,
+    };
+  } else {
+    await ctx.db.patch(workspaceRecord._id, {
+      name: state.project.workspace.name,
+      plan: state.project.workspace.plan,
+      ownerUserId: workspaceRecord.ownerUserId ?? userRecord._id,
+    });
+  }
+
+  await ctx.db.patch(userRecord._id, {
+    currentWorkspaceId: workspaceRecord._id,
+  });
+
+  const members = await ctx.db.query('workspaceMembers').collect();
+  let membershipRecord =
+    members.find(
+      (record) =>
+        String(record.workspaceId) === String(workspaceRecord?._id) &&
+        String(record.userId) === String(userRecord?._id),
+    ) ?? null;
+
+  if (!membershipRecord) {
+    const membershipId = await ctx.db.insert('workspaceMembers', {
+      workspaceId: workspaceRecord._id,
+      userId: userRecord._id,
+      role: state.viewer.membership.role,
+      status: state.viewer.membership.status,
+      joinedAt: state.viewer.membership.joinedAt,
+    });
+    membershipRecord = {
+      _id: membershipId,
+      workspaceId: workspaceRecord._id,
+      userId: userRecord._id,
+      role: state.viewer.membership.role,
+      status: state.viewer.membership.status,
+      joinedAt: state.viewer.membership.joinedAt,
+    };
+  } else {
+    await ctx.db.patch(membershipRecord._id, {
+      role: state.viewer.membership.role,
+      status: state.viewer.membership.status,
+    });
+  }
+
+  const projects = await ctx.db.query('projects').collect();
+  let projectRecord =
+    projects.find(
+      (record) =>
+        String(record.workspaceId) === String(workspaceRecord?._id) &&
+        record.slug === state.project.slug,
+    ) ?? null;
+
+  const projectFields = {
+    workspaceId: workspaceRecord._id,
+    name: state.project.name,
+    slug: state.project.slug,
+    repoProvider: state.project.repository.provider,
+    repoOwner: state.project.repository.owner,
+    repoName: state.project.repository.name,
+    repoBranch: state.project.repository.branch,
+    reviewMode: state.feed.project.reviewMode,
+    deployMode: 'git-only' as const,
+    deployProvider: state.project.environments[0]?.provider ?? 'none',
+    setup: state.project.projectSetup,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  if (!projectRecord) {
+    const projectId = await ctx.db.insert('projects', projectFields);
+    projectRecord = {
+      _id: projectId,
+      ...projectFields,
+    };
+  } else {
+    await ctx.db.patch(projectRecord._id, {
+      ...projectFields,
+      createdAt: projectRecord.createdAt,
+    });
+  }
+
+  const viewer = createCloudViewerContext(
+    {
+      ...state.project,
+      id: String(projectRecord._id),
+      workspace: {
+        ...state.project.workspace,
+        id: String(workspaceRecord._id),
+      },
+    },
+    state.viewer,
+  );
+
+  return {
+    ...state,
+    project: {
+      ...state.project,
+      id: String(projectRecord._id),
+      workspace: {
+        ...state.project.workspace,
+        id: String(workspaceRecord._id),
+      },
+    },
+    viewer: {
+      ...viewer,
+      user: {
+        ...viewer.user,
+        id: String(userRecord._id),
+        lastSeenAt: now,
+      },
+      membership: {
+        ...viewer.membership,
+        id: String(membershipRecord._id),
+        workspaceId: String(workspaceRecord._id),
+        userId: String(userRecord._id),
+      },
+      availableProjects: [
+        {
+          id: String(projectRecord._id),
+          workspaceId: String(workspaceRecord._id),
+          name: state.project.name,
+          slug: state.project.slug,
+        },
+      ],
+      currentProjectId: String(projectRecord._id),
+    },
+  };
+}
+
+function createSnapshotKey(workspaceSlug: string, projectSlug: string) {
+  return `${workspaceSlug}/${projectSlug}`;
 }
 
 function createDeliveryRecord(

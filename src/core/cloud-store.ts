@@ -1,4 +1,8 @@
-import { createCloudProject, getReviewDecisionIdForDraft } from './cloud';
+import {
+  createCloudProject,
+  createCloudViewerContext,
+  getReviewDecisionIdForDraft,
+} from './cloud';
 import { createApprovedEntriesDocument } from './cloud-state';
 import { buildHostedSurfaceModel, buildWidgetSurfaceModel } from './output';
 import type {
@@ -23,6 +27,7 @@ import type {
 export interface CloudSnapshot {
   feed: DiscoFeed;
   project: CloudProject;
+  viewer: CloudState['viewer'];
   approvedEntries: ApprovedEntriesDocument;
   analytics: AnalyticsSummary;
   writeback?: WritebackResult;
@@ -37,6 +42,7 @@ export function createCloudSnapshot(state: CloudState): CloudSnapshot {
   return {
     feed: state.feed,
     project: state.project,
+    viewer: state.viewer,
     approvedEntries: state.approvedEntries,
     analytics: summarizeAnalytics(state),
     writeback: state.lastWriteback,
@@ -912,6 +918,7 @@ export function seedCloudStateFromFeed(
   return {
     feed,
     project,
+    viewer: createCloudViewerContext(project),
     approvedEntries: createApprovedEntriesDocument(feed),
     analyticsEvents: [],
     metadata: {
@@ -925,6 +932,8 @@ export function syncCloudState(
   state: CloudState,
   nextFeed: DiscoFeed,
 ): CloudState {
+  const project = createCloudProject(nextFeed, state.project);
+
   return {
     feed: {
       ...nextFeed,
@@ -933,7 +942,8 @@ export function syncCloudState(
         reviewMode: state.feed.project.reviewMode,
       },
     },
-    project: createCloudProject(nextFeed, state.project),
+    project,
+    viewer: createCloudViewerContext(project, state.viewer),
     approvedEntries: state.approvedEntries,
     analyticsEvents: state.analyticsEvents,
     lastWriteback: state.lastWriteback,

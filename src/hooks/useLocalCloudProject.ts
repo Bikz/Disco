@@ -1,5 +1,6 @@
 import { startTransition, useEffect, useEffectEvent, useState } from 'react';
 
+import { createCloudViewerContext } from '../core/cloud';
 import {
   addCloudChangeRequest,
   approveCloudDraft,
@@ -25,6 +26,7 @@ import { discoCloudProject, discoFeed } from '../data/disco-cloud';
 import type {
   CloudProject,
   CloudSnapshot,
+  CloudViewerContext,
   DiscoFeed,
   DraftBatchUpdate,
   HostedPageSettingsUpdate,
@@ -33,6 +35,9 @@ import type {
 export function useLocalCloudProject() {
   const [feed, setFeed] = useState<DiscoFeed>(discoFeed);
   const [project, setProject] = useState<CloudProject>(discoCloudProject);
+  const [viewer, setViewer] = useState<CloudViewerContext>(
+    createCloudViewerContext(discoCloudProject),
+  );
   const [apiStatus, setApiStatus] = useState<
     'loading' | 'connected' | 'fallback'
   >('loading');
@@ -50,6 +55,7 @@ export function useLocalCloudProject() {
   const applySnapshot = useEffectEvent((snapshot: CloudSnapshot) => {
     setFeed(snapshot.feed);
     setProject(snapshot.project);
+    setViewer(snapshot.viewer);
     setAnalytics(snapshot.analytics);
     setWriteback(snapshot.writeback);
   });
@@ -86,6 +92,7 @@ export function useLocalCloudProject() {
     latestDraft: project.drafts[0],
     mutating,
     project,
+    viewer,
     addChangeRequest,
     writeback,
     approveLatestDraft,
@@ -105,7 +112,12 @@ export function useLocalCloudProject() {
     updateDraft,
     updateHostedSettings,
     updateProjectIdentity,
+    selectProject,
   };
+
+  function selectProject(_projectSlug: string) {
+    return;
+  }
 
   async function syncProject() {
     await mutate(() => syncCloudProject());
