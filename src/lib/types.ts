@@ -15,6 +15,7 @@ export type {
   DiscoFeed,
   DiscoHighlight,
   DiscoSourceCommit,
+  HostedPageSettingsUpdate,
   OutputChannelKind,
   Publisher,
   RepoProvider,

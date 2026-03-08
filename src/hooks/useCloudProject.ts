@@ -6,9 +6,15 @@ import {
   generateCloudDraft,
   sendDeployEvent,
   syncCloudProject,
+  updateCloudHostedPageSettings,
 } from '../core/cloud-client';
 import { discoCloudProject, discoFeed } from '../data/disco-cloud';
-import type { CloudProject, CloudSnapshot, DiscoFeed } from '../lib/types';
+import type {
+  CloudProject,
+  CloudSnapshot,
+  DiscoFeed,
+  HostedPageSettingsUpdate,
+} from '../lib/types';
 
 export function useCloudProject() {
   const [feed, setFeed] = useState<DiscoFeed>(discoFeed);
@@ -60,6 +66,7 @@ export function useCloudProject() {
     generateDraft,
     ingestDeploy,
     syncProject,
+    updateHostedSettings,
   };
 
   async function syncProject() {
@@ -78,6 +85,10 @@ export function useCloudProject() {
 
   async function generateDraft() {
     await mutate(() => generateCloudDraft());
+  }
+
+  async function updateHostedSettings(payload: HostedPageSettingsUpdate) {
+    await mutate(() => updateCloudHostedPageSettings(payload));
   }
 
   async function approveLatestDraft() {

@@ -90,6 +90,26 @@ describe('cloud api', () => {
       const generated = await requestJson(`${baseUrl}/api/drafts/generate`, {
         method: 'POST',
       });
+      const updatedHostedPage = await requestJson(
+        `${baseUrl}/api/projects/hosted-page`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            customDomain: 'updates.acme.test',
+            subdomain: 'acme-launches',
+            hero: {
+              title: 'What shipped in Acme',
+              summary: 'Reviewed updates for every production ship.',
+            },
+            branding: {
+              wordmark: 'Acme Launches',
+            },
+          }),
+        },
+      );
       const draftId = generated.project.drafts[0]?.id;
       assert.ok(draftId);
 
@@ -129,6 +149,12 @@ describe('cloud api', () => {
       assert.equal(approved.writeback?.publishedAt, publishedAt);
       assert.equal(approved.writeback?.strategy, 'commit');
       assert.ok(approved.writeback?.commitSha);
+      assert.equal(
+        updatedHostedPage.hosted.publishing.customDomain,
+        'updates.acme.test',
+      );
+      assert.equal(updatedHostedPage.hosted.hero.title, 'What shipped in Acme');
+      assert.equal(updatedHostedPage.hosted.branding.wordmark, 'Acme Launches');
       assert.equal(deployed.feed.overview.shippedAccuracy, 'deploy-correlated');
       const deployedEntry = deployed.feed.entries.find(
         (entry) =>
@@ -149,6 +175,7 @@ describe('cloud api', () => {
         'Publish Disco changelog updates',
       );
       assert.match(persistedState, /"lastWriteback"/);
+      assert.match(persistedState, /updates\.acme\.test/);
     } finally {
       await new Promise<void>((resolve, reject) =>
         server.close((error) => (error ? reject(error) : resolve())),

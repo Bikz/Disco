@@ -292,6 +292,64 @@ select {
   margin-top: 18px;
 }
 
+.settings-form {
+  position: relative;
+  z-index: 1;
+  margin-top: 18px;
+  padding: 16px;
+  border-radius: 20px;
+  background: rgba(8, 10, 16, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.settings-form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.settings-form__field {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.settings-form__field span {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.settings-form__field input,
+.settings-form__field textarea {
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 12px 14px;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.03);
+  resize: vertical;
+}
+
+.settings-form__field input::placeholder,
+.settings-form__field textarea::placeholder {
+  color: rgba(189, 183, 170, 0.7);
+}
+
+.settings-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.settings-form__status {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
 .hosted-logo-lockup {
   display: flex;
   align-items: center;

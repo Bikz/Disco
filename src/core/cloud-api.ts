@@ -10,6 +10,7 @@ import {
   createGeneratedDraft,
   ingestDeployEvent,
   syncCloudState,
+  updateHostedPageSettings,
 } from './cloud-store';
 import {
   detectDeployProviderFromUrl,
@@ -21,6 +22,7 @@ import type {
   DeployProviderKind,
   DiscoConfig,
   DiscoFeed,
+  HostedPageSettingsUpdate,
 } from './types';
 
 export interface DiscoCloudApiServerOptions {
@@ -58,6 +60,19 @@ export function createDiscoCloudApiServer(
 
     if (request.method === 'POST' && url.pathname === '/api/projects/sync') {
       state = syncCloudState(state, options.seedFeed);
+      await persistState(state);
+      return sendJson(response, 200, createCloudSnapshot(state));
+    }
+
+    if (
+      request.method === 'POST' &&
+      url.pathname === '/api/projects/hosted-page'
+    ) {
+      const payload = await readJson(request);
+      state = updateHostedPageSettings(
+        state,
+        coerceHostedSettingsPayload(payload),
+      );
       await persistState(state);
       return sendJson(response, 200, createCloudSnapshot(state));
     }
@@ -193,4 +208,59 @@ function inferDeployProviderKind(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
+}
+
+function coerceHostedSettingsPayload(
+  payload: unknown,
+): HostedPageSettingsUpdate {
+  if (!isRecord(payload)) {
+    return {};
+  }
+
+  return {
+    customDomain:
+      typeof payload.customDomain === 'string'
+        ? payload.customDomain
+        : undefined,
+    subdomain:
+      typeof payload.subdomain === 'string' ? payload.subdomain : undefined,
+    hero: isRecord(payload.hero)
+      ? {
+          eyebrow:
+            typeof payload.hero.eyebrow === 'string'
+              ? payload.hero.eyebrow
+              : undefined,
+          title:
+            typeof payload.hero.title === 'string'
+              ? payload.hero.title
+              : undefined,
+          summary:
+            typeof payload.hero.summary === 'string'
+              ? payload.hero.summary
+              : undefined,
+        }
+      : undefined,
+    branding: isRecord(payload.branding)
+      ? {
+          logoUrl:
+            typeof payload.branding.logoUrl === 'string'
+              ? payload.branding.logoUrl
+              : undefined,
+          logoAlt:
+            typeof payload.branding.logoAlt === 'string'
+              ? payload.branding.logoAlt
+              : undefined,
+          wordmark:
+            typeof payload.branding.wordmark === 'string'
+              ? payload.branding.wordmark
+              : undefined,
+          nameTreatment:
+            payload.branding.nameTreatment === 'product-name' ||
+            payload.branding.nameTreatment === 'wordmark' ||
+            payload.branding.nameTreatment === 'logo-lockup'
+              ? payload.branding.nameTreatment
+              : undefined,
+        }
+      : undefined,
+  };
 }

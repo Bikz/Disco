@@ -348,6 +348,13 @@ export interface ProjectOutputChannel {
   brandingOverrides?: DiscoHostedPageBrandingConfig;
 }
 
+export interface HostedPageSettingsUpdate {
+  customDomain?: string;
+  subdomain?: string;
+  hero?: DiscoHostedPageHeroConfig;
+  branding?: DiscoHostedPageBrandingConfig;
+}
+
 export interface CloudProject {
   id: string;
   name: string;

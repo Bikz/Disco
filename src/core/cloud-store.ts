@@ -6,6 +6,7 @@ import type {
   CloudState,
   DiscoFeed,
   DraftChangelogBatch,
+  HostedPageSettingsUpdate,
   OutputChannelKind,
   WritebackResult,
 } from './types';
@@ -218,6 +219,50 @@ export function ingestDeployEvent(
   };
 }
 
+export function updateHostedPageSettings(
+  state: CloudState,
+  settings: HostedPageSettingsUpdate,
+): CloudState {
+  return {
+    ...state,
+    project: {
+      ...state.project,
+      channels: state.project.channels.map((channel) => {
+        if (channel.kind !== 'hosted-page') {
+          return channel;
+        }
+
+        const customDomain = normalizeOptionalString(settings.customDomain);
+        const subdomain = normalizeOptionalString(settings.subdomain);
+        const heroOverrides = {
+          ...(channel.heroOverrides ?? {}),
+          ...(settings.hero ?? {}),
+        };
+        const brandingOverrides = {
+          ...(channel.brandingOverrides ?? {}),
+          ...(settings.branding ?? {}),
+        };
+
+        return {
+          ...channel,
+          customDomain,
+          subdomain,
+          publishedUrl: customDomain
+            ? normalizeUrl(customDomain)
+            : subdomain
+              ? `https://${subdomain}.disco.page`
+              : channel.publishedUrl,
+          destinationLabel:
+            customDomain ??
+            (subdomain ? `${subdomain}.disco.page` : channel.label),
+          heroOverrides,
+          brandingOverrides,
+        };
+      }),
+    },
+  };
+}
+
 export function seedCloudStateFromFeed(
   feed: DiscoFeed,
   project: CloudProject,
@@ -277,4 +322,17 @@ function matchesCommitHash(
       normalizedCommitHash.startsWith(sourceHash)
     );
   });
+}
+
+function normalizeOptionalString(value: string | undefined) {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function normalizeUrl(value: string) {
+  return /^https?:\/\//i.test(value) ? value : `https://${value}`;
 }

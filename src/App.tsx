@@ -19,6 +19,7 @@ export default function App() {
     mutating,
     project,
     syncProject,
+    updateHostedSettings,
     writeback,
   } = useCloudProject();
   const pathname =
@@ -80,6 +81,7 @@ export default function App() {
             onGenerateDraft={generateDraft}
             onIngestDeploy={ingestDeploy}
             onSyncProject={syncProject}
+            onUpdateHostedSettings={updateHostedSettings}
             project={project}
             writeback={writeback}
           />

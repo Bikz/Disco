@@ -1,5 +1,5 @@
 import type { CloudSnapshot } from './cloud-store';
-import type { DeployEvent } from './types';
+import type { DeployEvent, HostedPageSettingsUpdate } from './types';
 
 const baseUrl = import.meta.env.VITE_DISCO_API_URL ?? 'http://localhost:8787';
 
@@ -36,6 +36,15 @@ export async function sendDeployEvent(
   >,
 ) {
   return request<CloudSnapshot>('/api/deploy-events', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateCloudHostedPageSettings(
+  payload: HostedPageSettingsUpdate,
+) {
+  return request<CloudSnapshot>('/api/projects/hosted-page', {
     method: 'POST',
     body: JSON.stringify(payload),
   });

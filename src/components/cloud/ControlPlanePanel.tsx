@@ -1,5 +1,12 @@
+import { useEffect, useState } from 'react';
+
 import type { HostedSurfaceModel } from '../../core/output';
-import type { CloudProject, CloudSnapshot, DiscoFeed } from '../../lib/types';
+import type {
+  CloudProject,
+  CloudSnapshot,
+  DiscoFeed,
+  HostedPageSettingsUpdate,
+} from '../../lib/types';
 import { formatDate } from './date';
 
 export function ControlPlanePanel(props: {
@@ -16,7 +23,32 @@ export function ControlPlanePanel(props: {
   onGenerateDraft: () => Promise<void>;
   onIngestDeploy: () => Promise<void>;
   onSyncProject: () => Promise<void>;
+  onUpdateHostedSettings: (payload: HostedPageSettingsUpdate) => Promise<void>;
 }) {
+  const [customDomain, setCustomDomain] = useState(
+    props.hostedModel.publishing.customDomain ?? '',
+  );
+  const [subdomain, setSubdomain] = useState(
+    props.hostedModel.publishing.subdomain ?? '',
+  );
+  const [wordmark, setWordmark] = useState(props.hostedModel.branding.wordmark);
+  const [heroTitle, setHeroTitle] = useState(props.hostedModel.hero.title);
+  const [heroSummary, setHeroSummary] = useState(
+    props.hostedModel.hero.summary,
+  );
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>(
+    'idle',
+  );
+
+  useEffect(() => {
+    setCustomDomain(props.hostedModel.publishing.customDomain ?? '');
+    setSubdomain(props.hostedModel.publishing.subdomain ?? '');
+    setWordmark(props.hostedModel.branding.wordmark);
+    setHeroTitle(props.hostedModel.hero.title);
+    setHeroSummary(props.hostedModel.hero.summary);
+    setSaveState('idle');
+  }, [props.hostedModel]);
+
   const primaryDomain =
     props.hostedModel.publishing.customDomain ??
     (props.hostedModel.publishing.subdomain
@@ -91,6 +123,77 @@ export function ControlPlanePanel(props: {
           />
         </div>
       </div>
+      <form
+        className="settings-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void saveHostedSettings();
+        }}
+      >
+        <div className="settings-form__grid">
+          <label className="settings-form__field">
+            <span>Custom domain</span>
+            <input
+              onChange={(event) => setCustomDomain(event.target.value)}
+              placeholder="updates.acme.com"
+              type="text"
+              value={customDomain}
+            />
+          </label>
+          <label className="settings-form__field">
+            <span>Disco subdomain</span>
+            <input
+              onChange={(event) => setSubdomain(event.target.value)}
+              placeholder="acme"
+              type="text"
+              value={subdomain}
+            />
+          </label>
+          <label className="settings-form__field">
+            <span>Wordmark</span>
+            <input
+              onChange={(event) => setWordmark(event.target.value)}
+              placeholder="Acme Cloud"
+              type="text"
+              value={wordmark}
+            />
+          </label>
+          <label className="settings-form__field">
+            <span>Hero title</span>
+            <input
+              onChange={(event) => setHeroTitle(event.target.value)}
+              placeholder="What shipped in Acme"
+              type="text"
+              value={heroTitle}
+            />
+          </label>
+        </div>
+        <label className="settings-form__field">
+          <span>Hero summary</span>
+          <textarea
+            onChange={(event) => setHeroSummary(event.target.value)}
+            placeholder="Reviewed customer-facing updates generated from shipped code."
+            rows={3}
+            value={heroSummary}
+          />
+        </label>
+        <div className="settings-form__actions">
+          <button
+            className="control-bar__button control-bar__button--ghost"
+            disabled={props.mutating || saveState === 'saving'}
+            type="submit"
+          >
+            {saveState === 'saving'
+              ? 'Saving hosted settings...'
+              : 'Save hosted settings'}
+          </button>
+          <span className="settings-form__status">
+            {saveState === 'saved'
+              ? 'Saved to Disco Cloud state'
+              : 'Persisted locally in Disco Cloud state'}
+          </span>
+        </div>
+      </form>
       <div className="control-bar">
         <a className="control-bar__link" href={props.hostedPath}>
           Open hosted page
@@ -197,6 +300,29 @@ export function ControlPlanePanel(props: {
       ) : null}
     </aside>
   );
+
+  async function saveHostedSettings() {
+    setSaveState('saving');
+
+    try {
+      await props.onUpdateHostedSettings({
+        customDomain,
+        subdomain,
+        hero: {
+          title: heroTitle,
+          summary: heroSummary,
+        },
+        branding: {
+          wordmark,
+        },
+      });
+      setSaveState('saved');
+    } finally {
+      setTimeout(() => {
+        setSaveState((current) => (current === 'saved' ? 'idle' : current));
+      }, 1500);
+    }
+  }
 }
 
 function SignalRow({ title, detail }: { title: string; detail: string }) {

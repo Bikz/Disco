@@ -9,6 +9,7 @@ import {
   ingestDeployEvent,
   seedCloudStateFromFeed,
   syncCloudState,
+  updateHostedPageSettings,
 } from './cloud-store';
 import { mergeConfig } from './config';
 import { bundleCommits } from './generation';
@@ -207,5 +208,29 @@ describe('cloud-store', () => {
     );
     assert.equal(synced.project.overrideRules.length, 1);
     assert.equal(synced.feed.project.generatedAt, '2026-03-09T10:00:00.000Z');
+  });
+
+  test('updates hosted-page channel settings in cloud state', () => {
+    const { state } = createTestState();
+    const updated = updateHostedPageSettings(state, {
+      customDomain: 'release.acme.test',
+      subdomain: 'acme-launches',
+      hero: {
+        title: 'What shipped in Acme',
+      },
+      branding: {
+        wordmark: 'Acme Launches',
+      },
+    });
+    const hostedChannel = updated.project.channels.find(
+      (channel) => channel.kind === 'hosted-page',
+    );
+
+    assert.equal(hostedChannel?.customDomain, 'release.acme.test');
+    assert.equal(hostedChannel?.subdomain, 'acme-launches');
+    assert.equal(hostedChannel?.destinationLabel, 'release.acme.test');
+    assert.equal(hostedChannel?.publishedUrl, 'https://release.acme.test');
+    assert.equal(hostedChannel?.heroOverrides?.title, 'What shipped in Acme');
+    assert.equal(hostedChannel?.brandingOverrides?.wordmark, 'Acme Launches');
   });
 });
