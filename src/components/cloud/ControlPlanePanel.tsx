@@ -4,6 +4,7 @@ import { formatDate } from './date';
 export function ControlPlanePanel(props: {
   apiStatus: 'loading' | 'connected' | 'fallback';
   feed: DiscoFeed;
+  hostedPath: string;
   latestDraft: CloudProject['drafts'][number] | undefined;
   mutating: boolean;
   project: CloudProject;
@@ -34,6 +35,9 @@ export function ControlPlanePanel(props: {
         <SignalRow title="Review mode" detail={props.feed.project.reviewMode} />
       </div>
       <div className="control-bar">
+        <a className="control-bar__link" href={props.hostedPath}>
+          Open hosted page
+        </a>
         <button
           disabled={props.mutating}
           onClick={() => void props.onSyncProject()}

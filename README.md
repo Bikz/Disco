@@ -87,6 +87,14 @@ bun run api
 bun run dev
 ```
 
+5. Open the hosted changelog surface
+
+```bash
+open http://localhost:5173/changelog/<your-project-slug>
+```
+
+The local app now includes both the Disco Cloud control plane and a public hosted changelog route powered by the same approved feed data.
+
 ## Configuration
 
 Create `disco.config.json` from `disco.config.example.json`.

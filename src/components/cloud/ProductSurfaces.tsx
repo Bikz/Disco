@@ -8,6 +8,7 @@ import type { CloudProject } from '../../lib/types';
 import { formatDate } from './date';
 
 export function ProductSurfaces(props: {
+  hostedPath: string;
   hostedTitle: string;
   project: CloudProject;
   widgetCount: number;
@@ -82,6 +83,9 @@ export function ProductSurfaces(props: {
           <div className="widget-preview">
             <strong>{props.hostedTitle}</strong>
             <span>{props.widgetCount} embeddable entries ready</span>
+            <a className="source-link" href={props.hostedPath}>
+              View hosted changelog
+            </a>
           </div>
         </Panel>
       </section>

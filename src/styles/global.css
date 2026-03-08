@@ -299,8 +299,12 @@ select {
   margin-top: 18px;
 }
 
+.control-bar__link,
 .control-bar button,
 .control-bar__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   appearance: none;
   border: 0;
   border-radius: 999px;
@@ -309,11 +313,17 @@ select {
   color: #0a0b0f;
   cursor: pointer;
   font-weight: 700;
+  text-decoration: none;
+}
+
+.control-bar__link:hover,
+.control-bar button:disabled,
+.control-bar__button:disabled {
+  opacity: 0.55;
 }
 
 .control-bar button:disabled,
 .control-bar__button:disabled {
-  opacity: 0.55;
   cursor: wait;
 }
 
@@ -502,6 +512,94 @@ select {
   text-decoration: underline;
 }
 
+.hosted-shell {
+  position: relative;
+  overflow: hidden;
+  min-height: 100vh;
+  padding: 32px 24px 72px;
+}
+
+.hosted-hero {
+  position: relative;
+}
+
+.hosted-hero h1 {
+  max-width: 12ch;
+}
+
+.hosted-hero__backlink {
+  display: inline-flex;
+  margin-top: 18px;
+  color: var(--cyan);
+  text-decoration: none;
+  font-size: 0.92rem;
+}
+
+.hosted-hero__backlink:hover {
+  text-decoration: underline;
+}
+
+.hosted-highlight-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 26px;
+}
+
+.hosted-highlight-card,
+.hosted-day__meta {
+  padding: 18px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(20px);
+}
+
+.hosted-highlight-card strong,
+.hosted-day__meta strong {
+  display: block;
+  margin-top: 12px;
+}
+
+.hosted-highlight-card p,
+.hosted-day__meta span {
+  margin: 10px 0 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.hosted-day {
+  margin-top: 56px;
+}
+
+.hosted-day__header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 20px;
+  align-items: end;
+}
+
+.hosted-day__header h2 {
+  margin: 12px 0 0;
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  line-height: 0.95;
+}
+
+.hosted-day__header p {
+  max-width: 60ch;
+  margin: 16px 0 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.hosted-day__meta {
+  text-align: right;
+}
+
+.hosted-timeline {
+  margin-top: 24px;
+}
+
 .timeline-month {
   display: grid;
   gap: 16px;
@@ -620,7 +718,9 @@ select {
   .hero__grid,
   .section-heading,
   .hero__metrics,
-  .surface-grid {
+  .surface-grid,
+  .hosted-highlight-grid,
+  .hosted-day__header {
     grid-template-columns: 1fr;
   }
 
@@ -650,5 +750,9 @@ select {
 
   .channel-grid {
     grid-template-columns: 1fr;
+  }
+
+  .hosted-day__meta {
+    text-align: left;
   }
 }

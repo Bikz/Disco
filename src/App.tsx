@@ -1,4 +1,5 @@
 import { ControlPlanePanel } from './components/cloud/ControlPlanePanel';
+import { HostedChangelogPage } from './components/cloud/HostedChangelogPage';
 import { ProductSurfaces } from './components/cloud/ProductSurfaces';
 import { UpdateCard } from './components/UpdateCard';
 import {
@@ -20,8 +21,15 @@ export default function App() {
     syncProject,
     writeback,
   } = useCloudProject();
+  const pathname =
+    typeof window === 'undefined' ? '/' : window.location.pathname;
+  const hostedPath = `/changelog/${feed.project.slug}`;
   const hostedModel = buildHostedSurfaceModel(feed);
   const widgetModel = buildWidgetSurfaceModel(feed);
+
+  if (pathname.startsWith('/changelog/')) {
+    return <HostedChangelogPage feed={feed} />;
+  }
 
   return (
     <main className="shell">
@@ -59,6 +67,7 @@ export default function App() {
           <ControlPlanePanel
             apiStatus={apiStatus}
             feed={feed}
+            hostedPath={hostedPath}
             latestDraft={latestDraft}
             mutating={mutating}
             onApproveLatestDraft={approveLatestDraft}
@@ -106,6 +115,7 @@ export default function App() {
       </section>
 
       <ProductSurfaces
+        hostedPath={hostedPath}
         hostedTitle={hostedModel.hero.title}
         project={project}
         writebackCommitSha={writeback?.commitSha}
