@@ -4,17 +4,18 @@ import { pathToFileURL } from 'node:url';
 
 import {
   bundleCommits,
-  collectCommits,
   DEFAULT_CONFIG,
   type DiscoConfig,
   type DiscoFeed,
   deliverWebhook,
+  detectRepoProviderFromUrl,
   enrichWithAI,
   getVisibilityRules,
   inferShippingIntensity,
   isCustomerVisible,
   mergeConfig,
   resolveConfiguredOutputPath,
+  resolveServerRepoProvider,
 } from '../src/core/server';
 
 export interface GenerateUpdatesOptions {
@@ -29,7 +30,15 @@ export async function generateUpdates(options: GenerateUpdatesOptions = {}) {
   const config = options.config ?? (await loadConfig());
   const visibilityRules = getVisibilityRules(config);
   const repoPath = resolveRepoPath(config);
-  const commits = await collectCommits(repoPath, config);
+  const provider = resolveServerRepoProvider(
+    config.repo?.provider ??
+      detectRepoProviderFromUrl(config.repo?.repositoryUrl),
+  );
+  const commits = await provider.listCommits(
+    repoPath,
+    getCollectionDays(config),
+    getCollectionMaxCount(config),
+  );
   const visibleCommits = commits.filter((commit) =>
     isCustomerVisible(commit, visibilityRules),
   );
@@ -140,6 +149,16 @@ function parseNumberFlag(flag: string) {
 
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+function getCollectionDays(config: DiscoConfig) {
+  return config.bundling?.days ?? 120;
+}
+
+function getCollectionMaxCount(config: DiscoConfig) {
+  const maxEntries = config.bundling?.maxEntries ?? 36;
+  const mode = config.bundling?.mode ?? 'deploy';
+  return maxEntries * (mode === 'deploy' ? 4 : 14);
 }
 
 function applyCliOverrides(

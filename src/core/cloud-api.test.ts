@@ -99,6 +99,26 @@ describe('cloud api', () => {
           method: 'POST',
         },
       );
+      const deployed = await requestJson(`${baseUrl}/api/deploy-events`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          type: 'deployment.succeeded',
+          createdAt: publishedAt,
+          payload: {
+            target: 'production',
+            deployment: {
+              id: 'dpl_test_1',
+              url: 'https://acme.vercel.app',
+              meta: {
+                githubCommitSha: feed.entries[0]?.sources[0]?.hash,
+              },
+            },
+          },
+        }),
+      });
       const project = await requestJson(`${baseUrl}/api/project`);
       const persistedState = await readFile(
         resolveCloudStatePath(workspace),
@@ -108,6 +128,16 @@ describe('cloud api', () => {
       assert.equal(approved.feed.project.publishedAt, publishedAt);
       assert.equal(approved.writeback?.publishedAt, publishedAt);
       assert.ok(approved.writeback?.commitSha);
+      assert.equal(deployed.feed.overview.shippedAccuracy, 'deploy-correlated');
+      const deployedEntry = deployed.feed.entries.find(
+        (entry) =>
+          entry.deploy?.commitHash === feed.entries[0]?.sources[0]?.hash,
+      );
+      assert.equal(deployedEntry?.deploy?.provider, 'vercel');
+      assert.equal(
+        deployedEntry?.deploy?.commitHash,
+        feed.entries[0]?.sources[0]?.hash,
+      );
       assert.equal(project.writeback?.commitSha, approved.writeback?.commitSha);
       assert.equal(
         runGit(workspace, ['branch', '--show-current']).trim(),

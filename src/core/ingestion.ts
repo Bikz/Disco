@@ -10,6 +10,14 @@ export async function collectCommits(
   const maxEntries = config.bundling?.maxEntries ?? 36;
   const mode = config.bundling?.mode ?? 'deploy';
   const maxCount = maxEntries * (mode === 'deploy' ? 4 : 14);
+  return collectCommitsInWindow(repoPath, days, maxCount);
+}
+
+export async function collectCommitsInWindow(
+  repoPath: string,
+  days: number,
+  maxCount: number,
+): Promise<RepoCommitRecord[]> {
   const format = '%H%x1f%s%x1f%an%x1f%aI%x1f%b%x1e';
 
   const result = spawnSync(

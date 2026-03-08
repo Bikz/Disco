@@ -11,6 +11,10 @@ import {
   ingestDeployEvent,
   syncCloudState,
 } from './cloud-store';
+import {
+  detectDeployProviderFromUrl,
+  resolveDeployProvider,
+} from './providers';
 import { persistCloudState } from './storage';
 import type {
   CloudState,
@@ -90,24 +94,29 @@ export function createDiscoCloudApiServer(
     }
 
     if (request.method === 'POST' && url.pathname === '/api/deploy-events') {
-      const payload = (await readJson(request)) as {
-        provider?: DeployProviderKind;
-        environment?: string;
-        commitHash?: string;
-        deployedAt?: string;
-        url?: string;
-      };
+      const payload = await readJson(request);
+      const providerKind = inferDeployProviderKind(payload, options.config);
+      const provider = resolveDeployProvider(providerKind);
+      const events = provider.normalizeWebhookPayload
+        ? await provider.normalizeWebhookPayload(payload)
+        : [];
 
-      state = ingestDeployEvent(state, {
-        provider: payload.provider ?? 'generic',
-        environment: payload.environment ?? 'production',
-        commitHash:
-          payload.commitHash ??
-          state.feed.entries[0]?.sources[0]?.hash ??
-          'unknown',
-        deployedAt: payload.deployedAt ?? now(),
-        url: payload.url,
-      });
+      if (events.length === 0) {
+        return sendJson(response, 400, {
+          error:
+            'Deploy payload could not be normalized into a production event with a commit SHA.',
+        });
+      }
+
+      for (const event of events) {
+        state = ingestDeployEvent(state, {
+          provider: event.provider,
+          environment: event.environment,
+          commitHash: event.commitHash,
+          deployedAt: event.deployedAt,
+          url: event.url,
+        });
+      }
       await persistState(state);
 
       return sendJson(response, 200, createCloudSnapshot(state));
@@ -144,4 +153,44 @@ function applyCorsHeaders(response: ServerResponse) {
   response.setHeader('access-control-allow-origin', '*');
   response.setHeader('access-control-allow-methods', 'GET,POST,OPTIONS');
   response.setHeader('access-control-allow-headers', 'content-type');
+}
+
+function inferDeployProviderKind(
+  payload: unknown,
+  config: DiscoConfig,
+): DeployProviderKind {
+  if (isRecord(payload) && typeof payload.provider === 'string') {
+    const provider = payload.provider.toLowerCase();
+    if (
+      provider === 'vercel' ||
+      provider === 'render' ||
+      provider === 'generic' ||
+      provider === 'none'
+    ) {
+      return provider;
+    }
+  }
+
+  if (isRecord(payload) && typeof payload.url === 'string') {
+    return detectDeployProviderFromUrl(payload.url);
+  }
+
+  if (isRecord(payload) && typeof payload.type === 'string') {
+    if (
+      payload.type.startsWith('deployment.') ||
+      payload.type.startsWith('deployment-')
+    ) {
+      return 'vercel';
+    }
+
+    if (payload.type.startsWith('deploy_')) {
+      return 'render';
+    }
+  }
+
+  return config.deploy?.provider ?? 'generic';
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
 }
