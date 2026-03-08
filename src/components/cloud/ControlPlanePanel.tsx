@@ -36,6 +36,13 @@ export function ControlPlanePanel(props: {
   const [heroSummary, setHeroSummary] = useState(
     props.hostedModel.hero.summary,
   );
+  const [accentTone, setAccentTone] = useState(
+    props.hostedModel.theme.accentTone,
+  );
+  const [surfaceTone, setSurfaceTone] = useState(
+    props.hostedModel.theme.surfaceTone,
+  );
+  const [density, setDensity] = useState(props.hostedModel.theme.density);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>(
     'idle',
   );
@@ -46,6 +53,9 @@ export function ControlPlanePanel(props: {
     setWordmark(props.hostedModel.branding.wordmark);
     setHeroTitle(props.hostedModel.hero.title);
     setHeroSummary(props.hostedModel.hero.summary);
+    setAccentTone(props.hostedModel.theme.accentTone);
+    setSurfaceTone(props.hostedModel.theme.surfaceTone);
+    setDensity(props.hostedModel.theme.density);
     setSaveState('idle');
   }, [props.hostedModel]);
 
@@ -166,6 +176,46 @@ export function ControlPlanePanel(props: {
               type="text"
               value={heroTitle}
             />
+          </label>
+          <label className="settings-form__field">
+            <span>Accent tone</span>
+            <select
+              onChange={(event) =>
+                setAccentTone(
+                  event.target.value as 'cyan' | 'lime' | 'peach' | 'rose',
+                )
+              }
+              value={accentTone}
+            >
+              <option value="cyan">Cyan</option>
+              <option value="lime">Lime</option>
+              <option value="peach">Peach</option>
+              <option value="rose">Rose</option>
+            </select>
+          </label>
+          <label className="settings-form__field">
+            <span>Surface tone</span>
+            <select
+              onChange={(event) =>
+                setSurfaceTone(event.target.value as 'glass' | 'ink')
+              }
+              value={surfaceTone}
+            >
+              <option value="glass">Glass</option>
+              <option value="ink">Ink</option>
+            </select>
+          </label>
+          <label className="settings-form__field">
+            <span>Density</span>
+            <select
+              onChange={(event) =>
+                setDensity(event.target.value as 'airy' | 'compact')
+              }
+              value={density}
+            >
+              <option value="airy">Airy</option>
+              <option value="compact">Compact</option>
+            </select>
           </label>
         </div>
         <label className="settings-form__field">
@@ -314,6 +364,11 @@ export function ControlPlanePanel(props: {
         },
         branding: {
           wordmark,
+        },
+        theme: {
+          accentTone,
+          surfaceTone,
+          density,
         },
       });
       setSaveState('saved');

@@ -58,6 +58,11 @@ describe('output', () => {
             wordmark: 'Acme Cloud',
             nameTreatment: 'logo-lockup',
           },
+          theme: {
+            accentTone: 'peach',
+            surfaceTone: 'ink',
+            density: 'compact',
+          },
         },
       },
     });
@@ -73,6 +78,9 @@ describe('output', () => {
       lastPublishedAt: '2026-03-08T12:31:00.000Z',
       heroOverrides: {
         title: 'What shipped in Acme',
+      },
+      themeOverrides: {
+        accentTone: 'rose',
       },
     };
 
@@ -90,5 +98,8 @@ describe('output', () => {
     assert.equal(surface.publishing.destinationLabel, 'Customer changelog');
     assert.equal(surface.publishing.customDomain, 'updates.acme.test');
     assert.equal(surface.publishing.subdomain, 'acme-updates');
+    assert.equal(surface.theme.accentTone, 'rose');
+    assert.equal(surface.theme.surfaceTone, 'ink');
+    assert.equal(surface.theme.density, 'compact');
   });
 });

@@ -74,6 +74,9 @@ describe('storage', () => {
             branding: {
               wordmark: 'Acme Launches',
             },
+            theme: {
+              accentTone: 'rose',
+            },
           },
         },
         null,
@@ -88,5 +91,6 @@ describe('storage', () => {
 
     assert.equal(hostedChannel?.customDomain, 'updates.acme.test');
     assert.equal(hostedChannel?.brandingOverrides?.wordmark, 'Acme Launches');
+    assert.equal(hostedChannel?.themeOverrides?.accentTone, 'rose');
   });
 });

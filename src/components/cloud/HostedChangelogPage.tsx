@@ -19,7 +19,9 @@ export function HostedChangelogPage(props: {
       : `/changelog/${props.feed.project.slug}`;
 
   return (
-    <main className="hosted-shell">
+    <main
+      className={`hosted-shell hosted-shell--accent-${props.hosted.theme.accentTone} hosted-shell--surface-${props.hosted.theme.surfaceTone} hosted-shell--density-${props.hosted.theme.density}`}
+    >
       <div className="background-orbit background-orbit--left" />
       <div className="background-orbit background-orbit--right" />
 

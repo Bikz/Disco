@@ -308,5 +308,26 @@ function coerceHostedSettingsPayload(
               : undefined,
         }
       : undefined,
+    theme: isRecord(payload.theme)
+      ? {
+          accentTone:
+            payload.theme.accentTone === 'cyan' ||
+            payload.theme.accentTone === 'lime' ||
+            payload.theme.accentTone === 'peach' ||
+            payload.theme.accentTone === 'rose'
+              ? payload.theme.accentTone
+              : undefined,
+          surfaceTone:
+            payload.theme.surfaceTone === 'glass' ||
+            payload.theme.surfaceTone === 'ink'
+              ? payload.theme.surfaceTone
+              : undefined,
+          density:
+            payload.theme.density === 'airy' ||
+            payload.theme.density === 'compact'
+              ? payload.theme.density
+              : undefined,
+        }
+      : undefined,
   };
 }

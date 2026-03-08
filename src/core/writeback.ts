@@ -75,6 +75,7 @@ export function createProjectSettingsDocument(
       subdomain: hostedChannel?.subdomain,
       hero: hostedChannel?.heroOverrides,
       branding: hostedChannel?.brandingOverrides,
+      theme: hostedChannel?.themeOverrides,
     },
   };
 }
@@ -111,6 +112,7 @@ export function applyProjectSettingsDocument(
           (subdomain ? `${subdomain}.disco.page` : channel.label),
         heroOverrides: document.hostedPage.hero,
         brandingOverrides: document.hostedPage.branding,
+        themeOverrides: document.hostedPage.theme,
       };
     }),
   };

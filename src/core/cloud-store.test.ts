@@ -221,6 +221,11 @@ describe('cloud-store', () => {
       branding: {
         wordmark: 'Acme Launches',
       },
+      theme: {
+        accentTone: 'lime',
+        surfaceTone: 'ink',
+        density: 'compact',
+      },
     });
     const hostedChannel = updated.project.channels.find(
       (channel) => channel.kind === 'hosted-page',
@@ -232,5 +237,8 @@ describe('cloud-store', () => {
     assert.equal(hostedChannel?.publishedUrl, 'https://release.acme.test');
     assert.equal(hostedChannel?.heroOverrides?.title, 'What shipped in Acme');
     assert.equal(hostedChannel?.brandingOverrides?.wordmark, 'Acme Launches');
+    assert.equal(hostedChannel?.themeOverrides?.accentTone, 'lime');
+    assert.equal(hostedChannel?.themeOverrides?.surfaceTone, 'ink');
+    assert.equal(hostedChannel?.themeOverrides?.density, 'compact');
   });
 });

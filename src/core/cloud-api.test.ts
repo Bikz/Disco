@@ -108,6 +108,11 @@ describe('cloud api', () => {
             branding: {
               wordmark: 'Acme Launches',
             },
+            theme: {
+              accentTone: 'peach',
+              surfaceTone: 'ink',
+              density: 'compact',
+            },
           }),
         },
       );
@@ -160,6 +165,9 @@ describe('cloud api', () => {
       );
       assert.equal(updatedHostedPage.hosted.hero.title, 'What shipped in Acme');
       assert.equal(updatedHostedPage.hosted.branding.wordmark, 'Acme Launches');
+      assert.equal(updatedHostedPage.hosted.theme.accentTone, 'peach');
+      assert.equal(updatedHostedPage.hosted.theme.surfaceTone, 'ink');
+      assert.equal(updatedHostedPage.hosted.theme.density, 'compact');
       assert.equal(deployed.feed.overview.shippedAccuracy, 'deploy-correlated');
       const deployedEntry = deployed.feed.entries.find(
         (entry) =>
@@ -181,6 +189,7 @@ describe('cloud api', () => {
       );
       assert.match(persistedState, /"lastWriteback"/);
       assert.match(persistedState, /updates\.acme\.test/);
+      assert.match(persistedProjectSettings, /"accentTone": "peach"/);
       assert.match(persistedProjectSettings, /Acme Launches/);
     } finally {
       await new Promise<void>((resolve, reject) =>

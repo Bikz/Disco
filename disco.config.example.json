@@ -56,6 +56,11 @@
         "logoAlt": "Your Product logo",
         "wordmark": "Your Product",
         "nameTreatment": "logo-lockup"
+      },
+      "theme": {
+        "accentTone": "peach",
+        "surfaceTone": "ink",
+        "density": "compact"
       }
     },
     "embed": {

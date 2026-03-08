@@ -322,7 +322,8 @@ select {
 }
 
 .settings-form__field input,
-.settings-form__field textarea {
+.settings-form__field textarea,
+.settings-form__field select {
   width: 100%;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 14px;
@@ -335,6 +336,10 @@ select {
 .settings-form__field input::placeholder,
 .settings-form__field textarea::placeholder {
   color: rgba(189, 183, 170, 0.7);
+}
+
+.settings-form__field select option {
+  color: #0a0b0f;
 }
 
 .settings-form__actions {
@@ -718,10 +723,39 @@ select {
 }
 
 .hosted-shell {
+  --hosted-accent: var(--cyan);
+  --hosted-accent-soft: rgba(123, 247, 240, 0.16);
+  --hosted-panel-bg: rgba(255, 255, 255, 0.05);
+  --hosted-panel-border: rgba(255, 255, 255, 0.08);
+  --hosted-density-space: 1;
   position: relative;
   overflow: hidden;
   min-height: 100vh;
   padding: 32px 24px 72px;
+}
+
+.hosted-shell--accent-lime {
+  --hosted-accent: var(--lime);
+  --hosted-accent-soft: rgba(217, 255, 113, 0.16);
+}
+
+.hosted-shell--accent-peach {
+  --hosted-accent: var(--peach);
+  --hosted-accent-soft: rgba(255, 182, 141, 0.16);
+}
+
+.hosted-shell--accent-rose {
+  --hosted-accent: var(--rose);
+  --hosted-accent-soft: rgba(255, 122, 143, 0.16);
+}
+
+.hosted-shell--surface-ink {
+  --hosted-panel-bg: rgba(10, 12, 18, 0.82);
+  --hosted-panel-border: rgba(255, 255, 255, 0.12);
+}
+
+.hosted-shell--density-compact {
+  --hosted-density-space: 0.8;
 }
 
 .hosted-hero {
@@ -733,13 +767,14 @@ select {
   justify-content: space-between;
   gap: 20px;
   align-items: center;
-  margin-top: 22px;
-  padding: 18px 20px;
+  margin-top: calc(22px * var(--hosted-density-space));
+  padding: calc(18px * var(--hosted-density-space))
+    calc(20px * var(--hosted-density-space));
   border-radius: 26px;
   background:
-    linear-gradient(155deg, rgba(217, 255, 113, 0.08), transparent 34%),
-    rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+    linear-gradient(155deg, var(--hosted-accent-soft), transparent 34%),
+    var(--hosted-panel-bg);
+  border: 1px solid var(--hosted-panel-border);
 }
 
 .hosted-hero h1 {
@@ -767,10 +802,10 @@ select {
 
 .hosted-highlight-card,
 .hosted-day__meta {
-  padding: 18px;
+  padding: calc(18px * var(--hosted-density-space));
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--hosted-panel-bg);
+  border: 1px solid var(--hosted-panel-border);
   backdrop-filter: blur(20px);
 }
 
@@ -788,7 +823,7 @@ select {
 }
 
 .hosted-day {
-  margin-top: 56px;
+  margin-top: calc(56px * var(--hosted-density-space));
 }
 
 .hosted-day__header {
@@ -806,7 +841,7 @@ select {
 
 .hosted-day__header p {
   max-width: 60ch;
-  margin: 16px 0 0;
+  margin: calc(16px * var(--hosted-density-space)) 0 0;
   color: var(--muted);
   line-height: 1.6;
 }
@@ -816,7 +851,22 @@ select {
 }
 
 .hosted-timeline {
-  margin-top: 24px;
+  margin-top: calc(24px * var(--hosted-density-space));
+}
+
+.hosted-shell .page-header__eyebrow,
+.hosted-shell .timeline-label,
+.hosted-shell .source-link {
+  color: var(--hosted-accent);
+}
+
+.hosted-shell .hosted-logo-badge {
+  box-shadow: inset 0 0 0 1px var(--hosted-accent-soft);
+}
+
+.hosted-shell .hosted-highlight-card strong,
+.hosted-shell .hosted-day__meta strong {
+  color: var(--hosted-accent);
 }
 
 .timeline-month {

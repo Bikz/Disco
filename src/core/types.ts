@@ -10,6 +10,9 @@ export type HostedPageNameTreatment =
   | 'product-name'
   | 'wordmark'
   | 'logo-lockup';
+export type HostedPageAccentTone = 'cyan' | 'lime' | 'peach' | 'rose';
+export type HostedPageSurfaceTone = 'glass' | 'ink';
+export type HostedPageDensity = 'airy' | 'compact';
 export type OutputChannelKind =
   | 'hosted-page'
   | 'embed-feed'
@@ -127,12 +130,19 @@ export interface DiscoHostedPageBrandingConfig {
   nameTreatment?: HostedPageNameTreatment;
 }
 
+export interface DiscoHostedPageThemeConfig {
+  accentTone?: HostedPageAccentTone;
+  surfaceTone?: HostedPageSurfaceTone;
+  density?: HostedPageDensity;
+}
+
 export interface DiscoHostedPageConfig {
   enabled?: boolean;
   subdomain?: string;
   customDomain?: string;
   hero?: DiscoHostedPageHeroConfig;
   branding?: DiscoHostedPageBrandingConfig;
+  theme?: DiscoHostedPageThemeConfig;
 }
 
 export interface DiscoOutputConfig {
@@ -358,6 +368,7 @@ export interface ProjectOutputChannel {
   customDomain?: string;
   heroOverrides?: DiscoHostedPageHeroConfig;
   brandingOverrides?: DiscoHostedPageBrandingConfig;
+  themeOverrides?: DiscoHostedPageThemeConfig;
 }
 
 export interface HostedPageSettingsUpdate {
@@ -365,6 +376,7 @@ export interface HostedPageSettingsUpdate {
   subdomain?: string;
   hero?: DiscoHostedPageHeroConfig;
   branding?: DiscoHostedPageBrandingConfig;
+  theme?: DiscoHostedPageThemeConfig;
 }
 
 export interface CloudProject {

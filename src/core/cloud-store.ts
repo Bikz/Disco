@@ -242,6 +242,10 @@ export function updateHostedPageSettings(
           ...(channel.brandingOverrides ?? {}),
           ...(settings.branding ?? {}),
         };
+        const themeOverrides = {
+          ...(channel.themeOverrides ?? {}),
+          ...(settings.theme ?? {}),
+        };
 
         return {
           ...channel,
@@ -257,6 +261,7 @@ export function updateHostedPageSettings(
             (subdomain ? `${subdomain}.disco.page` : channel.label),
           heroOverrides,
           brandingOverrides,
+          themeOverrides,
         };
       }),
     },

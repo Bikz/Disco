@@ -2,7 +2,10 @@ import type {
   DiscoConfig,
   DiscoEntry,
   DiscoFeed,
+  HostedPageAccentTone,
+  HostedPageDensity,
   HostedPageNameTreatment,
+  HostedPageSurfaceTone,
   ProjectOutputChannel,
   WebhookFormat,
 } from './types';
@@ -33,6 +36,11 @@ export interface HostedSurfaceModel {
     publishedUrl?: string;
     customDomain?: string;
     subdomain?: string;
+  };
+  theme: {
+    accentTone: HostedPageAccentTone;
+    surfaceTone: HostedPageSurfaceTone;
+    density: HostedPageDensity;
   };
 }
 
@@ -128,6 +136,7 @@ export function buildHostedSurfaceModel(
   const hostedPage = config?.outputs?.hostedPage;
   const heroOverrides = channel?.heroOverrides;
   const brandingOverrides = channel?.brandingOverrides;
+  const themeOverrides = channel?.themeOverrides;
   const title =
     heroOverrides?.title ??
     hostedPage?.hero?.title ??
@@ -193,6 +202,15 @@ export function buildHostedSurfaceModel(
       publishedUrl,
       customDomain,
       subdomain,
+    },
+    theme: {
+      accentTone:
+        themeOverrides?.accentTone ?? hostedPage?.theme?.accentTone ?? 'cyan',
+      surfaceTone:
+        themeOverrides?.surfaceTone ??
+        hostedPage?.theme?.surfaceTone ??
+        'glass',
+      density: themeOverrides?.density ?? hostedPage?.theme?.density ?? 'airy',
     },
   };
 }

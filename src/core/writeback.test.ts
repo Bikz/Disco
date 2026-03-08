@@ -7,7 +7,7 @@ import { describe, test } from 'node:test';
 
 import { mergeConfig } from './config';
 import { bundleCommits } from './generation';
-import type { DiscoFeed, RepoCommitRecord } from './types';
+import type { CloudProject, DiscoFeed, RepoCommitRecord } from './types';
 import {
   buildFeedFromApprovedEntries,
   commitWriteback,
@@ -94,7 +94,7 @@ describe('writeback', () => {
       ],
     );
     const feed = buildFeedFromApprovedEntries(approved, seedFeed);
-    const project = {
+    const project: CloudProject = {
       id: 'proj_1',
       name: 'Acme',
       slug: 'acme',
@@ -126,6 +126,11 @@ describe('writeback', () => {
           },
           brandingOverrides: {
             wordmark: 'Acme Launches',
+          },
+          themeOverrides: {
+            accentTone: 'lime',
+            surfaceTone: 'ink',
+            density: 'compact',
           },
         },
       ],
@@ -193,6 +198,12 @@ describe('writeback', () => {
     assert.equal(
       runGit(cwd, ['show', 'HEAD:output/disco.project.json']).includes(
         '"customDomain": "updates.acme.test"',
+      ),
+      true,
+    );
+    assert.equal(
+      runGit(cwd, ['show', 'HEAD:output/disco.project.json']).includes(
+        '"accentTone": "lime"',
       ),
       true,
     );
