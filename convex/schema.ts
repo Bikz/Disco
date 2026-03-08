@@ -2,6 +2,11 @@ import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
 
 export default defineSchema({
+  cloudSnapshots: defineTable({
+    key: v.string(),
+    state: v.any(),
+    updatedAt: v.string(),
+  }).index('by_key', ['key']),
   users: defineTable({
     authSubject: v.optional(v.string()),
     email: v.string(),

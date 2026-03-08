@@ -95,9 +95,9 @@ open http://localhost:5173/changelog/<your-project-slug>
 
 The local app now includes both the Disco Cloud control plane and a public hosted changelog route powered by the same approved feed data.
 
-## Convex Foundation
+## Convex Backend
 
-Disco Cloud is now scaffolded for a full Convex backend.
+Disco Cloud now supports a real Convex-backed collaboration state layer.
 
 Install and run the Convex side locally:
 
@@ -121,9 +121,11 @@ export CONVEX_OIDC_APPLICATION_ID="<your-google-client-id>"
 What ships in this slice:
 
 - `convex/schema.ts` models users, workspaces, memberships, projects, drafts, channels, subscribers, analytics, and delivery logs
+- `convex/cloud.ts` exposes the first live Convex query/mutation surface for Disco Cloud snapshots, review flows, subscribers, analytics, setup state, and channel publishing metadata
 - `convex/auth.config.ts` gives Disco a Convex auth-provider entry point
 - the React app now mounts a Convex provider when `VITE_CONVEX_URL` is configured
-- the existing local API remains the active data path until Convex queries and mutations replace it incrementally
+- the app reads and mutates Disco Cloud state through Convex when `VITE_CONVEX_URL` is configured
+- the local Disco API is still used for Git/writeback side effects like draft approval and hosted settings commits, so the Git-backed source of truth remains intact while the Cloud state moves to Convex
 
 ## Configuration
 

@@ -5,10 +5,10 @@ import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import { createCloudProject } from './cloud';
+import { createCloudState } from './cloud-state';
 import { mergeConfig } from './config';
 import { loadCloudState, persistCloudState } from './storage';
 import type { DiscoFeed } from './types';
-import { createCloudState } from './writeback';
 
 const baseFeed: DiscoFeed = {
   project: {

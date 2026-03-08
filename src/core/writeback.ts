@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { createApprovedEntriesDocument } from './cloud-state';
 import {
   resolveApprovedEntriesPath,
   resolveApprovedEntriesYamlPath,
@@ -14,7 +15,6 @@ import type {
   ApprovedDiscoEntry,
   ApprovedEntriesDocument,
   CloudProject,
-  CloudState,
   DiscoConfig,
   DiscoEntry,
   DiscoFeed,
@@ -22,37 +22,7 @@ import type {
   WritebackResult,
 } from './types';
 
-export function createApprovedEntriesDocument(
-  feed: DiscoFeed,
-): ApprovedEntriesDocument {
-  return {
-    version: 1,
-    project: {
-      name: feed.project.name,
-      slug: feed.project.slug,
-      targetRepo: feed.project.targetRepo,
-    },
-    updatedAt: feed.project.publishedAt ?? feed.project.generatedAt,
-    entries: [],
-  };
-}
-
-export function createCloudState(
-  feed: DiscoFeed,
-  project: CloudProject,
-  approvedEntries = createApprovedEntriesDocument(feed),
-): CloudState {
-  return {
-    feed,
-    project,
-    approvedEntries,
-    analyticsEvents: [],
-    metadata: {
-      stateVersion: 1,
-      lastPublishAt: feed.project.publishedAt,
-    },
-  };
-}
+export { createApprovedEntriesDocument, createCloudState } from './cloud-state';
 
 export function createProjectSettingsDocument(
   feed: DiscoFeed,

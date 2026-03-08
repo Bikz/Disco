@@ -1,4 +1,5 @@
 import { createCloudProject, getReviewDecisionIdForDraft } from './cloud';
+import { createApprovedEntriesDocument } from './cloud-state';
 import { buildHostedSurfaceModel, buildWidgetSurfaceModel } from './output';
 import type {
   AnalyticsSummary,
@@ -18,7 +19,6 @@ import type {
   ProjectOutputChannel,
   WritebackResult,
 } from './types';
-import { createApprovedEntriesDocument } from './writeback';
 
 export interface CloudSnapshot {
   feed: DiscoFeed;

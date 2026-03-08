@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { createCloudProject } from './cloud';
+import { createApprovedEntriesDocument, createCloudState } from './cloud-state';
 import type {
   CloudState,
   DiscoConfig,
@@ -10,8 +11,6 @@ import type {
 } from './types';
 import {
   applyProjectSettingsDocument,
-  createApprovedEntriesDocument,
-  createCloudState,
   readProjectSettingsDocument,
 } from './writeback';
 
