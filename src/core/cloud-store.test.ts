@@ -381,6 +381,40 @@ describe('cloud-store', () => {
     );
   });
 
+  test('re-activates an unsubscribed subscriber when they subscribe again', () => {
+    const { state } = createTestState();
+    const unsubscribedState = {
+      ...state,
+      project: {
+        ...state.project,
+        subscribers: [
+          {
+            id: 'sub_existing',
+            email: 'returning@acme.test',
+            source: 'hosted-page' as const,
+            status: 'unsubscribed' as const,
+            createdAt: '2026-03-07T10:00:00.000Z',
+          },
+        ],
+      },
+    };
+
+    const nextState = subscribeToProject(unsubscribedState, 'returning@acme.test');
+    const subscriber = nextState.project.subscribers[0];
+    const hostedChannel = nextState.project.channels.find(
+      (channel) => channel.kind === 'hosted-page',
+    );
+    const emailChannel = nextState.project.channels.find(
+      (channel) => channel.kind === 'email-digest',
+    );
+
+    assert.equal(nextState.project.subscribers.length, 1);
+    assert.equal(subscriber?.status, 'active');
+    assert.equal(subscriber?.confirmedAt !== undefined, true);
+    assert.equal(hostedChannel?.subscriberCount, 1);
+    assert.equal(emailChannel?.subscriberCount, 1);
+  });
+
   test('publishes a single channel and updates published entry surfaces', () => {
     let { state } = createTestState();
     state = createGeneratedDraft(state);
@@ -404,6 +438,34 @@ describe('cloud-store', () => {
       true,
     );
     assert.equal(nextState.feed.project.publishedAt, publishedAt);
+  });
+
+  test('approveDraft updates live channel delivery summaries for current publish state', () => {
+    let { state } = createTestState();
+    state = subscribeToProject(state, 'team@acme.test');
+    state = createGeneratedDraft(state);
+    const latestDraft = state.project.drafts[0];
+
+    assert.ok(latestDraft);
+    const nextState = approveDraft(state, latestDraft.id);
+    const hostedChannel = nextState.project.channels.find(
+      (channel) => channel.kind === 'hosted-page',
+    );
+    const slackChannel = nextState.project.channels.find(
+      (channel) => channel.kind === 'slack',
+    );
+
+    assert.match(hostedChannel?.deliverySummary ?? '', /changelog entries are live/i);
+    assert.match(hostedChannel?.deliverySummary ?? '', /1 followers? are subscribed/i);
+    assert.match(slackChannel?.deliverySummary ?? '', /delivered to slack/i);
+    assert.equal(
+      hostedChannel?.lastPublishedAt,
+      nextState.feed.project.publishedAt,
+    );
+    assert.equal(
+      slackChannel?.lastPublishedAt,
+      nextState.feed.project.publishedAt,
+    );
   });
 
   test('updates draft copy before approval', () => {
@@ -439,4 +501,28 @@ describe('cloud-store', () => {
     assert.equal(updatedDraft?.history?.[0]?.kind, 'generated');
     assert.equal(updatedDraft?.history?.at(-1)?.kind, 'edited');
   });
+
+  test.todo(
+    'assigns configured reviewers to generated drafts and blocks approval until an assignee approves',
+  );
+
+  test.todo(
+    'records change requests on a draft, keeps it unpublished, and preserves the latest requested changes summary',
+  );
+
+  test.todo(
+    'tracks per-channel delivery logs with retry state transitions without changing published entry channel coverage',
+  );
+
+  test.todo(
+    'unsubscribes a subscriber, removes them from active channel counts, and preserves their audit history',
+  );
+
+  test.todo(
+    'aggregates analytics event summaries for hosted page visits, subscriptions, and channel deliveries',
+  );
+
+  test.todo(
+    'computes project setup readiness from repository, deploy, review, publish, and subscriber capture prerequisites',
+  );
 });

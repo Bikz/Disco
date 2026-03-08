@@ -279,6 +279,22 @@ describe('cloud api', () => {
       );
     }
   });
+
+  test.todo(
+    'supports reviewer assignment and changes-request workflows over HTTP before a draft can be approved',
+  );
+
+  test.todo(
+    'returns channel delivery logs with retry metadata after a publish attempt fails and is retried',
+  );
+
+  test.todo(
+    'accepts subscriber unsubscribe requests and reflects active audience counts in the hosted snapshot',
+  );
+
+  test.todo(
+    'returns analytics event summaries and project setup readiness in the project snapshot payload',
+  );
 });
 
 async function initRepo(
