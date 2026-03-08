@@ -82,6 +82,8 @@ export const DEFAULT_CONFIG: DiscoConfig = {
   },
   outputs: {
     feedPath: 'src/data/generated-updates.json',
+    entriesPath: 'disco.entries.json',
+    entriesYamlPath: 'disco.entries.yaml',
     hostedPage: {
       enabled: true,
     },
@@ -99,7 +101,7 @@ export const DEFAULT_CONFIG: DiscoConfig = {
   review: {
     mode: 'app-writeback',
     writebackBranch: 'disco/published-changelog',
-    writebackStrategy: 'pull-request',
+    writebackStrategy: 'commit',
     autoPublishOnApproval: true,
     reviewers: [],
   },
@@ -179,6 +181,30 @@ export function resolveConfiguredOutputPath(
     config.outputs?.feedPath ??
       DEFAULT_CONFIG.outputs?.feedPath ??
       'src/data/generated-updates.json',
+  );
+}
+
+export function resolveApprovedEntriesPath(
+  config: DiscoConfig,
+  cwd = process.cwd(),
+) {
+  return path.resolve(
+    cwd,
+    config.outputs?.entriesPath ??
+      DEFAULT_CONFIG.outputs?.entriesPath ??
+      'disco.entries.json',
+  );
+}
+
+export function resolveApprovedEntriesYamlPath(
+  config: DiscoConfig,
+  cwd = process.cwd(),
+) {
+  return path.resolve(
+    cwd,
+    config.outputs?.entriesYamlPath ??
+      DEFAULT_CONFIG.outputs?.entriesYamlPath ??
+      'disco.entries.yaml',
   );
 }
 

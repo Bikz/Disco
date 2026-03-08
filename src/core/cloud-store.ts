@@ -1,28 +1,30 @@
 import { buildHostedSurfaceModel, buildWidgetSurfaceModel } from './output';
 import type {
+  ApprovedEntriesDocument,
   CloudProject,
-  DeployEvent,
+  CloudState,
   DiscoFeed,
   DraftChangelogBatch,
   OutputChannelKind,
+  WritebackResult,
 } from './types';
+import { createApprovedEntriesDocument } from './writeback';
 
 export interface CloudSnapshot {
   feed: DiscoFeed;
   project: CloudProject;
+  approvedEntries: ApprovedEntriesDocument;
+  writeback?: WritebackResult;
   hosted: ReturnType<typeof buildHostedSurfaceModel>;
   widget: ReturnType<typeof buildWidgetSurfaceModel>;
-}
-
-export interface CloudState {
-  feed: DiscoFeed;
-  project: CloudProject;
 }
 
 export function createCloudSnapshot(state: CloudState): CloudSnapshot {
   return {
     feed: state.feed,
     project: state.project,
+    approvedEntries: state.approvedEntries,
+    writeback: state.lastWriteback,
     hosted: buildHostedSurfaceModel(state.feed),
     widget: buildWidgetSurfaceModel(state.feed),
   };
@@ -122,12 +124,24 @@ export function approveDraft(state: CloudState, draftId: string): CloudState {
           : decision,
       ),
     },
+    approvedEntries: state.approvedEntries,
+    lastWriteback: state.lastWriteback,
+    metadata: {
+      ...state.metadata,
+      lastPublishAt: new Date().toISOString(),
+    },
   };
 }
 
 export function ingestDeployEvent(
   state: CloudState,
-  event: Omit<DeployEvent, 'id' | 'status'>,
+  event: {
+    provider: CloudProject['environments'][number]['provider'];
+    environment: string;
+    commitHash: string;
+    deployedAt: string;
+    url?: string;
+  },
 ): CloudState {
   return {
     feed: {
@@ -161,6 +175,24 @@ export function ingestDeployEvent(
             }
           : environment,
       ),
+    },
+    approvedEntries: state.approvedEntries,
+    lastWriteback: state.lastWriteback,
+    metadata: state.metadata,
+  };
+}
+
+export function seedCloudStateFromFeed(
+  feed: DiscoFeed,
+  project: CloudProject,
+): CloudState {
+  return {
+    feed,
+    project,
+    approvedEntries: createApprovedEntriesDocument(feed),
+    metadata: {
+      stateVersion: 1,
+      lastPublishAt: feed.project.publishedAt,
     },
   };
 }

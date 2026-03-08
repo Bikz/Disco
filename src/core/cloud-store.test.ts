@@ -4,10 +4,10 @@ import { describe, test } from 'node:test';
 import { createCloudProject } from './cloud';
 import {
   approveDraft,
-  type CloudState,
   createCloudSnapshot,
   createGeneratedDraft,
   ingestDeployEvent,
+  seedCloudStateFromFeed,
 } from './cloud-store';
 import { mergeConfig } from './config';
 import { bundleCommits } from './generation';
@@ -56,10 +56,7 @@ describe('cloud-store', () => {
       entries: bundleCommits([commit], config),
     };
 
-    let state: CloudState = {
-      feed,
-      project: createCloudProject(feed),
-    };
+    let state = seedCloudStateFromFeed(feed, createCloudProject(feed));
 
     state = createGeneratedDraft(state);
     assert.ok(state.project.drafts.length > 0);

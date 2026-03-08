@@ -40,6 +40,7 @@
   "outputs": {
     "feedPath": "src/data/generated-updates.json",
     "entriesPath": "disco.entries.json",
+    "entriesYamlPath": "disco.entries.yaml",
     "hostedPage": {
       "enabled": true,
       "subdomain": "your-product"
@@ -58,7 +59,7 @@
   "review": {
     "mode": "app-writeback",
     "writebackBranch": "disco/published-changelog",
-    "writebackStrategy": "pull-request",
+    "writebackStrategy": "commit",
     "autoPublishOnApproval": true,
     "reviewers": ["product-marketing", "engineering"]
   }

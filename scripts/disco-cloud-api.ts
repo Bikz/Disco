@@ -6,18 +6,31 @@ import {
 import type { DeployProviderKind } from '../src/core';
 import {
   approveDraft,
+  buildFeedFromApprovedEntries,
   type CloudState,
+  commitWriteback,
   createCloudSnapshot,
   createGeneratedDraft,
+  ensureCleanWriteback,
+  ensureWritebackBranch,
   ingestDeployEvent,
+  loadCloudState,
+  loadDiscoConfig,
+  mergeApprovedEntries,
+  persistCloudState,
+  readApprovedEntriesDocument,
+  resolveApprovedEntriesPath,
+  resolveApprovedEntriesYamlPath,
+  resolveConfiguredOutputPath,
+  seedCloudStateFromFeed,
+  toApprovedEntry,
+  writeApprovedArtifacts,
 } from '../src/core';
 import { createCloudProject } from '../src/core/cloud';
 import { discoFeed } from '../src/data/disco-cloud';
 
-let state: CloudState = {
-  feed: discoFeed,
-  project: createCloudProject(discoFeed),
-};
+const config = await loadDiscoConfig();
+let state: CloudState = await loadCloudState(discoFeed);
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', 'http://localhost:8787');
@@ -34,22 +47,90 @@ const server = createServer(async (request, response) => {
   }
 
   if (request.method === 'POST' && url.pathname === '/api/projects/sync') {
-    state = {
-      feed: discoFeed,
-      project: createCloudProject(discoFeed),
-    };
+    state = seedCloudStateFromFeed(discoFeed, createCloudProject(discoFeed));
+    await persistCloudState(state);
     return sendJson(response, 200, createCloudSnapshot(state));
   }
 
   if (request.method === 'POST' && url.pathname === '/api/drafts/generate') {
     state = createGeneratedDraft(state);
+    await persistCloudState(state);
     return sendJson(response, 200, createCloudSnapshot(state));
   }
 
   if (request.method === 'POST' && url.pathname.startsWith('/api/drafts/')) {
     const [, , , draftId, action] = url.pathname.split('/');
     if (action === 'approve' && draftId) {
-      state = approveDraft(state, draftId);
+      const repoRoot = process.cwd();
+      const managedPaths = [
+        resolveConfiguredOutputPath(config, repoRoot),
+        resolveApprovedEntriesPath(config, repoRoot),
+        resolveApprovedEntriesYamlPath(config, repoRoot),
+      ];
+      ensureCleanWriteback(repoRoot, managedPaths);
+      ensureWritebackBranch(config, repoRoot);
+
+      const draft = state.project.drafts.find(
+        (candidate) => candidate.id === draftId,
+      );
+      if (!draft) {
+        return sendJson(response, 404, {
+          error: `Draft ${draftId} not found.`,
+        });
+      }
+
+      const publishedAt = new Date().toISOString();
+      const approvedEntries = draft.entries.map((entry) =>
+        toApprovedEntry(state.feed, draftId, entry, publishedAt),
+      );
+      const currentDocument = await readApprovedEntriesDocument(
+        config,
+        state.feed,
+        repoRoot,
+      );
+      const nextDocument = mergeApprovedEntries(
+        currentDocument,
+        approvedEntries,
+      );
+      const nextFeed = buildFeedFromApprovedEntries(nextDocument, state.feed);
+
+      const writtenPaths = await writeApprovedArtifacts(
+        config,
+        nextDocument,
+        nextFeed,
+        repoRoot,
+      );
+      const writeback = commitWriteback(
+        config,
+        repoRoot,
+        writtenPaths,
+        publishedAt,
+      );
+
+      state = approveDraft(
+        {
+          ...state,
+          feed: nextFeed,
+          approvedEntries: nextDocument,
+        },
+        draftId,
+      );
+      state = {
+        ...state,
+        feed: {
+          ...state.feed,
+          project: {
+            ...state.feed.project,
+            publishedAt,
+          },
+        },
+        lastWriteback: writeback,
+        metadata: {
+          ...state.metadata,
+          lastPublishAt: publishedAt,
+        },
+      };
+      await persistCloudState(state);
       return sendJson(response, 200, createCloudSnapshot(state));
     }
   }
@@ -73,6 +154,7 @@ const server = createServer(async (request, response) => {
       deployedAt: payload.deployedAt ?? new Date().toISOString(),
       url: payload.url,
     });
+    await persistCloudState(state);
 
     return sendJson(response, 200, createCloudSnapshot(state));
   }

@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, test } from 'node:test';
+
+import { mergeConfig } from './config';
+import { bundleCommits } from './generation';
+import type { DiscoFeed, RepoCommitRecord } from './types';
+import {
+  buildFeedFromApprovedEntries,
+  commitWriteback,
+  createApprovedEntriesDocument,
+  ensureCleanWriteback,
+  ensureWritebackBranch,
+  mergeApprovedEntries,
+  toApprovedEntry,
+  writeApprovedArtifacts,
+} from './writeback';
+
+const baseCommit: RepoCommitRecord = {
+  hash: 'writeback123456',
+  subject: 'feat: launch changelog approvals',
+  body: '',
+  author: 'Disco',
+  committedAt: '2026-03-08T16:00:00.000Z',
+  files: ['src/app/changelog/page.tsx'],
+  type: 'feat',
+  scope: null,
+};
+
+describe('writeback', () => {
+  test('writes canonical entries artifacts and commits them on the writeback branch', async () => {
+    const cwd = await mkdtemp(path.join(tmpdir(), 'disco-writeback-'));
+    runGit(cwd, ['init']);
+    runGit(cwd, ['config', 'user.email', 'disco@example.com']);
+    runGit(cwd, ['config', 'user.name', 'Disco']);
+    await writeFile(path.join(cwd, 'README.md'), '# Disco test\n');
+    runGit(cwd, ['add', 'README.md']);
+    runGit(cwd, ['commit', '-m', 'Initial commit']);
+
+    const config = mergeConfig({
+      productName: 'Acme',
+      repoPath: '../acme',
+      outputs: {
+        feedPath: 'output/changelog-feed.json',
+        entriesPath: 'output/disco.entries.json',
+        entriesYamlPath: 'output/disco.entries.yaml',
+      },
+      review: {
+        writebackBranch: 'disco/published-changelog',
+        writebackStrategy: 'commit',
+      },
+    });
+
+    const seedFeed: DiscoFeed = {
+      project: {
+        name: 'Acme',
+        slug: 'acme',
+        targetRepo: '../acme',
+        generatedAt: new Date().toISOString(),
+        publishedAt: new Date().toISOString(),
+        sourceOfTruth: 'git',
+        reviewMode: 'app-writeback',
+      },
+      overview: {
+        entries: 1,
+        commitsConsidered: 1,
+        customerVisibleCommits: 1,
+        shippingIntensity: 'quiet',
+        mode: 'deploy',
+        shippedAccuracy: 'git-inferred',
+      },
+      entries: bundleCommits([baseCommit], config),
+    };
+
+    const approved = mergeApprovedEntries(
+      createApprovedEntriesDocument(seedFeed),
+      [
+        toApprovedEntry(
+          seedFeed,
+          'draft_1',
+          seedFeed.entries[0],
+          new Date().toISOString(),
+        ),
+      ],
+    );
+    const feed = buildFeedFromApprovedEntries(approved, seedFeed);
+    const managedPaths = [
+      path.join(cwd, 'output/changelog-feed.json'),
+      path.join(cwd, 'output/disco.entries.json'),
+      path.join(cwd, 'output/disco.entries.yaml'),
+    ];
+
+    ensureCleanWriteback(cwd, managedPaths);
+    ensureWritebackBranch(config, cwd);
+    const writtenPaths = await writeApprovedArtifacts(
+      config,
+      approved,
+      feed,
+      cwd,
+    );
+    const result = commitWriteback(
+      config,
+      cwd,
+      writtenPaths,
+      approved.updatedAt,
+    );
+
+    assert.equal(result.branch, 'disco/published-changelog');
+    assert.ok(result.commitSha);
+    assert.equal(
+      runGit(cwd, ['branch', '--show-current']).trim(),
+      'disco/published-changelog',
+    );
+    assert.equal(
+      runGit(cwd, ['show', '--stat', '--oneline', 'HEAD']).includes(
+        'output/disco.entries.json',
+      ),
+      true,
+    );
+  });
+});
+
+function runGit(cwd: string, args: string[]) {
+  const result = spawnSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+  });
+
+  if (result.status !== 0) {
+    throw new Error(result.stderr || `git ${args.join(' ')} failed`);
+  }
+
+  return result.stdout;
+}

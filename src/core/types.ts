@@ -128,6 +128,7 @@ export interface DiscoOutputConfig {
   };
   feedPath?: string;
   entriesPath?: string;
+  entriesYamlPath?: string;
 }
 
 export interface DiscoReviewConfig {
@@ -256,6 +257,43 @@ export interface PublishedChangelogEntry {
   channelKinds: OutputChannelKind[];
 }
 
+export interface ApprovedDiscoEntry {
+  id: string;
+  projectSlug: string;
+  projectName: string;
+  approvedAt: string;
+  approvedFromDraftId: string;
+  title: string;
+  summary: string;
+  shippedAt: string;
+  kind: DiscoEntryKind;
+  themes: string[];
+  highlights: DiscoHighlight[];
+  dayTitle?: string;
+  dayDescription?: string;
+  sources: DiscoSourceCommit[];
+  deploy?: DiscoEntryDeploy;
+  links?: DiscoEntryLinks;
+}
+
+export interface ApprovedEntriesDocument {
+  version: 1;
+  project: {
+    name: string;
+    slug: string;
+    targetRepo: string;
+  };
+  updatedAt: string;
+  entries: ApprovedDiscoEntry[];
+}
+
+export interface WritebackResult {
+  branch: string;
+  commitSha?: string;
+  writtenPaths: string[];
+  publishedAt: string;
+}
+
 export interface ReviewDecision {
   id: string;
   reviewer: string;
@@ -287,4 +325,17 @@ export interface CloudProject {
   publishedEntries: PublishedChangelogEntry[];
   reviewQueue: ReviewDecision[];
   overrideRules: OverrideRule[];
+}
+
+export interface CloudStateMetadata {
+  lastPublishAt?: string;
+  stateVersion: 1;
+}
+
+export interface CloudState {
+  feed: DiscoFeed;
+  project: CloudProject;
+  approvedEntries: ApprovedEntriesDocument;
+  lastWriteback?: WritebackResult;
+  metadata: CloudStateMetadata;
 }

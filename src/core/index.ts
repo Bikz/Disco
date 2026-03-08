@@ -8,4 +8,6 @@ export * from './ingestion';
 export * from './output';
 export * from './providers';
 export * from './publish';
+export * from './storage';
 export * from './types';
+export * from './writeback';
