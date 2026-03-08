@@ -1,3 +1,4 @@
+import { createCloudProject, getReviewDecisionIdForDraft } from './cloud';
 import { buildHostedSurfaceModel, buildWidgetSurfaceModel } from './output';
 import type {
   ApprovedEntriesDocument,
@@ -39,8 +40,21 @@ export function createGeneratedDraft(state: CloudState): CloudState {
         ),
     )
     .slice(0, 4);
+  const candidateIds = candidateEntries
+    .map((entry) => entry.id)
+    .sort()
+    .join(',');
 
-  if (candidateEntries.length === 0) {
+  if (
+    candidateEntries.length === 0 ||
+    state.project.drafts.some((draft) => {
+      const draftIds = draft.entries
+        .map((entry) => entry.id)
+        .sort()
+        .join(',');
+      return draft.status !== 'published' && draftIds === candidateIds;
+    })
+  ) {
     return state;
   }
 
@@ -55,6 +69,7 @@ export function createGeneratedDraft(state: CloudState): CloudState {
     reviewMode: state.feed.project.reviewMode,
     entries: candidateEntries,
   };
+  const reviewDecisionId = getReviewDecisionIdForDraft(draft.id);
 
   return {
     ...state,
@@ -63,7 +78,7 @@ export function createGeneratedDraft(state: CloudState): CloudState {
       drafts: [draft, ...state.project.drafts],
       reviewQueue: [
         {
-          id: `review_${Date.now()}`,
+          id: reviewDecisionId,
           reviewer: 'Disco Cloud',
           state: 'pending',
         },
@@ -86,13 +101,27 @@ export function approveDraft(state: CloudState, draftId: string): CloudState {
     'embed-feed',
     'slack',
   ];
+  const publishedAt = new Date().toISOString();
+  const reviewDecisionId = getReviewDecisionIdForDraft(draftId);
+  const publishedEntries = new Map(
+    state.project.publishedEntries.map((entry) => [entry.id, entry]),
+  );
+
+  for (const entry of draft.entries) {
+    publishedEntries.set(entry.id, {
+      id: entry.id,
+      title: entry.title,
+      publishedAt,
+      channelKinds,
+    });
+  }
 
   return {
     feed: {
       ...state.feed,
       project: {
         ...state.feed.project,
-        publishedAt: new Date().toISOString(),
+        publishedAt,
       },
     },
     project: {
@@ -105,21 +134,15 @@ export function approveDraft(state: CloudState, draftId: string): CloudState {
             }
           : candidate,
       ),
-      publishedEntries: [
-        ...draft.entries.map((entry) => ({
-          id: entry.id,
-          title: entry.title,
-          publishedAt: new Date().toISOString(),
-          channelKinds,
-        })),
-        ...state.project.publishedEntries,
-      ].slice(0, 8),
-      reviewQueue: state.project.reviewQueue.map((decision, index) =>
-        index === 0
+      publishedEntries: [...publishedEntries.values()]
+        .sort((a, b) => (a.publishedAt < b.publishedAt ? 1 : -1))
+        .slice(0, 8),
+      reviewQueue: state.project.reviewQueue.map((decision) =>
+        decision.id === reviewDecisionId
           ? {
               ...decision,
               state: 'approved',
-              decidedAt: new Date().toISOString(),
+              decidedAt: publishedAt,
             }
           : decision,
       ),
@@ -128,7 +151,7 @@ export function approveDraft(state: CloudState, draftId: string): CloudState {
     lastWriteback: state.lastWriteback,
     metadata: {
       ...state.metadata,
-      lastPublishAt: new Date().toISOString(),
+      lastPublishAt: publishedAt,
     },
   };
 }
@@ -143,6 +166,16 @@ export function ingestDeployEvent(
     url?: string;
   },
 ): CloudState {
+  const matchingEntryIds = state.feed.entries
+    .filter((entry) =>
+      matchesCommitHash(entry.id, event.commitHash, entry.sources),
+    )
+    .map((entry) => entry.id);
+
+  if (matchingEntryIds.length === 0) {
+    return state;
+  }
+
   return {
     feed: {
       ...state.feed,
@@ -150,8 +183,8 @@ export function ingestDeployEvent(
         ...state.feed.overview,
         shippedAccuracy: 'deploy-correlated',
       },
-      entries: state.feed.entries.map((entry, index) =>
-        index === 0
+      entries: state.feed.entries.map((entry) =>
+        matchingEntryIds.includes(entry.id)
           ? {
               ...entry,
               deploy: {
@@ -195,4 +228,50 @@ export function seedCloudStateFromFeed(
       lastPublishAt: feed.project.publishedAt,
     },
   };
+}
+
+export function syncCloudState(
+  state: CloudState,
+  nextFeed: DiscoFeed,
+): CloudState {
+  return {
+    feed: {
+      ...nextFeed,
+      project: {
+        ...nextFeed.project,
+        reviewMode: state.feed.project.reviewMode,
+      },
+    },
+    project: createCloudProject(nextFeed, state.project),
+    approvedEntries: state.approvedEntries,
+    lastWriteback: state.lastWriteback,
+    metadata: {
+      ...state.metadata,
+      lastPublishAt:
+        state.metadata.lastPublishAt ?? nextFeed.project.publishedAt,
+    },
+  };
+}
+
+function matchesCommitHash(
+  entryId: string,
+  commitHash: string,
+  sources: { hash: string }[],
+) {
+  const normalizedCommitHash = commitHash.toLowerCase();
+
+  if (
+    entryId.toLowerCase().startsWith(normalizedCommitHash) ||
+    normalizedCommitHash.startsWith(entryId.toLowerCase())
+  ) {
+    return true;
+  }
+
+  return sources.some((source) => {
+    const sourceHash = source.hash.toLowerCase();
+    return (
+      sourceHash.startsWith(normalizedCommitHash) ||
+      normalizedCommitHash.startsWith(sourceHash)
+    );
+  });
 }

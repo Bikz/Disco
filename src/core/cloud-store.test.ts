@@ -1,79 +1,186 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { createCloudProject } from './cloud';
+import { createCloudProject, getReviewDecisionIdForDraft } from './cloud';
 import {
   approveDraft,
   createCloudSnapshot,
   createGeneratedDraft,
   ingestDeployEvent,
   seedCloudStateFromFeed,
+  syncCloudState,
 } from './cloud-store';
 import { mergeConfig } from './config';
 import { bundleCommits } from './generation';
 import type { RepoCommitRecord } from './types';
 
-const commit: RepoCommitRecord = {
-  hash: 'feed1234567890',
-  subject: 'feat: launch hosted changelog page',
-  body: '',
-  author: 'Disco',
-  committedAt: '2026-03-08T15:00:00.000Z',
-  files: ['src/app/changelog/page.tsx'],
-  type: 'feat',
-  scope: null,
-};
+const commits: RepoCommitRecord[] = [
+  {
+    hash: 'feed1234567890',
+    subject: 'feat: launch hosted changelog page',
+    body: '',
+    author: 'Disco',
+    committedAt: '2026-03-08T15:00:00.000Z',
+    files: ['src/app/changelog/page.tsx'],
+    type: 'feat',
+    scope: null,
+  },
+  {
+    hash: 'feedabcdef12345',
+    subject: 'fix: polish embedded widget state',
+    body: '',
+    author: 'Disco',
+    committedAt: '2026-03-08T14:00:00.000Z',
+    files: ['src/components/widget.tsx'],
+    type: 'fix',
+    scope: null,
+  },
+];
+
+function createTestState() {
+  const config = mergeConfig({
+    productName: 'Acme',
+    repoPath: '../acme',
+    deploy: {
+      provider: 'none',
+      mode: 'git-only',
+    },
+  });
+
+  const feed = {
+    project: {
+      name: 'Acme',
+      slug: 'acme',
+      targetRepo: '../acme',
+      generatedAt: new Date().toISOString(),
+      publishedAt: new Date().toISOString(),
+      sourceOfTruth: 'git' as const,
+      reviewMode: 'app-writeback' as const,
+    },
+    overview: {
+      entries: commits.length,
+      commitsConsidered: commits.length,
+      customerVisibleCommits: commits.length,
+      shippingIntensity: 'quiet',
+      mode: 'deploy' as const,
+      shippedAccuracy: 'git-inferred' as const,
+    },
+    entries: bundleCommits(commits, config),
+  };
+
+  return {
+    config,
+    feed,
+    state: seedCloudStateFromFeed(feed, createCloudProject(feed)),
+  };
+}
 
 describe('cloud-store', () => {
-  test('creates drafts, approves them, and upgrades shipped accuracy', () => {
-    const config = mergeConfig({
-      productName: 'Acme',
-      repoPath: '../acme',
-      deploy: {
-        provider: 'none',
-        mode: 'git-only',
-      },
-    });
-
-    const feed = {
-      project: {
-        name: 'Acme',
-        slug: 'acme',
-        targetRepo: '../acme',
-        generatedAt: new Date().toISOString(),
-        publishedAt: new Date().toISOString(),
-        sourceOfTruth: 'git' as const,
-        reviewMode: 'app-writeback' as const,
-      },
-      overview: {
-        entries: 1,
-        commitsConsidered: 1,
-        customerVisibleCommits: 1,
-        shippingIntensity: 'quiet',
-        mode: 'deploy' as const,
-        shippedAccuracy: 'git-inferred' as const,
-      },
-      entries: bundleCommits([commit], config),
-    };
-
-    let state = seedCloudStateFromFeed(feed, createCloudProject(feed));
-
+  test('creates drafts, approves the matching review item, and upgrades shipped accuracy', () => {
+    let { state } = createTestState();
     state = createGeneratedDraft(state);
     assert.ok(state.project.drafts.length > 0);
+    const generatedDraft = state.project.drafts[0];
+    const generatedReviewId = getReviewDecisionIdForDraft(generatedDraft.id);
+    const manualEntry = state.feed.entries[1];
+    assert.equal(state.project.reviewQueue[0]?.id, generatedReviewId);
+    assert.ok(manualEntry);
 
-    state = approveDraft(state, state.project.drafts[0].id);
-    assert.equal(state.project.drafts[0].status, 'published');
+    state.project.drafts.push({
+      id: 'draft_manual',
+      title: 'Manual review batch',
+      shippedAt: manualEntry.shippedAt,
+      status: 'needs_review',
+      reviewMode: 'app-writeback',
+      entries: [manualEntry],
+    });
+    state.project.reviewQueue.push({
+      id: getReviewDecisionIdForDraft('draft_manual'),
+      reviewer: 'Human reviewer',
+      state: 'pending',
+    });
+
+    state = approveDraft(state, 'draft_manual');
+    const approvedDraft = state.project.drafts.find(
+      (draft) => draft.id === 'draft_manual',
+    );
+    const originalDraft = state.project.drafts.find(
+      (draft) => draft.id === generatedDraft.id,
+    );
+
+    assert.equal(approvedDraft?.status, 'published');
+    assert.equal(originalDraft?.status, 'needs_review');
+    assert.equal(
+      state.project.reviewQueue.find(
+        (decision) =>
+          decision.id === getReviewDecisionIdForDraft('draft_manual'),
+      )?.state,
+      'approved',
+    );
+    assert.equal(
+      state.project.reviewQueue.find(
+        (decision) => decision.id === generatedReviewId,
+      )?.state,
+      'pending',
+    );
     assert.ok(state.project.publishedEntries.length > 0);
 
     state = ingestDeployEvent(state, {
       provider: 'vercel',
       environment: 'production',
-      commitHash: commit.hash,
+      commitHash: commits[1].hash,
       deployedAt: new Date().toISOString(),
     });
 
     const snapshot = createCloudSnapshot(state);
     assert.equal(snapshot.feed.overview.shippedAccuracy, 'deploy-correlated');
     assert.equal(snapshot.project.environments[0]?.provider, 'vercel');
+    assert.equal(snapshot.feed.entries[0]?.deploy?.provider, 'none');
+    assert.equal(snapshot.feed.entries[1]?.deploy?.provider, 'vercel');
+    assert.equal(snapshot.feed.entries[1]?.deploy?.commitHash, commits[1].hash);
+  });
+
+  test('syncCloudState preserves existing project state while refreshing feed data', () => {
+    const { state, feed } = createTestState();
+    const initialDraft = createGeneratedDraft(state);
+    initialDraft.project.repository.owner = 'custom-owner';
+    initialDraft.project.overrideRules = [
+      {
+        id: 'rule_1',
+        kind: 'ignore-commit',
+        label: 'Ignore telemetry',
+        value: 'telemetry',
+      },
+    ];
+
+    const refreshedFeed = {
+      ...feed,
+      project: {
+        ...feed.project,
+        generatedAt: '2026-03-09T10:00:00.000Z',
+      },
+      entries: feed.entries.map((entry) =>
+        entry.id === commits[0].hash
+          ? {
+              ...entry,
+              title: 'Hosted changelog page launched',
+            }
+          : entry,
+      ),
+    };
+
+    const synced = syncCloudState(initialDraft, refreshedFeed);
+
+    assert.equal(synced.project.repository.owner, 'custom-owner');
+    assert.equal(
+      synced.project.drafts.length,
+      initialDraft.project.drafts.length,
+    );
+    assert.equal(
+      synced.project.drafts[0]?.entries[0]?.title,
+      'Hosted changelog page launched',
+    );
+    assert.equal(synced.project.overrideRules.length, 1);
+    assert.equal(synced.feed.project.generatedAt, '2026-03-09T10:00:00.000Z');
   });
 });

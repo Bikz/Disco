@@ -22,11 +22,10 @@ import {
   resolveApprovedEntriesPath,
   resolveApprovedEntriesYamlPath,
   resolveConfiguredOutputPath,
-  seedCloudStateFromFeed,
+  syncCloudState,
   toApprovedEntry,
   writeApprovedArtifacts,
 } from '../src/core';
-import { createCloudProject } from '../src/core/cloud';
 import { discoFeed } from '../src/data/disco-cloud';
 
 const config = await loadDiscoConfig();
@@ -47,7 +46,7 @@ const server = createServer(async (request, response) => {
   }
 
   if (request.method === 'POST' && url.pathname === '/api/projects/sync') {
-    state = seedCloudStateFromFeed(discoFeed, createCloudProject(discoFeed));
+    state = syncCloudState(state, discoFeed);
     await persistCloudState(state);
     return sendJson(response, 200, createCloudSnapshot(state));
   }
