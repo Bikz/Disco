@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { assertCanPerform } from '../core/authorization';
 import { createCloudViewerContext } from '../core/cloud';
 import {
   approveCloudDraft,
@@ -317,10 +318,12 @@ export function useConvexCloudProject() {
   };
 
   async function syncProject() {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.sync');
     await mutate(() => syncProjectMutation({ ...scope, feed: discoFeed }));
   }
 
   async function ingestDeploy() {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.deploy');
     await mutate(() =>
       ingestDeployMutation({
         ...scope,
@@ -335,10 +338,15 @@ export function useConvexCloudProject() {
   }
 
   async function generateDraft() {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'draft.generate');
     await mutate(() => generateDraftMutation(scope));
   }
 
   async function updateHostedSettings(payload: HostedPageSettingsUpdate) {
+    assertCanPerform(
+      currentSnapshot.viewer.membership.role,
+      'project.settings',
+    );
     await mutateWithLocalSideEffect(() =>
       updateCloudHostedPageSettings(payload),
     );
@@ -355,6 +363,7 @@ export function useConvexCloudProject() {
   }
 
   async function publishChannel(channelId: string) {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'channel.publish');
     await mutate(() =>
       publishChannelMutation({
         ...scope,
@@ -365,6 +374,7 @@ export function useConvexCloudProject() {
   }
 
   async function retryChannel(channelId: string) {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'channel.publish');
     await mutate(() =>
       publishChannelMutation({
         ...scope,
@@ -400,6 +410,7 @@ export function useConvexCloudProject() {
   }
 
   async function updateDraft(draftId: string, payload: DraftBatchUpdate) {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'draft.edit');
     await mutate(() =>
       updateDraftMutation({
         ...scope,
@@ -413,6 +424,7 @@ export function useConvexCloudProject() {
     draftId: string,
     reviewers: Array<{ reviewerId: string; reviewerName: string }>,
   ) {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'draft.assign');
     await mutate(() =>
       assignReviewersMutation({
         ...scope,
@@ -431,12 +443,13 @@ export function useConvexCloudProject() {
       note?: string;
     },
   ) {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'draft.review');
     await mutate(() =>
       submitReviewMutation({
         ...scope,
         draftId,
-        reviewerId: payload.reviewerId,
-        reviewerName: payload.reviewerName,
+        reviewerId: currentSnapshot.viewer.user.id,
+        reviewerName: currentSnapshot.viewer.user.name,
         state: payload.state,
         note: payload.note,
       }),
@@ -447,17 +460,22 @@ export function useConvexCloudProject() {
     draftId: string,
     payload: { author: string; body: string },
   ) {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'draft.review');
     await mutate(() =>
       addChangeRequestMutation({
         ...scope,
         draftId,
-        author: payload.author,
+        author: currentSnapshot.viewer.user.name,
         body: payload.body,
       }),
     );
   }
 
   async function unsubscribeSubscriber(subscriberId: string) {
+    assertCanPerform(
+      currentSnapshot.viewer.membership.role,
+      'subscriber.manage',
+    );
     await mutate(() =>
       unsubscribeMutation({
         ...scope,
@@ -470,18 +488,25 @@ export function useConvexCloudProject() {
     name?: string;
     slug?: string;
   }) {
+    assertCanPerform(
+      currentSnapshot.viewer.membership.role,
+      'project.identity',
+    );
     await mutate(() => createProjectMutation({ ...scope, ...payload }));
   }
 
   async function markRepositoryConnected() {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.setup');
     await mutate(() => markRepositoryConnectedMutation(scope));
   }
 
   async function markDeployConfigured() {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.setup');
     await mutate(() => markDeployConfiguredMutation(scope));
   }
 
   async function markChannelsConfigured() {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.setup');
     await mutate(() => markChannelsConfiguredMutation(scope));
   }
 
@@ -490,6 +515,7 @@ export function useConvexCloudProject() {
       return;
     }
 
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'draft.publish');
     await mutateWithLocalSideEffect(() =>
       approveCloudDraft(currentSnapshot.project.drafts[0].id),
     );

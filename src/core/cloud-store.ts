@@ -130,6 +130,7 @@ export function updateDraftBatch(
   state: CloudState,
   draftId: string,
   updates: DraftBatchUpdate,
+  actor = state.viewer.user.name,
 ): CloudState {
   const draft = state.project.drafts.find(
     (candidate) => candidate.id === draftId,
@@ -180,7 +181,7 @@ export function updateDraftBatch(
                 {
                   id: `event_edited_${Date.now()}`,
                   kind: 'edited',
-                  actor: 'Disco Cloud',
+                  actor,
                   at: editedAt,
                   summary: diff.summary,
                 },
@@ -201,6 +202,7 @@ export function assignDraftReviewers(
   state: CloudState,
   draftId: string,
   reviewers: Array<{ reviewerId: string; reviewerName: string }>,
+  actor = state.viewer.user.name,
 ): CloudState {
   const assignedAt = new Date().toISOString();
   const assignedReviewers: DraftReviewerAssignment[] = reviewers.map(
@@ -230,7 +232,7 @@ export function assignDraftReviewers(
                 {
                   id: `event_reviewers_${Date.now()}`,
                   kind: 'reviewer_assigned',
-                  actor: 'Disco Cloud',
+                  actor,
                   at: assignedAt,
                   summary: `Assigned ${assignedReviewers.length} reviewer${assignedReviewers.length === 1 ? '' : 's'} for approval.`,
                 },

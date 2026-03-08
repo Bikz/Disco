@@ -14,6 +14,7 @@ import {
   resolveCloudStatePath,
   resolveConfiguredOutputPath,
 } from './server';
+import type { CloudRole } from './types';
 
 describe('cloud api', () => {
   test('serves the local draft generation and approval flow over HTTP', async () => {
@@ -470,6 +471,37 @@ describe('cloud api', () => {
       await closeServer(harness.server);
     }
   });
+
+  test('enforces role-based permissions for protected control-plane actions', async () => {
+    const harness = await createApiHarness({ role: 'viewer' });
+
+    try {
+      const generateDraft = await fetch(
+        `${harness.baseUrl}/api/drafts/generate`,
+        {
+          method: 'POST',
+        },
+      );
+      assert.equal(generateDraft.status, 403);
+
+      const saveIdentity = await fetch(`${harness.baseUrl}/api/projects`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'Blocked rename' }),
+      });
+      assert.equal(saveIdentity.status, 403);
+
+      const unsubscribe = await fetch(
+        `${harness.baseUrl}/api/subscribers/sub_missing/unsubscribe`,
+        {
+          method: 'POST',
+        },
+      );
+      assert.equal(unsubscribe.status, 403);
+    } finally {
+      await closeServer(harness.server);
+    }
+  });
 });
 
 async function initRepo(
@@ -525,7 +557,7 @@ function runGit(cwd: string, args: string[]) {
   return result.stdout;
 }
 
-async function createApiHarness() {
+async function createApiHarness(options?: { role?: CloudRole }) {
   const root = await mkdtemp(path.join(tmpdir(), 'disco-api-'));
   const workspace = path.join(root, 'workspace');
   const targetRepo = path.join(root, 'target-repo');
@@ -582,6 +614,15 @@ async function createApiHarness() {
     skipEnrichment: true,
   });
   const state = await loadCloudState(feed, workspace);
+  if (options?.role) {
+    state.viewer = {
+      ...state.viewer,
+      membership: {
+        ...state.viewer.membership,
+        role: options.role,
+      },
+    };
+  }
   const server = createDiscoCloudApiServer({
     config,
     initialState: state,

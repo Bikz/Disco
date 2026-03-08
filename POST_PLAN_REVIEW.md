@@ -12,7 +12,7 @@
 
 - User identity exists in types/schema and view context, but is not yet authenticated.
 - Review actions are scoped to a project/workspace context, but not yet bound to a real hosted auth session.
-- Hosted project selection is now first-class, but role-aware authorization is still missing.
+- Hosted project selection is now first-class, and role-aware authorization is in place, but identity is still seeded rather than authenticated.
 
 ## Missing
 
@@ -29,4 +29,4 @@
 
 ## Current Recommendation
 
-Implement multi-tenant workspace/user/project identity in Convex now, then move immediately into GitHub onboarding on top of that foundation.
+Keep pushing through the hosted identity epic: wire real Convex-backed auth next, then layer GitHub onboarding onto that authenticated workspace foundation.

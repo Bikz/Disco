@@ -6,6 +6,10 @@ import {
   queryGeneric,
 } from 'convex/server';
 import { v } from 'convex/values';
+import {
+  assertCanPerform,
+  type CloudCapability,
+} from '../src/core/authorization';
 import { createCloudViewerContext } from '../src/core/cloud';
 import type { CloudSnapshot } from '../src/core/cloud-store';
 import {
@@ -152,13 +156,18 @@ export const syncProject = mutation({
       projectSlug?: string;
       feed: CloudState['feed'];
     },
-  ) => mutateState(ctx, args, (state) => syncCloudState(state, args.feed)),
+  ) =>
+    mutateStateWithCapability(ctx, args, 'project.sync', (state) =>
+      syncCloudState(state, args.feed),
+    ),
 });
 
 export const generateDraft = mutation({
   args: scopeArgs,
   handler: async (ctx: GenericMutationCtx<AnyDataModel>) =>
-    mutateState(ctx, {}, (state) => createGeneratedDraft(state)),
+    mutateStateWithCapability(ctx, {}, 'draft.generate', (state) =>
+      createGeneratedDraft(state),
+    ),
 });
 
 export const updateDraft = mutation({
@@ -176,8 +185,13 @@ export const updateDraft = mutation({
       updates: Parameters<typeof updateDraftBatch>[2];
     },
   ) =>
-    mutateState(ctx, args, (state) =>
-      updateDraftBatch(state, args.draftId, args.updates),
+    mutateStateWithCapability(ctx, args, 'draft.edit', (state) =>
+      updateDraftBatch(
+        state,
+        args.draftId,
+        args.updates,
+        state.viewer.user.name,
+      ),
     ),
 });
 
@@ -201,8 +215,13 @@ export const assignReviewers = mutation({
       reviewers: Array<{ reviewerId: string; reviewerName: string }>;
     },
   ) =>
-    mutateState(ctx, args, (state) =>
-      assignDraftReviewers(state, args.draftId, args.reviewers),
+    mutateStateWithCapability(ctx, args, 'draft.assign', (state) =>
+      assignDraftReviewers(
+        state,
+        args.draftId,
+        args.reviewers,
+        state.viewer.user.name,
+      ),
     ),
 });
 
@@ -227,10 +246,10 @@ export const submitReview = mutation({
       note?: string;
     },
   ) =>
-    mutateState(ctx, args, (state) =>
+    mutateStateWithCapability(ctx, args, 'draft.review', (state) =>
       submitDraftReview(state, args.draftId, {
-        reviewerId: args.reviewerId,
-        reviewerName: args.reviewerName,
+        reviewerId: state.viewer.user.id,
+        reviewerName: state.viewer.user.name,
         state: args.state,
         note: args.note,
       }),
@@ -254,9 +273,9 @@ export const addChangeRequest = mutation({
       body: string;
     },
   ) =>
-    mutateState(ctx, args, (state) =>
+    mutateStateWithCapability(ctx, args, 'draft.review', (state) =>
       addDraftChangeRequest(state, args.draftId, {
-        author: args.author,
+        author: state.viewer.user.name,
         body: args.body,
       }),
     ),
@@ -368,7 +387,7 @@ export const createProject = mutation({
       slug?: string;
     },
   ) =>
-    mutateState(ctx, args, (state) => ({
+    mutateStateWithCapability(ctx, args, 'project.identity', (state) => ({
       ...state,
       project: {
         ...state.project,
@@ -384,7 +403,7 @@ export const markRepositoryConnected = mutation({
     ctx: GenericMutationCtx<AnyDataModel>,
     args: { workspaceSlug?: string; projectSlug?: string },
   ) =>
-    mutateState(ctx, args, (state) =>
+    mutateStateWithCapability(ctx, args, 'project.setup', (state) =>
       updateProjectSetup(state, {
         repoConnected: true,
         reviewReady: true,
@@ -398,7 +417,7 @@ export const markDeployConfigured = mutation({
     ctx: GenericMutationCtx<AnyDataModel>,
     args: { workspaceSlug?: string; projectSlug?: string },
   ) =>
-    mutateState(ctx, args, (state) =>
+    mutateStateWithCapability(ctx, args, 'project.setup', (state) =>
       updateProjectSetup(state, {
         deployConfigured: true,
       }),
@@ -411,7 +430,7 @@ export const markChannelsConfigured = mutation({
     ctx: GenericMutationCtx<AnyDataModel>,
     args: { workspaceSlug?: string; projectSlug?: string },
   ) =>
-    mutateState(ctx, args, (state) =>
+    mutateStateWithCapability(ctx, args, 'project.setup', (state) =>
       updateProjectSetup(state, {
         hostedConfigured: true,
         publishReady: true,
@@ -438,7 +457,7 @@ export const ingestDeploy = mutation({
       };
     },
   ) =>
-    mutateState(ctx, args, (state) => {
+    mutateStateWithCapability(ctx, args, 'project.deploy', (state) => {
       if (!args.event.commitHash || !args.event.deployedAt) {
         throw new Error('Deploy events require commitHash and deployedAt.');
       }
@@ -474,7 +493,7 @@ export const publishChannel = mutation({
       action: 'publish' | 'retry';
     },
   ) =>
-    mutateState(ctx, args, (state) => {
+    mutateStateWithCapability(ctx, args, 'channel.publish', (state) => {
       const channel = state.project.channels.find(
         (candidate) => candidate.id === args.channelId,
       );
@@ -515,6 +534,21 @@ async function mutateState(
     updatedAt: new Date().toISOString(),
   });
   return await createScopedSnapshot(ctx, nextState);
+}
+
+async function mutateStateWithCapability(
+  ctx: CloudWriteCtx,
+  scope: {
+    workspaceSlug?: string;
+    projectSlug?: string;
+  },
+  capability: CloudCapability,
+  apply: (state: CloudState) => CloudState,
+) {
+  return mutateState(ctx, scope, (state) => {
+    assertCanPerform(state.viewer.membership.role, capability);
+    return apply(state);
+  });
 }
 
 async function getSnapshotDocument(

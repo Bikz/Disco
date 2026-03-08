@@ -4,6 +4,7 @@ import {
   type Server,
   type ServerResponse,
 } from 'node:http';
+import { assertCanPerform } from './authorization';
 import { publishToChannel } from './channel-publishers';
 import { publishApprovedDraft } from './cloud-publish';
 import {
@@ -124,117 +125,151 @@ export function createDiscoCloudApiServer(
     }
 
     if (request.method === 'POST' && url.pathname === '/api/projects/sync') {
-      state = syncCloudState(state, options.seedFeed);
-      await persistState(state);
-      return sendJson(response, 200, createCloudSnapshot(state));
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'project.sync',
+        async () => {
+          state = syncCloudState(state, options.seedFeed);
+          await persistState(state);
+          return createCloudSnapshot(state);
+        },
+      );
     }
 
     if (request.method === 'POST' && url.pathname === '/api/projects') {
       const payload = await readJson(request);
-      if (isRecord(payload)) {
-        state = {
-          ...state,
-          project: {
-            ...state.project,
-            name:
-              typeof payload.name === 'string' && payload.name.trim()
-                ? payload.name
-                : state.project.name,
-            slug:
-              typeof payload.slug === 'string' && payload.slug.trim()
-                ? payload.slug
-                : state.project.slug,
-          },
-        };
-        await persistState(state);
-      }
-      return sendJson(response, 200, createCloudSnapshot(state));
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'project.identity',
+        async () => {
+          if (isRecord(payload)) {
+            state = {
+              ...state,
+              project: {
+                ...state.project,
+                name:
+                  typeof payload.name === 'string' && payload.name.trim()
+                    ? payload.name
+                    : state.project.name,
+                slug:
+                  typeof payload.slug === 'string' && payload.slug.trim()
+                    ? payload.slug
+                    : state.project.slug,
+              },
+            };
+            await persistState(state);
+          }
+          return createCloudSnapshot(state);
+        },
+      );
     }
 
     if (
       request.method === 'POST' &&
       url.pathname === `/api/projects/${state.project.id}/repository`
     ) {
-      state = updateProjectSetup(state, {
-        repoConnected: true,
-        reviewReady: true,
-      });
-      await persistState(state);
-      return sendJson(response, 200, createCloudSnapshot(state));
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'project.setup',
+        async () => {
+          state = updateProjectSetup(state, {
+            repoConnected: true,
+            reviewReady: true,
+          });
+          await persistState(state);
+          return createCloudSnapshot(state);
+        },
+      );
     }
 
     if (
       request.method === 'POST' &&
       url.pathname === `/api/projects/${state.project.id}/deploy`
     ) {
-      state = updateProjectSetup(state, {
-        deployConfigured: true,
-      });
-      await persistState(state);
-      return sendJson(response, 200, createCloudSnapshot(state));
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'project.setup',
+        async () => {
+          state = updateProjectSetup(state, {
+            deployConfigured: true,
+          });
+          await persistState(state);
+          return createCloudSnapshot(state);
+        },
+      );
     }
 
     if (
       request.method === 'POST' &&
       url.pathname === `/api/projects/${state.project.id}/channels`
     ) {
-      state = updateProjectSetup(state, {
-        hostedConfigured: true,
-        publishReady: true,
-      });
-      await persistState(state);
-      return sendJson(response, 200, createCloudSnapshot(state));
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'project.setup',
+        async () => {
+          state = updateProjectSetup(state, {
+            hostedConfigured: true,
+            publishReady: true,
+          });
+          await persistState(state);
+          return createCloudSnapshot(state);
+        },
+      );
     }
 
     if (
       request.method === 'POST' &&
       url.pathname === '/api/projects/hosted-page'
     ) {
-      try {
-        const payload = await readJson(request);
-        const updatedAt = now();
-        const nextState = updateHostedPageSettings(
-          state,
-          coerceHostedSettingsPayload(payload),
-        );
-        const settingsDocument = createProjectSettingsDocument(
-          nextState.feed,
-          nextState.project,
-          updatedAt,
-        );
-        const settingsPath = resolveProjectSettingsPath(
-          options.config,
-          repoRoot,
-        );
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'project.settings',
+        async () => {
+          const payload = await readJson(request);
+          const updatedAt = now();
+          const nextState = updateHostedPageSettings(
+            state,
+            coerceHostedSettingsPayload(payload),
+          );
+          const settingsDocument = createProjectSettingsDocument(
+            nextState.feed,
+            nextState.project,
+            updatedAt,
+          );
+          const settingsPath = resolveProjectSettingsPath(
+            options.config,
+            repoRoot,
+          );
 
-        ensureCleanWriteback(repoRoot, [settingsPath]);
-        ensureWritebackBranch(options.config, repoRoot);
-        const writtenPath = await writeProjectSettingsArtifact(
-          options.config,
-          settingsDocument,
-          repoRoot,
-        );
-        const writeback = commitWriteback(
-          options.config,
-          repoRoot,
-          [writtenPath],
-          updatedAt,
-          'Update Disco hosted page settings',
-        );
+          ensureCleanWriteback(repoRoot, [settingsPath]);
+          ensureWritebackBranch(options.config, repoRoot);
+          const writtenPath = await writeProjectSettingsArtifact(
+            options.config,
+            settingsDocument,
+            repoRoot,
+          );
+          const writeback = commitWriteback(
+            options.config,
+            repoRoot,
+            [writtenPath],
+            updatedAt,
+            'Update Disco hosted page settings',
+          );
 
-        state = {
-          ...nextState,
-          lastWriteback: writeback,
-        };
-        await persistState(state);
-        return sendJson(response, 200, createCloudSnapshot(state));
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : 'Unknown error';
-        return sendJson(response, 400, {
-          error: message,
-        });
-      }
+          state = {
+            ...nextState,
+            lastWriteback: writeback,
+          };
+          await persistState(state);
+          return createCloudSnapshot(state);
+        },
+      );
     }
 
     if (request.method === 'POST' && url.pathname === '/api/subscribers') {
@@ -275,131 +310,155 @@ export function createDiscoCloudApiServer(
       url.pathname.endsWith('/unsubscribe')
     ) {
       const [, , , subscriberId] = url.pathname.split('/');
-      state = unsubscribeSubscriber(state, subscriberId);
-      await persistState(state);
-      return sendJson(response, 200, createCloudSnapshot(state));
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'subscriber.manage',
+        async () => {
+          state = unsubscribeSubscriber(state, subscriberId);
+          await persistState(state);
+          return createCloudSnapshot(state);
+        },
+      );
     }
 
     if (request.method === 'POST' && url.pathname === '/api/drafts/generate') {
-      state = createGeneratedDraft(state);
-      await persistState(state);
-      return sendJson(response, 200, createCloudSnapshot(state));
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'draft.generate',
+        async () => {
+          state = createGeneratedDraft(state);
+          await persistState(state);
+          return createCloudSnapshot(state);
+        },
+      );
     }
 
     if (request.method === 'POST' && url.pathname.startsWith('/api/drafts/')) {
       const [, , , draftId, action] = url.pathname.split('/');
       if (!action && draftId) {
-        try {
-          const payload = await readJson(request);
-          state = updateDraftBatch(
-            state,
-            draftId,
-            coerceDraftUpdatePayload(payload),
-          );
-          await persistState(state);
-          return sendJson(response, 200, createCloudSnapshot(state));
-        } catch (error) {
-          const message =
-            error instanceof Error ? error.message : 'Unknown error';
-          const status = message.includes('not found') ? 404 : 400;
-          return sendJson(response, status, {
-            error: message,
-          });
-        }
+        return handleAuthorizedMutation(
+          response,
+          state,
+          'draft.edit',
+          async () => {
+            const payload = await readJson(request);
+            state = updateDraftBatch(
+              state,
+              draftId,
+              coerceDraftUpdatePayload(payload),
+              state.viewer.user.name,
+            );
+            await persistState(state);
+            return createCloudSnapshot(state);
+          },
+        );
       }
 
       if (action === 'approve' && draftId) {
-        try {
-          const result = await publishApprovedDraft(
-            state,
-            options.config,
-            draftId,
-            repoRoot,
-            now(),
-          );
-          state = result.state;
-          await persistState(state);
-          return sendJson(response, 200, result.snapshot);
-        } catch (error) {
-          const message =
-            error instanceof Error ? error.message : 'Unknown error';
-          const status = message.includes('not found') ? 404 : 400;
-          return sendJson(response, status, {
-            error: message,
-          });
-        }
+        return handleAuthorizedMutation(
+          response,
+          state,
+          'draft.publish',
+          async () => {
+            const result = await publishApprovedDraft(
+              state,
+              options.config,
+              draftId,
+              repoRoot,
+              now(),
+            );
+            state = result.state;
+            await persistState(state);
+            return result.snapshot;
+          },
+        );
       }
 
       if (action === 'reviewers' && draftId) {
-        const payload = await readJson(request);
-        const reviewers = Array.isArray(
-          (payload as Record<string, unknown>).reviewers,
-        )
-          ? ((payload as Record<string, unknown>).reviewers as unknown[])
-              .filter(isRecord)
-              .map((reviewer) => ({
-                reviewerId:
-                  typeof reviewer.reviewerId === 'string'
-                    ? reviewer.reviewerId
-                    : '',
-                reviewerName:
-                  typeof reviewer.reviewerName === 'string'
-                    ? reviewer.reviewerName
-                    : '',
-              }))
-              .filter(
-                (reviewer) => reviewer.reviewerId && reviewer.reviewerName,
-              )
-          : [];
-        state = assignDraftReviewers(state, draftId, reviewers);
-        await persistState(state);
-        return sendJson(response, 200, createCloudSnapshot(state));
+        return handleAuthorizedMutation(
+          response,
+          state,
+          'draft.assign',
+          async () => {
+            const payload = await readJson(request);
+            const reviewers = Array.isArray(
+              (payload as Record<string, unknown>).reviewers,
+            )
+              ? ((payload as Record<string, unknown>).reviewers as unknown[])
+                  .filter(isRecord)
+                  .map((reviewer) => ({
+                    reviewerId:
+                      typeof reviewer.reviewerId === 'string'
+                        ? reviewer.reviewerId
+                        : '',
+                    reviewerName:
+                      typeof reviewer.reviewerName === 'string'
+                        ? reviewer.reviewerName
+                        : '',
+                  }))
+                  .filter(
+                    (reviewer) => reviewer.reviewerId && reviewer.reviewerName,
+                  )
+              : [];
+            state = assignDraftReviewers(
+              state,
+              draftId,
+              reviewers,
+              state.viewer.user.name,
+            );
+            await persistState(state);
+            return createCloudSnapshot(state);
+          },
+        );
       }
 
       if (action === 'reviews' && draftId) {
-        const payload = await readJson(request);
-        if (!isRecord(payload)) {
-          return sendJson(response, 400, {
-            error: 'Review payload is required.',
-          });
-        }
+        return handleAuthorizedMutation(
+          response,
+          state,
+          'draft.review',
+          async () => {
+            const payload = await readJson(request);
+            if (!isRecord(payload)) {
+              throw new Error('Review payload is required.');
+            }
 
-        state = submitDraftReview(state, draftId, {
-          reviewerId:
-            typeof payload.reviewerId === 'string'
-              ? payload.reviewerId
-              : 'reviewer_local',
-          reviewerName:
-            typeof payload.reviewerName === 'string'
-              ? payload.reviewerName
-              : 'Disco reviewer',
-          state:
-            payload.state === 'changes_requested'
-              ? 'changes_requested'
-              : 'approved',
-          note: typeof payload.note === 'string' ? payload.note : undefined,
-        });
-        await persistState(state);
-        return sendJson(response, 200, createCloudSnapshot(state));
+            state = submitDraftReview(state, draftId, {
+              reviewerId: state.viewer.user.id,
+              reviewerName: state.viewer.user.name,
+              state:
+                payload.state === 'changes_requested'
+                  ? 'changes_requested'
+                  : 'approved',
+              note: typeof payload.note === 'string' ? payload.note : undefined,
+            });
+            await persistState(state);
+            return createCloudSnapshot(state);
+          },
+        );
       }
 
       if (action === 'change-requests' && draftId) {
-        const payload = await readJson(request);
-        if (!isRecord(payload) || typeof payload.body !== 'string') {
-          return sendJson(response, 400, {
-            error: 'Change request body is required.',
-          });
-        }
+        return handleAuthorizedMutation(
+          response,
+          state,
+          'draft.review',
+          async () => {
+            const payload = await readJson(request);
+            if (!isRecord(payload) || typeof payload.body !== 'string') {
+              throw new Error('Change request body is required.');
+            }
 
-        state = addDraftChangeRequest(state, draftId, {
-          author:
-            typeof payload.author === 'string'
-              ? payload.author
-              : 'Disco reviewer',
-          body: payload.body,
-        });
-        await persistState(state);
-        return sendJson(response, 200, createCloudSnapshot(state));
+            state = addDraftChangeRequest(state, draftId, {
+              author: state.viewer.user.name,
+              body: payload.body,
+            });
+            await persistState(state);
+            return createCloudSnapshot(state);
+          },
+        );
       }
     }
 
@@ -420,35 +479,33 @@ export function createDiscoCloudApiServer(
       url.pathname.endsWith('/publish')
     ) {
       const [, , , channelId] = url.pathname.split('/');
-      try {
-        const snapshot = createCloudSnapshot(state);
-        const channel = state.project.channels.find(
-          (candidate) => candidate.id === channelId,
-        );
-        if (!channel) {
-          throw new Error(`Channel ${channelId} not found.`);
-        }
-        const result = await publishToChannel(
-          snapshot,
-          channel,
-          options.config,
-        );
-        state = publishChannel(state, channelId, now(), {
-          action: 'publish',
-          status: result.status,
-          summary: result.summary,
-          error: result.error,
-        });
-        await persistState(state);
-        return sendJson(response, 200, createCloudSnapshot(state));
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : 'Unknown error';
-        const status = message.includes('not found') ? 404 : 400;
-        return sendJson(response, status, {
-          error: message,
-        });
-      }
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'channel.publish',
+        async () => {
+          const snapshot = createCloudSnapshot(state);
+          const channel = state.project.channels.find(
+            (candidate) => candidate.id === channelId,
+          );
+          if (!channel) {
+            throw new Error(`Channel ${channelId} not found.`);
+          }
+          const result = await publishToChannel(
+            snapshot,
+            channel,
+            options.config,
+          );
+          state = publishChannel(state, channelId, now(), {
+            action: 'publish',
+            status: result.status,
+            summary: result.summary,
+            error: result.error,
+          });
+          await persistState(state);
+          return createCloudSnapshot(state);
+        },
+      );
     }
 
     if (
@@ -457,64 +514,68 @@ export function createDiscoCloudApiServer(
       url.pathname.endsWith('/retry')
     ) {
       const [, , , channelId] = url.pathname.split('/');
-      try {
-        const snapshot = createCloudSnapshot(state);
-        const channel = state.project.channels.find(
-          (candidate) => candidate.id === channelId,
-        );
-        if (!channel) {
-          throw new Error(`Channel ${channelId} not found.`);
-        }
-        const result = await publishToChannel(
-          snapshot,
-          channel,
-          options.config,
-        );
-        state = publishChannel(state, channelId, now(), {
-          action: 'retry',
-          status: result.status,
-          summary: result.summary,
-          error: result.error,
-        });
-        await persistState(state);
-        return sendJson(response, 200, createCloudSnapshot(state));
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : 'Unknown error';
-        const status = message.includes('not found') ? 404 : 400;
-        return sendJson(response, status, {
-          error: message,
-        });
-      }
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'channel.publish',
+        async () => {
+          const snapshot = createCloudSnapshot(state);
+          const channel = state.project.channels.find(
+            (candidate) => candidate.id === channelId,
+          );
+          if (!channel) {
+            throw new Error(`Channel ${channelId} not found.`);
+          }
+          const result = await publishToChannel(
+            snapshot,
+            channel,
+            options.config,
+          );
+          state = publishChannel(state, channelId, now(), {
+            action: 'retry',
+            status: result.status,
+            summary: result.summary,
+            error: result.error,
+          });
+          await persistState(state);
+          return createCloudSnapshot(state);
+        },
+      );
     }
 
     if (request.method === 'POST' && url.pathname === '/api/deploy-events') {
-      const payload = await readJson(request);
-      const providerKind = inferDeployProviderKind(payload, options.config);
-      const provider = resolveDeployProvider(providerKind);
-      const events = provider.normalizeWebhookPayload
-        ? await provider.normalizeWebhookPayload(payload)
-        : [];
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'project.deploy',
+        async () => {
+          const payload = await readJson(request);
+          const providerKind = inferDeployProviderKind(payload, options.config);
+          const provider = resolveDeployProvider(providerKind);
+          const events = provider.normalizeWebhookPayload
+            ? await provider.normalizeWebhookPayload(payload)
+            : [];
 
-      if (events.length === 0) {
-        return sendJson(response, 400, {
-          error:
-            'Deploy payload could not be normalized into a production event with a commit SHA.',
-        });
-      }
+          if (events.length === 0) {
+            throw new Error(
+              'Deploy payload could not be normalized into a production event with a commit SHA.',
+            );
+          }
 
-      for (const event of events) {
-        state = ingestDeployEvent(state, {
-          provider: event.provider,
-          environment: event.environment,
-          commitHash: event.commitHash,
-          deployedAt: event.deployedAt,
-          url: event.url,
-        });
-      }
-      await persistState(state);
+          for (const event of events) {
+            state = ingestDeployEvent(state, {
+              provider: event.provider,
+              environment: event.environment,
+              commitHash: event.commitHash,
+              deployedAt: event.deployedAt,
+              url: event.url,
+            });
+          }
+          await persistState(state);
 
-      return sendJson(response, 200, createCloudSnapshot(state));
+          return createCloudSnapshot(state);
+        },
+      );
     }
 
     return sendJson(response, 404, {
@@ -542,6 +603,29 @@ function sendJson(response: ServerResponse, status: number, payload: unknown) {
   applyCorsHeaders(response);
   response.setHeader('content-type', 'application/json');
   response.end(JSON.stringify(payload));
+}
+
+async function handleAuthorizedMutation(
+  response: ServerResponse,
+  state: CloudState,
+  capability: Parameters<typeof assertCanPerform>[1],
+  run: () => Promise<unknown>,
+) {
+  try {
+    assertCanPerform(state.viewer.membership.role, capability);
+    const payload = await run();
+    return sendJson(response, 200, payload);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    const status = /cannot /i.test(message)
+      ? 403
+      : message.includes('not found')
+        ? 404
+        : 400;
+    return sendJson(response, status, {
+      error: message,
+    });
+  }
 }
 
 function applyCorsHeaders(response: ServerResponse) {

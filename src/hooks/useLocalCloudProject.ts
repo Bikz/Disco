@@ -1,5 +1,6 @@
 import { startTransition, useEffect, useEffectEvent, useState } from 'react';
 
+import { assertCanPerform } from '../core/authorization';
 import { createCloudViewerContext } from '../core/cloud';
 import {
   addCloudChangeRequest,
@@ -120,10 +121,12 @@ export function useLocalCloudProject() {
   }
 
   async function syncProject() {
+    assertCanPerform(viewer.membership.role, 'project.sync');
     await mutate(() => syncCloudProject());
   }
 
   async function ingestDeploy() {
+    assertCanPerform(viewer.membership.role, 'project.deploy');
     await mutate(() =>
       sendDeployEvent({
         provider: 'vercel',
@@ -134,10 +137,12 @@ export function useLocalCloudProject() {
   }
 
   async function generateDraft() {
+    assertCanPerform(viewer.membership.role, 'draft.generate');
     await mutate(() => generateCloudDraft());
   }
 
   async function updateHostedSettings(payload: HostedPageSettingsUpdate) {
+    assertCanPerform(viewer.membership.role, 'project.settings');
     await mutate(() => updateCloudHostedPageSettings(payload));
   }
 
@@ -146,10 +151,12 @@ export function useLocalCloudProject() {
   }
 
   async function publishChannel(channelId: string) {
+    assertCanPerform(viewer.membership.role, 'channel.publish');
     await mutate(() => publishCloudChannel(channelId));
   }
 
   async function retryChannel(channelId: string) {
+    assertCanPerform(viewer.membership.role, 'channel.publish');
     await mutate(() => retryCloudChannel(channelId));
   }
 
@@ -179,6 +186,7 @@ export function useLocalCloudProject() {
   }
 
   async function updateDraft(draftId: string, payload: DraftBatchUpdate) {
+    assertCanPerform(viewer.membership.role, 'draft.edit');
     await mutate(() => updateCloudDraft(draftId, payload));
   }
 
@@ -186,6 +194,7 @@ export function useLocalCloudProject() {
     draftId: string,
     reviewers: Array<{ reviewerId: string; reviewerName: string }>,
   ) {
+    assertCanPerform(viewer.membership.role, 'draft.assign');
     await mutate(() => updateCloudDraftReviewers(draftId, reviewers));
   }
 
@@ -198,17 +207,31 @@ export function useLocalCloudProject() {
       note?: string;
     },
   ) {
-    await mutate(() => submitCloudDraftReview(draftId, payload));
+    assertCanPerform(viewer.membership.role, 'draft.review');
+    await mutate(() =>
+      submitCloudDraftReview(draftId, {
+        ...payload,
+        reviewerId: viewer.user.id,
+        reviewerName: viewer.user.name,
+      }),
+    );
   }
 
   async function addChangeRequest(
     draftId: string,
     payload: { author: string; body: string },
   ) {
-    await mutate(() => addCloudChangeRequest(draftId, payload));
+    assertCanPerform(viewer.membership.role, 'draft.review');
+    await mutate(() =>
+      addCloudChangeRequest(draftId, {
+        ...payload,
+        author: viewer.user.name,
+      }),
+    );
   }
 
   async function unsubscribeSubscriber(subscriberId: string) {
+    assertCanPerform(viewer.membership.role, 'subscriber.manage');
     await mutate(() => unsubscribeCloudSubscriber(subscriberId));
   }
 
@@ -216,18 +239,22 @@ export function useLocalCloudProject() {
     name?: string;
     slug?: string;
   }) {
+    assertCanPerform(viewer.membership.role, 'project.identity');
     await mutate(() => createCloudProject(payload));
   }
 
   async function markRepositoryConnected() {
+    assertCanPerform(viewer.membership.role, 'project.setup');
     await mutate(() => connectCloudRepository(project.id));
   }
 
   async function markDeployConfigured() {
+    assertCanPerform(viewer.membership.role, 'project.setup');
     await mutate(() => configureCloudDeploy(project.id));
   }
 
   async function markChannelsConfigured() {
+    assertCanPerform(viewer.membership.role, 'project.setup');
     await mutate(() => configureCloudChannels(project.id));
   }
 
@@ -236,6 +263,7 @@ export function useLocalCloudProject() {
       return;
     }
 
+    assertCanPerform(viewer.membership.role, 'draft.publish');
     await mutate(() => approveCloudDraft(project.drafts[0].id));
   }
 

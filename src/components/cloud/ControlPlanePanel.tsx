@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { canPerform } from '../../core/authorization';
 import type { HostedSurfaceModel } from '../../core/output';
 import type {
   CloudProject,
@@ -136,6 +137,26 @@ export function ControlPlanePanel(props: {
   const [reviewerName, setReviewerName] = useState('');
   const [reviewerId, setReviewerId] = useState('');
   const [reviewNote, setReviewNote] = useState('');
+  const viewerRole = props.viewer.membership.role;
+  const permissions = {
+    canManageProjectIdentity: canPerform(viewerRole, 'project.identity'),
+    canManageHostedSettings: canPerform(viewerRole, 'project.settings'),
+    canSyncProject: canPerform(viewerRole, 'project.sync'),
+    canIngestDeploy: canPerform(viewerRole, 'project.deploy'),
+    canGenerateDraft: canPerform(viewerRole, 'draft.generate'),
+    canManageSetup: canPerform(viewerRole, 'project.setup'),
+    canApproveDraft: canPerform(viewerRole, 'draft.publish'),
+    canEditDraft: canPerform(viewerRole, 'draft.edit'),
+    canAssignReviewers: canPerform(viewerRole, 'draft.assign'),
+    canReviewDraft: canPerform(viewerRole, 'draft.review'),
+    canPublishChannels: canPerform(viewerRole, 'channel.publish'),
+    canManageSubscribers: canPerform(viewerRole, 'subscriber.manage'),
+  };
+  const roleGuidance = permissions.canPublishChannels
+    ? 'This role can review, configure, and publish changelog surfaces.'
+    : permissions.canEditDraft
+      ? 'This role can edit and review drafts but cannot publish or change project settings.'
+      : 'This role is read-only in the hosted control plane.';
 
   useEffect(() => {
     setReviewerName(props.viewer.user.name);
@@ -242,6 +263,7 @@ export function ControlPlanePanel(props: {
           <div className="settings-form__meta">
             <span className="settings-form__label">Role</span>
             <strong>{props.viewer.membership.role}</strong>
+            <span>{roleGuidance}</span>
           </div>
         </div>
       </div>
@@ -284,7 +306,7 @@ export function ControlPlanePanel(props: {
         <div className="settings-form__actions">
           <button
             className="control-bar__button control-bar__button--ghost"
-            disabled={props.mutating}
+            disabled={props.mutating || !permissions.canManageProjectIdentity}
             type="submit"
           >
             Save project identity
@@ -542,7 +564,11 @@ export function ControlPlanePanel(props: {
         <div className="settings-form__actions">
           <button
             className="control-bar__button control-bar__button--ghost"
-            disabled={props.mutating || saveState === 'saving'}
+            disabled={
+              props.mutating ||
+              saveState === 'saving' ||
+              !permissions.canManageHostedSettings
+            }
             type="submit"
           >
             {saveState === 'saving'
@@ -561,21 +587,21 @@ export function ControlPlanePanel(props: {
           Open hosted page
         </a>
         <button
-          disabled={props.mutating}
+          disabled={props.mutating || !permissions.canSyncProject}
           onClick={() => void props.onSyncProject()}
           type="button"
         >
           Sync project
         </button>
         <button
-          disabled={props.mutating}
+          disabled={props.mutating || !permissions.canIngestDeploy}
           onClick={() => void props.onIngestDeploy()}
           type="button"
         >
           Ingest deploy
         </button>
         <button
-          disabled={props.mutating}
+          disabled={props.mutating || !permissions.canGenerateDraft}
           onClick={() => void props.onGenerateDraft()}
           type="button"
         >
@@ -588,7 +614,9 @@ export function ControlPlanePanel(props: {
           <button
             className="control-bar__button control-bar__button--ghost"
             disabled={
-              props.mutating || props.project.projectSetup.repoConnected
+              props.mutating ||
+              props.project.projectSetup.repoConnected ||
+              !permissions.canManageSetup
             }
             onClick={() => void props.onMarkRepositoryConnected()}
             type="button"
@@ -600,7 +628,9 @@ export function ControlPlanePanel(props: {
           <button
             className="control-bar__button control-bar__button--ghost"
             disabled={
-              props.mutating || props.project.projectSetup.deployConfigured
+              props.mutating ||
+              props.project.projectSetup.deployConfigured ||
+              !permissions.canManageSetup
             }
             onClick={() => void props.onMarkDeployConfigured()}
             type="button"
@@ -611,7 +641,11 @@ export function ControlPlanePanel(props: {
           </button>
           <button
             className="control-bar__button control-bar__button--ghost"
-            disabled={props.mutating || props.project.projectSetup.publishReady}
+            disabled={
+              props.mutating ||
+              props.project.projectSetup.publishReady ||
+              !permissions.canManageSetup
+            }
             onClick={() => void props.onMarkChannelsConfigured()}
             type="button"
           >
@@ -647,7 +681,7 @@ export function ControlPlanePanel(props: {
         {props.latestDraft ? (
           <button
             className="control-bar__button control-bar__button--ghost"
-            disabled={props.mutating}
+            disabled={props.mutating || !permissions.canApproveDraft}
             onClick={() => void props.onApproveLatestDraft()}
             type="button"
           >
@@ -749,7 +783,11 @@ export function ControlPlanePanel(props: {
           <div className="settings-form__actions">
             <button
               className="control-bar__button control-bar__button--ghost"
-              disabled={props.mutating || draftSaveState === 'saving'}
+              disabled={
+                props.mutating ||
+                draftSaveState === 'saving' ||
+                !permissions.canEditDraft
+              }
               type="submit"
             >
               {draftSaveState === 'saving'
@@ -858,7 +896,8 @@ export function ControlPlanePanel(props: {
                 props.mutating ||
                 !props.latestDraft ||
                 !reviewerId.trim() ||
-                !reviewerName.trim()
+                !reviewerName.trim() ||
+                !permissions.canAssignReviewers
               }
               onClick={() => {
                 if (!props.latestDraft) {
@@ -877,6 +916,14 @@ export function ControlPlanePanel(props: {
               Assign reviewer
             </button>
           </div>
+          <label className="settings-form__field">
+            <span>Reviewing as</span>
+            <input
+              disabled
+              type="text"
+              value={`${props.viewer.user.name} • ${props.viewer.user.email}`}
+            />
+          </label>
           <label className="settings-form__field">
             <span>Review note</span>
             <textarea
@@ -906,7 +953,8 @@ export function ControlPlanePanel(props: {
               disabled={
                 props.mutating ||
                 !props.latestDraft ||
-                !changeRequestNote.trim()
+                !changeRequestNote.trim() ||
+                !permissions.canReviewDraft
               }
               onClick={async () => {
                 if (!props.latestDraft || !changeRequestNote.trim()) {
@@ -915,7 +963,7 @@ export function ControlPlanePanel(props: {
                 setChangeRequestState('saving');
                 try {
                   await props.onAddChangeRequest(props.latestDraft.id, {
-                    author: reviewerName.trim() || 'Disco reviewer',
+                    author: props.viewer.user.name,
                     body: changeRequestNote.trim(),
                   });
                   setChangeRequestNote('');
@@ -937,8 +985,7 @@ export function ControlPlanePanel(props: {
               disabled={
                 props.mutating ||
                 !props.latestDraft ||
-                !reviewerId.trim() ||
-                !reviewerName.trim()
+                !permissions.canReviewDraft
               }
               onClick={() => {
                 if (!props.latestDraft) {
@@ -946,8 +993,8 @@ export function ControlPlanePanel(props: {
                 }
 
                 void props.onSubmitReview(props.latestDraft.id, {
-                  reviewerId: reviewerId.trim(),
-                  reviewerName: reviewerName.trim(),
+                  reviewerId: props.viewer.user.id,
+                  reviewerName: props.viewer.user.name,
                   state: 'approved',
                   note: reviewNote.trim() || undefined,
                 });
@@ -994,7 +1041,7 @@ export function ControlPlanePanel(props: {
             </div>
             <button
               className="control-bar__button control-bar__button--ghost"
-              disabled={props.mutating}
+              disabled={props.mutating || !permissions.canPublishChannels}
               onClick={() => void props.onPublishChannel(channel.id)}
               type="button"
             >
@@ -1003,7 +1050,7 @@ export function ControlPlanePanel(props: {
             {channel.deliveryState === 'failed' ? (
               <button
                 className="control-bar__button control-bar__button--ghost"
-                disabled={props.mutating}
+                disabled={props.mutating || !permissions.canPublishChannels}
                 onClick={() => void props.onRetryChannel(channel.id)}
                 type="button"
               >
@@ -1048,7 +1095,9 @@ export function ControlPlanePanel(props: {
                 {subscriber.status === 'active' ? (
                   <button
                     className="control-bar__button control-bar__button--ghost"
-                    disabled={props.mutating}
+                    disabled={
+                      props.mutating || !permissions.canManageSubscribers
+                    }
                     onClick={() =>
                       void props.onUnsubscribeSubscriber(subscriber.id)
                     }
