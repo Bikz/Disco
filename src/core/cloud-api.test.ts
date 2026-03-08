@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, test } from 'node:test';
+
+import { generateUpdates } from '../../scripts/generate-updates';
+import { createDiscoCloudApiServer } from './cloud-api';
+import type { CloudSnapshot } from './cloud-store';
+import {
+  loadCloudState,
+  loadDiscoConfig,
+  resolveCloudStatePath,
+  resolveConfiguredOutputPath,
+} from './server';
+
+describe('cloud api', () => {
+  test('serves the local draft generation and approval flow over HTTP', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'disco-api-'));
+    const workspace = path.join(root, 'workspace');
+    const targetRepo = path.join(root, 'target-repo');
+    const publishedAt = '2026-03-08T21:00:00.000Z';
+
+    await initRepo(workspace, {
+      '.gitignore': '.disco\n',
+      'README.md': '# Disco workspace\n',
+      'disco.config.json': JSON.stringify(
+        {
+          productName: 'Acme',
+          repoPath: targetRepo,
+          bundling: {
+            mode: 'deploy',
+            days: 30,
+            maxEntries: 12,
+          },
+          deploy: {
+            provider: 'none',
+            mode: 'git-only',
+          },
+          outputs: {
+            feedPath: 'output/changelog-feed.json',
+            entriesPath: 'output/disco.entries.json',
+            entriesYamlPath: 'output/disco.entries.yaml',
+          },
+          review: {
+            writebackBranch: 'disco/published-changelog',
+            writebackStrategy: 'commit',
+          },
+        },
+        null,
+        2,
+      ),
+    });
+
+    await initRepo(targetRepo, {
+      'README.md': '# Target repo\n',
+    });
+    await commitFile(
+      targetRepo,
+      'src/app/changelog/page.tsx',
+      'export const changelogPage = true;\n',
+      'feat: launch hosted changelog page',
+    );
+
+    const config = await loadDiscoConfig(workspace);
+    const outputPath = resolveConfiguredOutputPath(config, workspace);
+    const feed = await generateUpdates({
+      config,
+      outputPath,
+      skipWebhook: true,
+      skipEnrichment: true,
+    });
+    const state = await loadCloudState(feed, workspace);
+    const server = createDiscoCloudApiServer({
+      config,
+      initialState: state,
+      seedFeed: feed,
+      repoRoot: workspace,
+      now: () => publishedAt,
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+
+    try {
+      const address = server.address();
+      assert.ok(address && typeof address === 'object');
+      const baseUrl = `http://127.0.0.1:${address.port}`;
+
+      const generated = await requestJson(`${baseUrl}/api/drafts/generate`, {
+        method: 'POST',
+      });
+      const draftId = generated.project.drafts[0]?.id;
+      assert.ok(draftId);
+
+      const approved = await requestJson(
+        `${baseUrl}/api/drafts/${draftId}/approve`,
+        {
+          method: 'POST',
+        },
+      );
+      const project = await requestJson(`${baseUrl}/api/project`);
+      const persistedState = await readFile(
+        resolveCloudStatePath(workspace),
+        'utf8',
+      );
+
+      assert.equal(approved.feed.project.publishedAt, publishedAt);
+      assert.equal(approved.writeback?.publishedAt, publishedAt);
+      assert.ok(approved.writeback?.commitSha);
+      assert.equal(project.writeback?.commitSha, approved.writeback?.commitSha);
+      assert.equal(
+        runGit(workspace, ['branch', '--show-current']).trim(),
+        'disco/published-changelog',
+      );
+      assert.equal(
+        runGit(workspace, ['log', '-1', '--pretty=%s']).trim(),
+        'Publish Disco changelog updates',
+      );
+      assert.match(persistedState, /"lastWriteback"/);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+  });
+});
+
+async function initRepo(
+  cwd: string,
+  files: Record<string, string>,
+): Promise<void> {
+  runGit(path.dirname(cwd), ['init', cwd]);
+  runGit(cwd, ['config', 'user.email', 'disco@example.com']);
+  runGit(cwd, ['config', 'user.name', 'Disco']);
+
+  for (const [filePath, content] of Object.entries(files)) {
+    await writeRepoFile(cwd, filePath, content);
+  }
+
+  runGit(cwd, ['add', '.']);
+  runGit(cwd, ['commit', '-m', 'Initial commit']);
+}
+
+async function commitFile(
+  cwd: string,
+  filePath: string,
+  content: string,
+  message: string,
+) {
+  await writeRepoFile(cwd, filePath, content);
+  runGit(cwd, ['add', filePath]);
+  runGit(cwd, ['commit', '-m', message]);
+}
+
+async function writeRepoFile(cwd: string, filePath: string, content: string) {
+  const absolutePath = path.join(cwd, filePath);
+  await mkdir(path.dirname(absolutePath), { recursive: true });
+  await writeFile(absolutePath, content, { flag: 'w' });
+}
+
+async function requestJson(
+  input: string,
+  init?: RequestInit,
+): Promise<CloudSnapshot> {
+  const response = await fetch(input, init);
+  const body = await response.text();
+  assert.equal(response.ok, true, body);
+  return JSON.parse(body) as CloudSnapshot;
+}
+
+function runGit(cwd: string, args: string[]) {
+  const result = spawnSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+  });
+
+  if (result.status !== 0) {
+    throw new Error(result.stderr || `git ${args.join(' ')} failed`);
+  }
+
+  return result.stdout;
+}
