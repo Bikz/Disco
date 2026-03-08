@@ -96,6 +96,94 @@ function createTestState() {
 }
 
 describe('cloud-store', () => {
+  test('derives publish state for each channel from output configuration', () => {
+    const config = mergeConfig({
+      productName: 'Acme',
+      repoPath: '../acme',
+      outputs: {
+        hostedPage: {
+          enabled: false,
+          subdomain: 'acme',
+        },
+        embed: {
+          enabled: false,
+          widget: true,
+        },
+        notifications: {
+          slack: true,
+          discord: false,
+          emailDigest: true,
+        },
+      },
+      deploy: {
+        provider: 'none',
+        mode: 'git-only',
+      },
+    });
+    const feed = {
+      project: {
+        name: 'Acme',
+        slug: 'acme',
+        targetRepo: '../acme',
+        generatedAt: '2026-03-08T15:30:00.000Z',
+        publishedAt: '2026-03-08T16:00:00.000Z',
+        sourceOfTruth: 'git' as const,
+        reviewMode: 'app-writeback' as const,
+      },
+      overview: {
+        entries: 0,
+        commitsConsidered: 0,
+        customerVisibleCommits: 0,
+        shippingIntensity: 'quiet' as const,
+        mode: 'deploy' as const,
+        shippedAccuracy: 'git-inferred' as const,
+      },
+      entries: [],
+    };
+    const project = createCloudProject(feed, undefined, config);
+
+    const hostedChannel = project.channels.find(
+      (channel) => channel.kind === 'hosted-page',
+    );
+    const embedChannel = project.channels.find(
+      (channel) => channel.kind === 'embed-feed',
+    );
+    const widgetChannel = project.channels.find(
+      (channel) => channel.kind === 'widget',
+    );
+    const slackChannel = project.channels.find(
+      (channel) => channel.kind === 'slack',
+    );
+    const discordChannel = project.channels.find(
+      (channel) => channel.kind === 'discord',
+    );
+    const emailChannel = project.channels.find(
+      (channel) => channel.kind === 'email-digest',
+    );
+
+    assert.equal(hostedChannel?.status, 'draft');
+    assert.equal(hostedChannel?.publishStatus, 'draft');
+    assert.equal(hostedChannel?.lastPublishedAt, undefined);
+    assert.equal(hostedChannel?.destinationLabel, 'acme.disco.page');
+    assert.equal(embedChannel?.status, 'draft');
+    assert.equal(embedChannel?.publishStatus, 'draft');
+    assert.equal(embedChannel?.lastPublishedAt, undefined);
+    assert.equal(embedChannel?.destinationLabel, 'Product embed feed');
+    assert.equal(widgetChannel?.status, 'live');
+    assert.equal(widgetChannel?.publishStatus, 'published');
+    assert.equal(widgetChannel?.lastPublishedAt, '2026-03-08T16:00:00.000Z');
+    assert.equal(widgetChannel?.destinationLabel, 'Embeddable widget ready');
+    assert.equal(slackChannel?.status, 'live');
+    assert.equal(slackChannel?.publishStatus, 'published');
+    assert.equal(slackChannel?.lastPublishedAt, '2026-03-08T16:00:00.000Z');
+    assert.equal(discordChannel?.status, 'draft');
+    assert.equal(discordChannel?.publishStatus, 'draft');
+    assert.equal(discordChannel?.lastPublishedAt, undefined);
+    assert.equal(emailChannel?.status, 'live');
+    assert.equal(emailChannel?.publishStatus, 'published');
+    assert.equal(emailChannel?.lastPublishedAt, '2026-03-08T16:00:00.000Z');
+  });
+
   test('creates drafts, approves the matching review item, and upgrades shipped accuracy', () => {
     let { state } = createTestState();
     const hostedChannel = state.project.channels.find(
