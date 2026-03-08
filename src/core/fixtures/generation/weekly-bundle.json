@@ -1,0 +1,120 @@
+{
+  "kind": "bundle",
+  "config": {
+    "productName": "Acme",
+    "repoPath": "../acme",
+    "siteUrl": "https://acme.test",
+    "bundling": {
+      "mode": "weekly",
+      "maxEntries": 10
+    },
+    "repo": {
+      "repositoryUrl": "https://github.com/acme/app.git"
+    },
+    "deploy": {
+      "provider": "none",
+      "mode": "git-only",
+      "environment": "production"
+    }
+  },
+  "commits": [
+    {
+      "hash": "wk11111111111",
+      "subject": "feat: launch public changelog page",
+      "body": "",
+      "author": "Disco",
+      "committedAt": "2026-03-08T12:00:00.000Z",
+      "files": ["src/app/changelog/page.tsx"],
+      "type": "feat",
+      "scope": null
+    },
+    {
+      "hash": "wk22222222222",
+      "subject": "fix: polish embedded widget state",
+      "body": "",
+      "author": "Disco",
+      "committedAt": "2026-03-07T10:30:00.000Z",
+      "files": ["src/components/widget.tsx"],
+      "type": "fix",
+      "scope": null
+    },
+    {
+      "hash": "wk33333333333",
+      "subject": "feat: support filtered export views",
+      "body": "",
+      "author": "Disco",
+      "committedAt": "2026-03-06T09:15:00.000Z",
+      "files": ["src/app/exports/page.tsx"],
+      "type": "feat",
+      "scope": null
+    },
+    {
+      "hash": "wk44444444444",
+      "subject": "fix: improve dashboard loading states",
+      "body": "",
+      "author": "Disco",
+      "committedAt": "2026-03-05T08:00:00.000Z",
+      "files": ["src/app/dashboard/loading.tsx"],
+      "type": "fix",
+      "scope": null
+    }
+  ],
+  "expected": [
+    {
+      "id": "2026-W10-product-experience-exports",
+      "title": "Product and Experience kept getting sharper",
+      "summary": "This stretch added new surface area across product and experience, while also tightening the product around the edges.",
+      "shippedAt": "2026-03-08T12:00:00.000Z",
+      "kind": "Improvement",
+      "themes": ["Product", "Experience", "Exports"],
+      "highlights": [
+        {
+          "headline": "The product now has a public changelog",
+          "detail": "The product now has a public changelog page for following improvements over time. That gives customers a clearer view into how the product keeps evolving."
+        },
+        {
+          "headline": "More reliable dashboard",
+          "detail": "The product now smooths out polish embedded widget state in the dashboard. That makes the product feel smoother in everyday use."
+        },
+        {
+          "headline": "The product now supports filtered export views",
+          "detail": "The product now supports filtered export views. That makes it easier to trust and share what comes out of the product."
+        }
+      ],
+      "sources": [
+        {
+          "hash": "wk11111111111",
+          "subject": "feat: launch public changelog page",
+          "committedAt": "2026-03-08T12:00:00.000Z",
+          "type": "feat",
+          "scope": null
+        },
+        {
+          "hash": "wk22222222222",
+          "subject": "fix: polish embedded widget state",
+          "committedAt": "2026-03-07T10:30:00.000Z",
+          "type": "fix",
+          "scope": null
+        },
+        {
+          "hash": "wk33333333333",
+          "subject": "feat: support filtered export views",
+          "committedAt": "2026-03-06T09:15:00.000Z",
+          "type": "feat",
+          "scope": null
+        }
+      ],
+      "deploy": {
+        "provider": "none",
+        "environment": "production",
+        "commitHash": "wk11111111111",
+        "deployedAt": "2026-03-08T12:00:00.000Z",
+        "inferred": true
+      },
+      "links": {
+        "siteUrl": "https://acme.test",
+        "commitUrl": "https://github.com/acme/app/commit/wk11111111111"
+      }
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "kind": "filter-and-bundle",
+  "config": {
+    "productName": "Acme",
+    "repoPath": "../acme",
+    "filters": {
+      "excludedSubjectHints": ["debug"]
+    },
+    "deploy": {
+      "provider": "none",
+      "mode": "git-only"
+    }
+  },
+  "commits": [
+    {
+      "hash": "flt1111111111",
+      "subject": "feat: launch public changelog page",
+      "body": "",
+      "author": "Disco",
+      "committedAt": "2026-03-08T12:00:00.000Z",
+      "files": ["src/app/changelog/page.tsx"],
+      "type": "feat",
+      "scope": null
+    },
+    {
+      "hash": "flt2222222222",
+      "subject": "chore: tune internal ci workflow",
+      "body": "",
+      "author": "Disco",
+      "committedAt": "2026-03-08T11:00:00.000Z",
+      "files": [".github/workflows/ci.yml"],
+      "type": "chore",
+      "scope": null
+    },
+    {
+      "hash": "flt3333333333",
+      "subject": "refactor: dashboard loading states",
+      "body": "",
+      "author": "Disco",
+      "committedAt": "2026-03-08T10:00:00.000Z",
+      "files": ["src/app/dashboard/loading.tsx"],
+      "type": "refactor",
+      "scope": null
+    },
+    {
+      "hash": "flt4444444444",
+      "subject": "fix: debug flaky route",
+      "body": "",
+      "author": "Disco",
+      "committedAt": "2026-03-08T09:00:00.000Z",
+      "files": ["src/app/routes/debug.ts"],
+      "type": "fix",
+      "scope": null
+    }
+  ],
+  "expectedVisibleIds": ["flt1111111111", "flt3333333333"],
+  "expected": [
+    {
+      "id": "flt1111111111",
+      "title": "The product now has a public changelog",
+      "summary": "The product now has a public changelog page for following improvements over time. That gives customers a clearer view into how the product keeps evolving.",
+      "shippedAt": "2026-03-08T12:00:00.000Z",
+      "kind": "New",
+      "themes": ["Product"],
+      "highlights": [],
+      "deploy": {
+        "provider": "none",
+        "environment": "production",
+        "commitHash": "flt1111111111",
+        "deployedAt": "2026-03-08T12:00:00.000Z",
+        "inferred": true
+      },
+      "links": {},
+      "sources": [
+        {
+          "hash": "flt1111111111",
+          "subject": "feat: launch public changelog page",
+          "committedAt": "2026-03-08T12:00:00.000Z",
+          "type": "feat",
+          "scope": null
+        }
+      ],
+      "dayTitle": "New capabilities shipped for Product and Dashboard"
+    },
+    {
+      "id": "flt3333333333",
+      "title": "More reliable dashboard",
+      "summary": "The product now smooths out dashboard loading states in the dashboard. That makes the dashboard easier to scan and move through.",
+      "shippedAt": "2026-03-08T10:00:00.000Z",
+      "kind": "Improvement",
+      "themes": ["Dashboard"],
+      "highlights": [],
+      "deploy": {
+        "provider": "none",
+        "environment": "production",
+        "commitHash": "flt3333333333",
+        "deployedAt": "2026-03-08T10:00:00.000Z",
+        "inferred": true
+      },
+      "links": {},
+      "sources": [
+        {
+          "hash": "flt3333333333",
+          "subject": "refactor: dashboard loading states",
+          "committedAt": "2026-03-08T10:00:00.000Z",
+          "type": "refactor",
+          "scope": null
+        }
+      ],
+      "dayTitle": "New capabilities shipped for Product and Dashboard"
+    }
+  ]
+}

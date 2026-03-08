@@ -1,0 +1,140 @@
+{
+  "kind": "bundle",
+  "config": {
+    "productName": "Acme",
+    "repoPath": "../acme",
+    "siteUrl": "https://acme.test",
+    "repo": {
+      "repositoryUrl": "https://github.com/acme/app.git"
+    },
+    "deploy": {
+      "provider": "vercel",
+      "mode": "webhook",
+      "environment": "production"
+    }
+  },
+  "commits": [
+    {
+      "hash": "aaa1111111111",
+      "subject": "feat: launch public changelog page",
+      "body": "",
+      "author": "Disco",
+      "committedAt": "2026-03-08T12:00:00.000Z",
+      "files": ["src/app/changelog/page.tsx"],
+      "type": "feat",
+      "scope": null
+    },
+    {
+      "hash": "bbb2222222222",
+      "subject": "fix: polish embedded widget state",
+      "body": "",
+      "author": "Disco",
+      "committedAt": "2026-03-08T10:30:00.000Z",
+      "files": ["src/components/widget.tsx"],
+      "type": "fix",
+      "scope": null
+    },
+    {
+      "hash": "ccc3333333333",
+      "subject": "refactor: improve dashboard loading states",
+      "body": "",
+      "author": "Disco",
+      "committedAt": "2026-03-08T09:15:00.000Z",
+      "files": ["src/app/dashboard/loading.tsx"],
+      "type": "refactor",
+      "scope": null
+    }
+  ],
+  "expected": [
+    {
+      "id": "aaa1111111111",
+      "title": "The product now has a public changelog",
+      "summary": "The product now has a public changelog page for following improvements over time. That gives customers a clearer view into how the product keeps evolving.",
+      "shippedAt": "2026-03-08T12:00:00.000Z",
+      "kind": "New",
+      "themes": ["Product"],
+      "highlights": [],
+      "deploy": {
+        "provider": "vercel",
+        "environment": "production",
+        "commitHash": "aaa1111111111",
+        "deployedAt": "2026-03-08T12:00:00.000Z",
+        "inferred": false
+      },
+      "links": {
+        "siteUrl": "https://acme.test",
+        "commitUrl": "https://github.com/acme/app/commit/aaa1111111111"
+      },
+      "sources": [
+        {
+          "hash": "aaa1111111111",
+          "subject": "feat: launch public changelog page",
+          "committedAt": "2026-03-08T12:00:00.000Z",
+          "type": "feat",
+          "scope": null
+        }
+      ],
+      "dayTitle": "New capabilities shipped for Product, Experience, and Dashboard"
+    },
+    {
+      "id": "bbb2222222222",
+      "title": "More reliable dashboard",
+      "summary": "The product now smooths out polish embedded widget state in the dashboard. That makes the product feel smoother in everyday use.",
+      "shippedAt": "2026-03-08T10:30:00.000Z",
+      "kind": "Improvement",
+      "themes": ["Experience"],
+      "highlights": [],
+      "deploy": {
+        "provider": "vercel",
+        "environment": "production",
+        "commitHash": "bbb2222222222",
+        "deployedAt": "2026-03-08T10:30:00.000Z",
+        "inferred": false
+      },
+      "links": {
+        "siteUrl": "https://acme.test",
+        "commitUrl": "https://github.com/acme/app/commit/bbb2222222222"
+      },
+      "sources": [
+        {
+          "hash": "bbb2222222222",
+          "subject": "fix: polish embedded widget state",
+          "committedAt": "2026-03-08T10:30:00.000Z",
+          "type": "fix",
+          "scope": null
+        }
+      ],
+      "dayTitle": "New capabilities shipped for Product, Experience, and Dashboard"
+    },
+    {
+      "id": "ccc3333333333",
+      "title": "More reliable dashboard",
+      "summary": "The product now smooths out dashboard loading states in the dashboard. That makes the dashboard easier to scan and move through.",
+      "shippedAt": "2026-03-08T09:15:00.000Z",
+      "kind": "Improvement",
+      "themes": ["Dashboard"],
+      "highlights": [],
+      "deploy": {
+        "provider": "vercel",
+        "environment": "production",
+        "commitHash": "ccc3333333333",
+        "deployedAt": "2026-03-08T09:15:00.000Z",
+        "inferred": false
+      },
+      "links": {
+        "siteUrl": "https://acme.test",
+        "commitUrl": "https://github.com/acme/app/commit/ccc3333333333"
+      },
+      "sources": [
+        {
+          "hash": "ccc3333333333",
+          "subject": "refactor: improve dashboard loading states",
+          "committedAt": "2026-03-08T09:15:00.000Z",
+          "type": "refactor",
+          "scope": null
+        }
+      ],
+      "dayTitle": "New capabilities shipped for Product, Experience, and Dashboard"
+    }
+  ]
+}
