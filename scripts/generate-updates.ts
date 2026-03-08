@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { GoogleGenAI, Type, Schema } from '@google/genai';
+import { GoogleGenAI, type Schema, Type } from '@google/genai';
 
 type BundlingMode = 'deploy' | 'weekly';
 type DiscoEntryKind = 'Improvement' | 'New' | 'Performance';
@@ -11,10 +11,21 @@ interface DiscoConfig {
   repoPath: string;
   siteUrl?: string;
   includeSources?: boolean;
+  webhookUrl?: string;
+  webhookFormat?: 'slack' | 'discord';
   bundling?: {
     mode?: BundlingMode;
     days?: number;
     maxEntries?: number;
+  };
+  filters?: {
+    customerPathHints?: string[];
+    nonCustomerPathHints?: string[];
+    internalPathHints?: string[];
+    excludedSubjectHints?: string[];
+    internalSubjectHints?: string[];
+    userFacingRefactorHints?: string[];
+    visibleExceptions?: string[];
   };
 }
 
@@ -55,14 +66,102 @@ interface NarrativeDraft {
   highlights?: Array<{ headline: string; detail: string }>;
 }
 
+interface DiscoFeed {
+  product: {
+    name: string;
+    targetRepo: string;
+    generatedAt: string;
+  };
+  overview: {
+    entries: number;
+    commitsConsidered: number;
+    customerVisibleCommits: number;
+    shippingIntensity: string;
+    mode?: BundlingMode;
+  };
+  entries: DiscoEntry[];
+}
+
+interface VisibilityRules {
+  customerPathHints: string[];
+  nonCustomerPathHints: string[];
+  internalPathHints: string[];
+  excludedSubjectHints: RegExp[];
+  internalSubjectHints: RegExp[];
+  userFacingRefactorHints: RegExp[];
+  visibleExceptions: RegExp[];
+}
+
 const DEFAULT_CONFIG: DiscoConfig = {
   productName: 'Disco Demo',
   repoPath: '../DealScan',
   includeSources: true,
+  webhookFormat: 'slack',
   bundling: {
     mode: 'deploy',
     days: 150,
     maxEntries: 36,
+  },
+  filters: {
+    customerPathHints: [
+      'apps/web/src',
+      'src/pages',
+      'src/features',
+      'src/routes',
+      'src/components',
+      'src/services',
+    ],
+    nonCustomerPathHints: [
+      '__tests__',
+      '.github/',
+      'playwright',
+      'vitest',
+      'fixtures/',
+      'migrations/',
+      'docs/',
+      'src/pages/admin',
+      'apps/web/src/tests',
+    ],
+    internalPathHints: ['apps/api/prisma', 'packages/contracts'],
+    excludedSubjectHints: [
+      '\\bdebug(?:ging)?\\b',
+      '\\blogging\\b',
+      '\\bcleanup\\b',
+      '\\binitialize\\b',
+      '\\bimport .+ history\\b',
+      '\\brequirements\\.txt\\b',
+      '\\bworker build\\b',
+      '\\btypescript errors?\\b',
+      '\\benvschema\\b',
+      '\\buuid generation\\b',
+      '\\bduplicate files\\b',
+      '\\badmin authorization\\b',
+      '\\brole verification\\b',
+      '\\bstorage bucket\\b',
+      '\\bopenapi\\b',
+      '\\bcors\\b',
+      '\\bhelmet\\b',
+      '\\blocalhost\\b',
+      '\\btypescript\\b',
+      '\\bpython syntax\\b',
+      '\\bdirname\\b',
+      '\\bdb\\.py\\b',
+      '\\bworker bucket\\b',
+      '\\bnyc3\\b',
+      '\\btoken fetch\\b',
+      '\\bprompt crud\\b',
+      '\\bapi endpoints?\\b',
+    ],
+    internalSubjectHints: [
+      '\\b(railway|prisma|pgbouncer|telemetry|metrics?|monitoring|journey|health checks?|monitoring config|schema refs?|metadata|resolver|verifier|migration|playbook|tracker)\\b',
+    ],
+    userFacingRefactorHints: [
+      '(dashboard|layout|navigation|section nav|header|footer|summary|tab|compare|landing|onboarding|upload|chat|auth|status bar|banner|empty state|workflow|deal creation)',
+    ],
+    visibleExceptions: [
+      '(dashboard|upload|document|summary|auth|sign-?in|chat|compare|export|report|redirect|empty state|tab|header|footer|onboarding|company|deal|analysis completion|status bar)',
+      'public status',
+    ],
   },
 };
 
@@ -75,70 +174,20 @@ const IGNORED_TYPES = new Set([
   'style',
 ]);
 const USER_FACING_TYPES = new Set(['feat', 'fix', 'perf']);
-const CUSTOMER_PATH_HINTS = [
-  'apps/web/src',
-  'src/pages',
-  'src/features',
-  'src/routes',
-  'src/components',
-  'src/services',
-];
-const NON_CUSTOMER_PATH_HINTS = [
-  '__tests__',
-  '.github/',
-  'playwright',
-  'vitest',
-  'fixtures/',
-  'migrations/',
-  'docs/',
-  'src/pages/admin',
-  'apps/web/src/tests',
-];
-const USER_FACING_REFACTOR_HINTS =
-  /(dashboard|layout|navigation|section nav|header|footer|summary|tab|compare|landing|onboarding|upload|chat|auth|status bar|banner|empty state|workflow|deal creation)/i;
-const INTERNAL_SUBJECT_HINTS =
-  /\b(railway|prisma|pgbouncer|telemetry|metrics?|monitoring|journey|health checks?|monitoring config|schema refs?|metadata|resolver|verifier|migration|playbook|tracker)\b/i;
-const INTERNAL_PATH_HINTS = ['apps/api/prisma', 'packages/contracts'];
-const EXCLUDED_SUBJECT_HINTS = [
-  /\bdebug(?:ging)?\b/i,
-  /\blogging\b/i,
-  /\bcleanup\b/i,
-  /\binitialize\b/i,
-  /\bimport .+ history\b/i,
-  /\brequirements\.txt\b/i,
-  /\bworker build\b/i,
-  /\btypescript errors?\b/i,
-  /\benvschema\b/i,
-  /\buuid generation\b/i,
-  /\bduplicate files\b/i,
-  /\badmin authorization\b/i,
-  /\brole verification\b/i,
-  /\bstorage bucket\b/i,
-  /\bopenapi\b/i,
-  /\bcors\b/i,
-  /\bhelmet\b/i,
-  /\blocalhost\b/i,
-  /\btypescript\b/i,
-  /\bpython syntax\b/i,
-  /\bdirname\b/i,
-  /\bdb\.py\b/i,
-  /\bworker bucket\b/i,
-  /\bnyc3\b/i,
-  /\btoken fetch\b/i,
-  /\bprompt crud\b/i,
-  /\bapi endpoints?\b/i,
-];
 
 async function main() {
   const config = await loadConfig();
+  const visibilityRules = getVisibilityRules(config);
   const repoPath = resolveRepoPath(config);
   const commits = await collectCommits(repoPath, config);
-  const visibleCommits = commits.filter(isCustomerVisible);
+  const visibleCommits = commits.filter((commit) =>
+    isCustomerVisible(commit, visibilityRules),
+  );
   const entries = bundleCommits(visibleCommits, config);
   const outputPath = resolveOutputPath();
   await enrichWithAI(entries, config, outputPath);
 
-  const payload = {
+  const payload: DiscoFeed = {
     product: {
       name: config.productName,
       targetRepo: path.relative(process.cwd(), repoPath) || '.',
@@ -156,6 +205,7 @@ async function main() {
 
   await mkdir(path.dirname(outputPath), { recursive: true });
   await writeFile(outputPath, JSON.stringify(payload, null, 2));
+  await deliverWebhook(payload, config);
 
   console.log(
     `Generated ${entries.length} Disco update entries from ${visibleCommits.length} visible commits in ${repoPath}`,
@@ -179,6 +229,10 @@ async function loadConfig(): Promise<DiscoConfig> {
         bundling: {
           ...DEFAULT_CONFIG.bundling,
           ...(json.bundling ?? {}),
+        },
+        filters: {
+          ...DEFAULT_CONFIG.filters,
+          ...(json.filters ?? {}),
         },
       };
       return applyCliOverrides(merged, repoArg);
@@ -205,6 +259,24 @@ function resolveOutputPath() {
   }
 
   return path.join(process.cwd(), 'src/data/generated-updates.json');
+}
+
+function getVisibilityRules(config: DiscoConfig): VisibilityRules {
+  const filters = config.filters ?? {};
+
+  return {
+    customerPathHints: filters.customerPathHints ?? [],
+    nonCustomerPathHints: filters.nonCustomerPathHints ?? [],
+    internalPathHints: filters.internalPathHints ?? [],
+    excludedSubjectHints: compilePatterns(filters.excludedSubjectHints),
+    internalSubjectHints: compilePatterns(filters.internalSubjectHints),
+    userFacingRefactorHints: compilePatterns(filters.userFacingRefactorHints),
+    visibleExceptions: compilePatterns(filters.visibleExceptions),
+  };
+}
+
+function compilePatterns(patterns?: string[]): RegExp[] {
+  return (patterns ?? []).map((pattern) => new RegExp(pattern, 'i'));
 }
 
 async function collectCommits(
@@ -296,7 +368,7 @@ function parseSubject(subject: string) {
   };
 }
 
-function isCustomerVisible(commit: GitCommit) {
+function isCustomerVisible(commit: GitCommit, rules: VisibilityRules) {
   if (IGNORED_TYPES.has(commit.type)) {
     return false;
   }
@@ -311,16 +383,16 @@ function isCustomerVisible(commit: GitCommit) {
 
   const searchable = `${commit.subject} ${commit.files.join(' ')}`;
 
-  if (looksInternal(commit, searchable)) {
+  if (looksInternal(commit, searchable, rules)) {
     return false;
   }
 
-  if (commit.type === 'refactor' && !isUserFacingRefactor(searchable)) {
+  if (commit.type === 'refactor' && !isUserFacingRefactor(searchable, rules)) {
     return false;
   }
 
   const relevantFiles = commit.files.filter(
-    (file) => !NON_CUSTOMER_PATH_HINTS.some((hint) => file.includes(hint)),
+    (file) => !rules.nonCustomerPathHints.some((hint) => file.includes(hint)),
   );
 
   if (relevantFiles.length === 0) {
@@ -332,18 +404,22 @@ function isCustomerVisible(commit: GitCommit) {
   }
 
   return relevantFiles.some((file) =>
-    CUSTOMER_PATH_HINTS.some((hint) => file.includes(hint)),
+    rules.customerPathHints.some((hint) => file.includes(hint)),
   );
 }
 
-function looksInternal(commit: GitCommit, searchable: string) {
-  if (EXCLUDED_SUBJECT_HINTS.some((hint) => hint.test(commit.subject))) {
+function looksInternal(
+  commit: GitCommit,
+  searchable: string,
+  rules: VisibilityRules,
+) {
+  if (rules.excludedSubjectHints.some((hint) => hint.test(commit.subject))) {
     return true;
   }
 
   if (
-    INTERNAL_SUBJECT_HINTS.test(searchable) &&
-    !hasVisibleException(searchable)
+    rules.internalSubjectHints.some((hint) => hint.test(searchable)) &&
+    !hasVisibleException(searchable, rules)
   ) {
     return true;
   }
@@ -351,7 +427,7 @@ function looksInternal(commit: GitCommit, searchable: string) {
   if (
     commit.files.length > 0 &&
     commit.files.every((file) =>
-      INTERNAL_PATH_HINTS.some((hint) => file.includes(hint)),
+      rules.internalPathHints.some((hint) => file.includes(hint)),
     )
   ) {
     return true;
@@ -360,16 +436,12 @@ function looksInternal(commit: GitCommit, searchable: string) {
   return false;
 }
 
-function hasVisibleException(value: string) {
-  return (
-    /(dashboard|upload|document|summary|auth|sign-?in|chat|compare|export|report|redirect|empty state|tab|header|footer|onboarding|company|deal|analysis completion|status bar)/i.test(
-      value,
-    ) || /public status/i.test(value)
-  );
+function hasVisibleException(value: string, rules: VisibilityRules) {
+  return rules.visibleExceptions.some((hint) => hint.test(value));
 }
 
-function isUserFacingRefactor(value: string) {
-  return USER_FACING_REFACTOR_HINTS.test(value);
+function isUserFacingRefactor(value: string, rules: VisibilityRules) {
+  return rules.userFacingRefactorHints.some((hint) => hint.test(value));
 }
 
 // ---------------------------------------------------------------------------
@@ -415,20 +487,20 @@ async function enrichWithAI(
   outputPath: string,
 ): Promise<void> {
   // Load existing feed to use as a cache layer for day groups that haven't changed
-  const cachedDays = new Map<string, any[]>();
+  const cachedDays = new Map<string, DiscoEntry[]>();
   try {
     const rawFeed = await readFile(outputPath, 'utf-8');
-    const existingData = JSON.parse(rawFeed);
+    const existingData = JSON.parse(rawFeed) as Partial<DiscoFeed>;
     if (existingData && Array.isArray(existingData.entries)) {
       for (const entry of existingData.entries) {
-        if (!entry.shippedAt) continue;
+        if (!isCachedEntry(entry)) continue;
         const day = getDayKey(entry.shippedAt);
         const group = cachedDays.get(day) ?? [];
         group.push(entry);
         cachedDays.set(day, group);
       }
     }
-  } catch (err) {
+  } catch (_err) {
     // File doesn't exist or is invalid JSON; proceed with empty cache
   }
 
@@ -448,13 +520,21 @@ async function enrichWithAI(
     if (!cachedGroup) continue;
 
     // A day is "unchanged" if it has exactly the same commit IDs
-    const currentIds = currentGroup.map((e) => e.id).sort().join(',');
-    const cachedIds = cachedGroup.map((e: any) => e.id).sort().join(',');
+    const currentIds = currentGroup
+      .map((e) => e.id)
+      .sort()
+      .join(',');
+    const cachedIds = cachedGroup
+      .map((e) => e.id)
+      .sort()
+      .join(',');
 
     if (currentIds === cachedIds) {
       // Delta matches! Copy the AI-generated titles/summaries over and remove from the Gemini queue
       for (const currentEntry of currentGroup) {
-        const match = cachedGroup.find((c: any) => c.id === currentEntry.id);
+        const match = cachedGroup.find(
+          (cachedEntry) => cachedEntry.id === currentEntry.id,
+        );
         if (match) {
           currentEntry.title = match.title ?? currentEntry.title;
           currentEntry.summary = match.summary ?? currentEntry.summary;
@@ -467,13 +547,13 @@ async function enrichWithAI(
     }
   }
 
-  console.log(
-    `Reused ${matchedCacheCount} unmodified day groups from cache.`,
-  );
+  console.log(`Reused ${matchedCacheCount} unmodified day groups from cache.`);
 
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_KEY;
   if (!apiKey) {
-    console.log('No GOOGLE_GENERATIVE_AI_KEY found — skipping AI enrichment for remaining days.');
+    console.log(
+      'No GOOGLE_GENERATIVE_AI_KEY found — skipping AI enrichment for remaining days.',
+    );
     return;
   }
 
@@ -489,7 +569,10 @@ async function enrichWithAI(
     const chunk = dayKeys.slice(i, i + chunkSize);
     await Promise.all(
       chunk.map(async (dayKey) => {
-        const group = dayMap.get(dayKey)!;
+        const group = dayMap.get(dayKey);
+        if (!group) {
+          return;
+        }
         try {
           await enrichDayGroup(ai, dayKey, group, config.productName);
         } catch (err) {
@@ -500,6 +583,21 @@ async function enrichWithAI(
   }
 
   console.log('AI enrichment complete.');
+}
+
+function isCachedEntry(
+  entry: Partial<DiscoEntry> | undefined,
+): entry is DiscoEntry {
+  return Boolean(
+    entry &&
+      typeof entry.id === 'string' &&
+      typeof entry.title === 'string' &&
+      typeof entry.summary === 'string' &&
+      typeof entry.shippedAt === 'string' &&
+      Array.isArray(entry.themes) &&
+      Array.isArray(entry.highlights) &&
+      Array.isArray(entry.sources),
+  );
 }
 
 interface AIDayResult {
@@ -525,7 +623,9 @@ async function enrichDayGroup(
 
   const entryLines = uniqueEntries
     .map((e, i) => {
-      const rawSubjects = e.sources.map((s) => `    git: ${s.subject}`).join('\n');
+      const rawSubjects = e.sources
+        .map((s) => `    git: ${s.subject}`)
+        .join('\n');
       return `${i + 1}. [id: ${e.id.slice(0, 7)}] ${e.title} — ${e.summary}${rawSubjects ? `\n${rawSubjects}` : ''}`;
     })
     .join('\n');
@@ -592,6 +692,151 @@ async function enrichDayGroup(
   }
 }
 
+async function deliverWebhook(
+  payload: DiscoFeed,
+  config: DiscoConfig,
+): Promise<void> {
+  if (!config.webhookUrl) {
+    return;
+  }
+
+  const format = resolveWebhookFormat(config);
+  if (!format) {
+    console.warn(
+      'Skipping webhook delivery because the webhook format could not be inferred. Set `webhookFormat` to `slack` or `discord`.',
+    );
+    return;
+  }
+
+  const body =
+    format === 'discord'
+      ? buildDiscordWebhookBody(payload, config)
+      : buildSlackWebhookBody(payload, config);
+
+  const response = await fetch(config.webhookUrl, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(
+      `Webhook delivery failed with ${response.status}: ${errorText.slice(0, 300)}`,
+    );
+  }
+
+  console.log(`Delivered changelog to ${format} webhook.`);
+}
+
+function resolveWebhookFormat(config: DiscoConfig) {
+  if (config.webhookFormat) {
+    return config.webhookFormat;
+  }
+
+  if (!config.webhookUrl) {
+    return null;
+  }
+
+  if (/discord(?:app)?\.com\/api\/webhooks/i.test(config.webhookUrl)) {
+    return 'discord';
+  }
+
+  if (/hooks\.slack\.com\/services/i.test(config.webhookUrl)) {
+    return 'slack';
+  }
+
+  return null;
+}
+
+function buildSlackWebhookBody(payload: DiscoFeed, config: DiscoConfig) {
+  const lines = buildWebhookLines(payload, config);
+
+  return {
+    text: lines.join('\n'),
+    blocks: [
+      {
+        type: 'header',
+        text: {
+          type: 'plain_text',
+          text: `${payload.product.name} changelog update`,
+        },
+      },
+      {
+        type: 'section',
+        text: {
+          type: 'mrkdwn',
+          text: lines.join('\n'),
+        },
+      },
+    ],
+  };
+}
+
+function buildDiscordWebhookBody(payload: DiscoFeed, config: DiscoConfig) {
+  const lines = buildWebhookLines(payload, config);
+
+  return {
+    content: lines.join('\n'),
+  };
+}
+
+function buildWebhookLines(payload: DiscoFeed, config: DiscoConfig) {
+  const newestEntry = payload.entries[0];
+  const groupedEntries = groupEntriesByDay(payload.entries);
+  const headline =
+    newestEntry?.dayTitle ??
+    newestEntry?.title ??
+    `${payload.product.name} shipped updates`;
+  const lines = [
+    `*${payload.product.name} changelog update*`,
+    `${headline} (${payload.overview.entries} entries)`,
+  ];
+
+  if (newestEntry?.dayDescription) {
+    lines.push(newestEntry.dayDescription);
+  }
+
+  for (const [dayKey, entries] of groupedEntries.slice(0, 3)) {
+    lines.push(``);
+    lines.push(`*${formatWebhookDay(dayKey)}*`);
+    for (const entry of entries.slice(0, 4)) {
+      lines.push(`- ${entry.title}: ${entry.summary}`);
+    }
+  }
+
+  if (config.siteUrl) {
+    lines.push('');
+    lines.push(`Read more: ${config.siteUrl}`);
+  }
+
+  return lines;
+}
+
+function groupEntriesByDay(entries: DiscoEntry[]) {
+  const grouped = new Map<string, DiscoEntry[]>();
+
+  for (const entry of entries) {
+    const dayKey = getDayKey(entry.shippedAt);
+    const group = grouped.get(dayKey) ?? [];
+    group.push(entry);
+    grouped.set(dayKey, group);
+  }
+
+  return [...grouped.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
+}
+
+function formatWebhookDay(dayKey: string) {
+  const date = new Date(`${dayKey}T12:00:00Z`);
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(date);
+}
+
 // ---------------------------------------------------------------------------
 // Bundling
 // ---------------------------------------------------------------------------
@@ -652,14 +897,14 @@ function buildDeployEntry(commit: GitCommit, config: DiscoConfig): DiscoEntry {
       config.includeSources === false
         ? []
         : [
-          {
-            hash: commit.hash.slice(0, 7),
-            subject: commit.subject,
-            committedAt: commit.committedAt,
-            type: commit.type,
-            scope: commit.scope,
-          },
-        ],
+            {
+              hash: commit.hash.slice(0, 7),
+              subject: commit.subject,
+              committedAt: commit.committedAt,
+              type: commit.type,
+              scope: commit.scope,
+            },
+          ],
   };
 }
 
@@ -699,12 +944,12 @@ function buildWeeklyEntry(
       config.includeSources === false
         ? []
         : leadCommits.map((commit) => ({
-          hash: commit.hash.slice(0, 7),
-          subject: commit.subject,
-          committedAt: commit.committedAt,
-          type: commit.type,
-          scope: commit.scope,
-        })),
+            hash: commit.hash.slice(0, 7),
+            subject: commit.subject,
+            committedAt: commit.committedAt,
+            type: commit.type,
+            scope: commit.scope,
+          })),
   };
 }
 

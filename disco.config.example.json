@@ -2,9 +2,20 @@
   "productName": "Your Product",
   "repoPath": "../your-repo",
   "siteUrl": "https://your-site.com",
+  "webhookUrl": "https://hooks.slack.com/services/your/webhook/url",
+  "webhookFormat": "slack",
   "bundling": {
     "mode": "deploy",
     "days": 150,
     "maxEntries": 60
+  },
+  "filters": {
+    "customerPathHints": ["src/app", "src/components", "src/features"],
+    "nonCustomerPathHints": ["__tests__", ".github/", "docs/"],
+    "internalPathHints": ["infra/", "packages/contracts"],
+    "excludedSubjectHints": ["\\bdebug(?:ging)?\\b", "\\bmigration\\b"],
+    "internalSubjectHints": ["\\b(metrics?|telemetry|schema|playbook)\\b"],
+    "userFacingRefactorHints": ["(dashboard|checkout|settings|navigation)"],
+    "visibleExceptions": ["(dashboard|checkout|settings|sign-?in)"]
   }
 }

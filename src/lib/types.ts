@@ -22,6 +22,7 @@ export interface DiscoEntry {
   themes: string[];
   highlights: DiscoHighlight[];
   dayTitle?: string;
+  dayDescription?: string;
   sources: DiscoSourceCommit[];
 }
 
