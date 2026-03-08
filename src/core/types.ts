@@ -1,0 +1,290 @@
+export type BundlingMode = 'deploy' | 'weekly';
+export type DiscoEntryKind = 'Improvement' | 'New' | 'Performance';
+export type WebhookFormat = 'slack' | 'discord';
+export type RepoProviderKind = 'github' | 'gitlab' | 'local';
+export type DeployProviderKind = 'vercel' | 'render' | 'generic' | 'none';
+export type DeployMode = 'webhook' | 'git-only' | 'manual';
+export type ReviewMode = 'app-writeback' | 'repo-only' | 'dashboard-canonical';
+export type WritebackStrategy = 'commit' | 'pull-request';
+export type OutputChannelKind =
+  | 'hosted-page'
+  | 'embed-feed'
+  | 'widget'
+  | 'slack'
+  | 'discord'
+  | 'email-digest';
+
+export interface DiscoHighlight {
+  headline: string;
+  detail: string;
+}
+
+export interface DiscoSourceCommit {
+  hash: string;
+  subject: string;
+  committedAt: string;
+  type: string;
+  scope: string | null;
+}
+
+export interface DiscoEntryDeploy {
+  provider: DeployProviderKind;
+  environment: string;
+  commitHash: string;
+  deployedAt: string;
+  deploymentId?: string;
+  deploymentUrl?: string;
+  inferred: boolean;
+}
+
+export interface DiscoEntryLinks {
+  siteUrl?: string;
+  commitUrl?: string;
+  pullRequestUrl?: string;
+  deploymentUrl?: string;
+}
+
+export interface DiscoEntry {
+  id: string;
+  title: string;
+  summary: string;
+  shippedAt: string;
+  kind: DiscoEntryKind;
+  themes: string[];
+  highlights: DiscoHighlight[];
+  dayTitle?: string;
+  dayDescription?: string;
+  sources: DiscoSourceCommit[];
+  deploy?: DiscoEntryDeploy;
+  links?: DiscoEntryLinks;
+}
+
+export interface DiscoFeedProject {
+  name: string;
+  slug: string;
+  targetRepo: string;
+  generatedAt: string;
+  publishedAt?: string;
+  siteUrl?: string;
+  sourceOfTruth: 'git';
+  reviewMode: ReviewMode;
+}
+
+export interface DiscoFeedOverview {
+  entries: number;
+  commitsConsidered: number;
+  customerVisibleCommits: number;
+  shippingIntensity: string;
+  mode?: BundlingMode;
+  shippedAccuracy: 'deploy-correlated' | 'git-inferred';
+}
+
+export interface DiscoFeed {
+  project: DiscoFeedProject;
+  overview: DiscoFeedOverview;
+  entries: DiscoEntry[];
+}
+
+export interface DiscoFilterConfig {
+  customerPathHints?: string[];
+  nonCustomerPathHints?: string[];
+  internalPathHints?: string[];
+  excludedSubjectHints?: string[];
+  internalSubjectHints?: string[];
+  userFacingRefactorHints?: string[];
+  visibleExceptions?: string[];
+}
+
+export interface DiscoRepoConfig {
+  provider?: RepoProviderKind;
+  repositoryUrl?: string;
+  owner?: string;
+  name?: string;
+  defaultBranch?: string;
+}
+
+export interface DiscoDeployConfig {
+  mode?: DeployMode;
+  provider?: DeployProviderKind;
+  environment?: string;
+  webhookSecretEnvVar?: string;
+}
+
+export interface DiscoOutputConfig {
+  hostedPage?: {
+    enabled?: boolean;
+    subdomain?: string;
+    customDomain?: string;
+  };
+  embed?: {
+    enabled?: boolean;
+    json?: boolean;
+    widget?: boolean;
+  };
+  notifications?: {
+    slack?: boolean;
+    discord?: boolean;
+    emailDigest?: boolean;
+  };
+  feedPath?: string;
+  entriesPath?: string;
+}
+
+export interface DiscoReviewConfig {
+  mode?: ReviewMode;
+  writebackBranch?: string;
+  writebackStrategy?: WritebackStrategy;
+  autoPublishOnApproval?: boolean;
+  reviewers?: string[];
+}
+
+export interface DiscoConfig {
+  version?: 1;
+  productName: string;
+  repoPath: string;
+  siteUrl?: string;
+  includeSources?: boolean;
+  webhookUrl?: string;
+  webhookFormat?: WebhookFormat;
+  bundling?: {
+    mode?: BundlingMode;
+    days?: number;
+    maxEntries?: number;
+  };
+  filters?: DiscoFilterConfig;
+  repo?: DiscoRepoConfig;
+  deploy?: DiscoDeployConfig;
+  outputs?: DiscoOutputConfig;
+  review?: DiscoReviewConfig;
+}
+
+export interface RepoCommitRecord {
+  hash: string;
+  subject: string;
+  body: string;
+  author: string;
+  committedAt: string;
+  files: string[];
+  type: string;
+  scope: string | null;
+}
+
+export interface RepoPullRequestRecord {
+  id: string;
+  title: string;
+  url?: string;
+  mergedAt?: string;
+  labels?: string[];
+}
+
+export interface DeployEvent {
+  id: string;
+  provider: DeployProviderKind;
+  environment: string;
+  commitHash: string;
+  deployedAt: string;
+  url?: string;
+  status: 'success' | 'failed' | 'queued' | 'in_progress';
+}
+
+export interface RepoProvider {
+  key: RepoProviderKind;
+  label: string;
+  listCommits(
+    repoPath: string,
+    days: number,
+    maxCount: number,
+  ): Promise<RepoCommitRecord[]>;
+  listPullRequests?(
+    repoPath: string,
+    commitHashes: string[],
+  ): Promise<RepoPullRequestRecord[]>;
+}
+
+export interface DeployProvider {
+  key: DeployProviderKind;
+  label: string;
+  listDeployEvents?(input: {
+    repoPath: string;
+    commitHashes: string[];
+  }): Promise<DeployEvent[]>;
+  normalizeWebhookPayload?(payload: unknown): Promise<DeployEvent[]>;
+}
+
+export interface Publisher {
+  key: OutputChannelKind;
+  label: string;
+  publish(feed: DiscoFeed, config: DiscoConfig): Promise<void>;
+}
+
+export interface Workspace {
+  id: string;
+  name: string;
+  slug: string;
+  plan: 'starter' | 'growth' | 'enterprise';
+}
+
+export interface ProjectEnvironment {
+  id: string;
+  name: string;
+  provider: DeployProviderKind;
+  shippedAccuracy: 'deploy-correlated' | 'git-inferred';
+}
+
+export interface RepositoryConnection {
+  id: string;
+  provider: RepoProviderKind;
+  owner: string;
+  name: string;
+  branch: string;
+  status: 'connected' | 'syncing' | 'attention';
+}
+
+export interface DraftChangelogBatch {
+  id: string;
+  title: string;
+  shippedAt: string;
+  status: 'draft' | 'needs_review' | 'approved' | 'published';
+  reviewMode: ReviewMode;
+  entries: DiscoEntry[];
+}
+
+export interface PublishedChangelogEntry {
+  id: string;
+  title: string;
+  publishedAt: string;
+  channelKinds: OutputChannelKind[];
+}
+
+export interface ReviewDecision {
+  id: string;
+  reviewer: string;
+  state: 'approved' | 'changes_requested' | 'pending';
+  decidedAt?: string;
+}
+
+export interface OverrideRule {
+  id: string;
+  label: string;
+  kind: 'ignore-commit' | 'rewrite-title' | 'rewrite-summary' | 'theme-map';
+  value: string;
+}
+
+export interface CloudProject {
+  id: string;
+  name: string;
+  slug: string;
+  workspace: Workspace;
+  repository: RepositoryConnection;
+  environments: ProjectEnvironment[];
+  channels: Array<{
+    id: string;
+    kind: OutputChannelKind;
+    label: string;
+    status: 'live' | 'draft' | 'attention';
+  }>;
+  drafts: DraftChangelogBatch[];
+  publishedEntries: PublishedChangelogEntry[];
+  reviewQueue: ReviewDecision[];
+  overrideRules: OverrideRule[];
+}

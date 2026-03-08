@@ -1,0 +1,170 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import type { DiscoFeed } from '../src/core';
+import {
+  buildDiscordWebhookBody,
+  buildExampleConfig,
+  buildHostedSurfaceModel,
+  buildSlackWebhookBody,
+  buildWidgetSurfaceModel,
+  loadDiscoConfig,
+  resolveConfiguredOutputPath,
+  resolveWebhookFormat,
+  validateDiscoConfig,
+} from '../src/core';
+import { generateUpdates } from './generate-updates';
+
+async function main() {
+  const command = process.argv[2] ?? 'help';
+
+  switch (command) {
+    case 'init':
+      await initCommand();
+      return;
+    case 'generate':
+      await generateCommand();
+      return;
+    case 'preview':
+      await previewCommand();
+      return;
+    case 'publish':
+      await publishCommand();
+      return;
+    case 'backfill':
+      await backfillCommand();
+      return;
+    case 'validate-config':
+      await validateConfigCommand();
+      return;
+    case 'webhook':
+      if (process.argv[3] === 'deliver') {
+        await deliverWebhookCommand();
+        return;
+      }
+      break;
+    case 'help':
+      printHelp();
+      return;
+    default:
+      break;
+  }
+
+  printHelp();
+  process.exitCode = 1;
+}
+
+async function initCommand() {
+  const configPath = path.join(process.cwd(), 'disco.config.json');
+
+  try {
+    await readFile(configPath, 'utf8');
+    console.log('disco.config.json already exists.');
+    return;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      throw error;
+    }
+  }
+
+  await writeFile(configPath, `${buildExampleConfig()}\n`);
+  console.log(`Created ${configPath}`);
+}
+
+async function generateCommand() {
+  await generateUpdates();
+}
+
+async function previewCommand() {
+  const feed = await generateUpdates({ skipWebhook: true });
+  const hosted = buildHostedSurfaceModel(feed);
+  const widget = buildWidgetSurfaceModel(feed);
+
+  console.log(`Previewing ${feed.project.name}`);
+  console.log(`Hosted: ${hosted.hero.title}`);
+  console.log(`Widget entries: ${widget.count}`);
+  console.log(
+    `Output: ${resolveConfiguredOutputPath(await loadDiscoConfig())}`,
+  );
+}
+
+async function publishCommand() {
+  const feed = await generateUpdates();
+  console.log(
+    `Published ${feed.entries.length} entries for ${feed.project.name}.`,
+  );
+}
+
+async function backfillCommand() {
+  const feed = await generateUpdates();
+  console.log(
+    `Backfilled ${feed.entries.length} entries into ${resolveConfiguredOutputPath(await loadDiscoConfig())}.`,
+  );
+}
+
+async function validateConfigCommand() {
+  const config = await loadDiscoConfig();
+  const errors = validateDiscoConfig(config);
+
+  if (errors.length === 0) {
+    console.log('Config is valid.');
+    return;
+  }
+
+  for (const error of errors) {
+    console.error(`- ${error}`);
+  }
+
+  process.exitCode = 1;
+}
+
+async function deliverWebhookCommand() {
+  const config = await loadDiscoConfig();
+  const format = resolveWebhookFormat(config);
+  const feedPath = resolveConfiguredOutputPath(config);
+
+  if (!config.webhookUrl || !format) {
+    throw new Error(
+      'Webhook delivery requires `webhookUrl` and `webhookFormat`.',
+    );
+  }
+
+  const rawFeed = await readFile(feedPath, 'utf8');
+  const feed = JSON.parse(rawFeed) as DiscoFeed;
+  const body =
+    format === 'discord'
+      ? buildDiscordWebhookBody(feed, config)
+      : buildSlackWebhookBody(feed, config);
+
+  const response = await fetch(config.webhookUrl, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Webhook delivery failed with ${response.status}.`);
+  }
+
+  console.log(`Delivered ${feed.entries.length} entries to ${format}.`);
+}
+
+function printHelp() {
+  console.log(`Disco CLI
+
+Commands:
+  disco init
+  disco generate
+  disco preview
+  disco publish
+  disco backfill
+  disco validate-config
+  disco webhook deliver
+`);
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

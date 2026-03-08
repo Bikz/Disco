@@ -1,85 +1,28 @@
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { GoogleGenAI, type Schema, Type } from '@google/genai';
 
-type BundlingMode = 'deploy' | 'weekly';
-type DiscoEntryKind = 'Improvement' | 'New' | 'Performance';
-
-interface DiscoConfig {
-  productName: string;
-  repoPath: string;
-  siteUrl?: string;
-  includeSources?: boolean;
-  webhookUrl?: string;
-  webhookFormat?: 'slack' | 'discord';
-  bundling?: {
-    mode?: BundlingMode;
-    days?: number;
-    maxEntries?: number;
-  };
-  filters?: {
-    customerPathHints?: string[];
-    nonCustomerPathHints?: string[];
-    internalPathHints?: string[];
-    excludedSubjectHints?: string[];
-    internalSubjectHints?: string[];
-    userFacingRefactorHints?: string[];
-    visibleExceptions?: string[];
-  };
-}
-
-interface GitCommit {
-  hash: string;
-  subject: string;
-  body: string;
-  author: string;
-  committedAt: string;
-  files: string[];
-  type: string;
-  scope: string | null;
-}
-
-interface DiscoEntry {
-  id: string;
-  title: string;
-  summary: string;
-  shippedAt: string;
-  kind: DiscoEntryKind;
-  themes: string[];
-  highlights: Array<{ headline: string; detail: string }>;
-  dayTitle?: string;
-  dayDescription?: string;
-  sources: Array<{
-    hash: string;
-    subject: string;
-    committedAt: string;
-    type: string;
-    scope: string | null;
-  }>;
-}
+import {
+  buildDiscordWebhookBody,
+  buildSlackWebhookBody,
+  DEFAULT_CONFIG,
+  type DiscoConfig,
+  type DiscoEntry,
+  type DiscoEntryKind,
+  type DiscoFeed,
+  type RepoCommitRecord as GitCommit,
+  mergeConfig,
+  resolveConfiguredOutputPath,
+  resolveWebhookFormat,
+} from '../src/core';
 
 interface NarrativeDraft {
   title: string;
   changeSentence: string;
   impactSentence?: string;
   highlights?: Array<{ headline: string; detail: string }>;
-}
-
-interface DiscoFeed {
-  product: {
-    name: string;
-    targetRepo: string;
-    generatedAt: string;
-  };
-  overview: {
-    entries: number;
-    commitsConsidered: number;
-    customerVisibleCommits: number;
-    shippingIntensity: string;
-    mode?: BundlingMode;
-  };
-  entries: DiscoEntry[];
 }
 
 interface VisibilityRules {
@@ -92,75 +35,6 @@ interface VisibilityRules {
   visibleExceptions: RegExp[];
 }
 
-const DEFAULT_CONFIG: DiscoConfig = {
-  productName: 'Disco Demo',
-  repoPath: '../target-repo',
-  includeSources: true,
-  webhookFormat: 'slack',
-  bundling: {
-    mode: 'deploy',
-    days: 150,
-    maxEntries: 36,
-  },
-  filters: {
-    customerPathHints: [
-      'app/',
-      'src/app',
-      'src/components',
-      'src/features',
-      'src/pages',
-      'src/routes',
-      'src/services',
-      'src/ui',
-    ],
-    nonCustomerPathHints: [
-      '__tests__',
-      '.github/',
-      '.storybook/',
-      '.vscode/',
-      'cypress/',
-      'e2e/',
-      'examples/',
-      'fixtures/',
-      'mocks/',
-      'scripts/',
-      'storybook/',
-      'playwright',
-      'vitest',
-      'migrations/',
-      'docs/',
-    ],
-    internalPathHints: ['infra/', 'db/migrations', 'generated/contracts'],
-    excludedSubjectHints: [
-      '\\bdebug(?:ging)?\\b',
-      '\\blogging\\b',
-      '\\bcleanup\\b',
-      '\\binitialize\\b',
-      '\\bimport .+ history\\b',
-      '\\bworker build\\b',
-      '\\btypescript errors?\\b',
-      '\\buuid generation\\b',
-      '\\bduplicate files\\b',
-      '\\bopenapi\\b',
-      '\\bcors\\b',
-      '\\bhelmet\\b',
-      '\\blocalhost\\b',
-      '\\btypescript\\b',
-      '\\bapi endpoints?\\b',
-    ],
-    internalSubjectHints: [
-      '\\b(telemetry|metrics?|monitoring|health checks?|schema|metadata|resolver|verifier|migration|playbook|tracker|infrastructure|observability|database)\\b',
-    ],
-    userFacingRefactorHints: [
-      '(dashboard|layout|navigation|header|footer|summary|tab|landing|onboarding|upload|chat|auth|status bar|banner|empty state|workflow|checkout|settings|profile|search)',
-    ],
-    visibleExceptions: [
-      '(dashboard|upload|document|summary|auth|sign-?in|chat|export|report|redirect|empty state|tab|header|footer|onboarding|checkout|settings|search|profile|status bar)',
-      'public status',
-    ],
-  },
-};
-
 const IGNORED_TYPES = new Set([
   'docs',
   'chore',
@@ -171,8 +45,15 @@ const IGNORED_TYPES = new Set([
 ]);
 const USER_FACING_TYPES = new Set(['feat', 'fix', 'perf']);
 
-async function main() {
-  const config = await loadConfig();
+export interface GenerateUpdatesOptions {
+  config?: DiscoConfig;
+  outputPath?: string;
+  publishAt?: string;
+  skipWebhook?: boolean;
+}
+
+export async function generateUpdates(options: GenerateUpdatesOptions = {}) {
+  const config = options.config ?? (await loadConfig());
   const visibilityRules = getVisibilityRules(config);
   const repoPath = resolveRepoPath(config);
   const commits = await collectCommits(repoPath, config);
@@ -180,14 +61,19 @@ async function main() {
     isCustomerVisible(commit, visibilityRules),
   );
   const entries = bundleCommits(visibleCommits, config);
-  const outputPath = resolveOutputPath();
+  const outputPath = options.outputPath ?? resolveOutputPath(config);
   await enrichWithAI(entries, config, outputPath);
 
   const payload: DiscoFeed = {
-    product: {
+    project: {
       name: config.productName,
+      slug: slugify(config.productName),
       targetRepo: path.relative(process.cwd(), repoPath) || '.',
       generatedAt: new Date().toISOString(),
+      publishedAt: options.publishAt ?? new Date().toISOString(),
+      siteUrl: config.siteUrl,
+      sourceOfTruth: 'git',
+      reviewMode: config.review?.mode ?? 'app-writeback',
     },
     overview: {
       entries: entries.length,
@@ -195,17 +81,25 @@ async function main() {
       customerVisibleCommits: visibleCommits.length,
       shippingIntensity: inferShippingIntensity(visibleCommits.length),
       mode: config.bundling?.mode ?? 'deploy',
+      shippedAccuracy:
+        config.deploy?.mode === 'git-only' || config.deploy?.provider === 'none'
+          ? 'git-inferred'
+          : 'deploy-correlated',
     },
     entries,
   };
 
   await mkdir(path.dirname(outputPath), { recursive: true });
   await writeFile(outputPath, JSON.stringify(payload, null, 2));
-  await deliverWebhook(payload, config);
+  if (!options.skipWebhook) {
+    await deliverWebhook(payload, config);
+  }
 
   console.log(
     `Generated ${entries.length} Disco update entries from ${visibleCommits.length} visible commits in ${repoPath}`,
   );
+
+  return payload;
 }
 
 async function loadConfig(): Promise<DiscoConfig> {
@@ -218,20 +112,10 @@ async function loadConfig(): Promise<DiscoConfig> {
 
   for (const candidate of [explicitConfigPath, exampleConfigPath]) {
     try {
-      const json = JSON.parse(await readFile(candidate, 'utf8'));
-      const merged = {
-        ...DEFAULT_CONFIG,
-        ...json,
-        bundling: {
-          ...DEFAULT_CONFIG.bundling,
-          ...(json.bundling ?? {}),
-        },
-        filters: {
-          ...DEFAULT_CONFIG.filters,
-          ...(json.filters ?? {}),
-        },
-      };
-      return applyCliOverrides(merged, repoArg);
+      const json = JSON.parse(
+        await readFile(candidate, 'utf8'),
+      ) as Partial<DiscoConfig>;
+      return applyCliOverrides(mergeConfig(json), repoArg);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         continue;
@@ -248,13 +132,13 @@ function resolveRepoPath(config: DiscoConfig) {
   return path.resolve(process.cwd(), config.repoPath);
 }
 
-function resolveOutputPath() {
+function resolveOutputPath(config: DiscoConfig) {
   const outArg = parseFlag('--out');
   if (outArg) {
     return path.resolve(process.cwd(), outArg);
   }
 
-  return path.join(process.cwd(), 'src/data/generated-updates.json');
+  return resolveConfiguredOutputPath(config, process.cwd());
 }
 
 function getVisibilityRules(config: DiscoConfig): VisibilityRules {
@@ -732,112 +616,6 @@ async function deliverWebhook(
   }
 }
 
-function resolveWebhookFormat(config: DiscoConfig) {
-  if (config.webhookFormat) {
-    return config.webhookFormat;
-  }
-
-  if (!config.webhookUrl) {
-    return null;
-  }
-
-  if (/discord(?:app)?\.com\/api\/webhooks/i.test(config.webhookUrl)) {
-    return 'discord';
-  }
-
-  if (/hooks\.slack\.com\/services/i.test(config.webhookUrl)) {
-    return 'slack';
-  }
-
-  return null;
-}
-
-function buildSlackWebhookBody(payload: DiscoFeed, config: DiscoConfig) {
-  const lines = buildWebhookLines(payload, config);
-
-  return {
-    text: lines.join('\n'),
-    blocks: [
-      {
-        type: 'header',
-        text: {
-          type: 'plain_text',
-          text: `${payload.product.name} changelog update`,
-        },
-      },
-      {
-        type: 'section',
-        text: {
-          type: 'mrkdwn',
-          text: lines.join('\n'),
-        },
-      },
-    ],
-  };
-}
-
-function buildDiscordWebhookBody(payload: DiscoFeed, config: DiscoConfig) {
-  const lines = buildWebhookLines(payload, config);
-
-  return {
-    content: lines.join('\n'),
-  };
-}
-
-function buildWebhookLines(payload: DiscoFeed, config: DiscoConfig) {
-  const newestEntry = payload.entries[0];
-  const groupedEntries = groupEntriesByDay(payload.entries);
-  const headline =
-    newestEntry?.dayTitle ??
-    newestEntry?.title ??
-    `${payload.product.name} shipped updates`;
-  const lines = [
-    `*${payload.product.name} changelog update*`,
-    `${headline} (${payload.overview.entries} entries)`,
-  ];
-
-  if (newestEntry?.dayDescription) {
-    lines.push(newestEntry.dayDescription);
-  }
-
-  for (const [dayKey, entries] of groupedEntries.slice(0, 3)) {
-    lines.push(``);
-    lines.push(`*${formatWebhookDay(dayKey)}*`);
-    for (const entry of entries.slice(0, 4)) {
-      lines.push(`- ${entry.title}: ${entry.summary}`);
-    }
-  }
-
-  if (config.siteUrl) {
-    lines.push('');
-    lines.push(`Read more: ${config.siteUrl}`);
-  }
-
-  return lines;
-}
-
-function groupEntriesByDay(entries: DiscoEntry[]) {
-  const grouped = new Map<string, DiscoEntry[]>();
-
-  for (const entry of entries) {
-    const dayKey = getDayKey(entry.shippedAt);
-    const group = grouped.get(dayKey) ?? [];
-    group.push(entry);
-    grouped.set(dayKey, group);
-  }
-
-  return [...grouped.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
-}
-
-function formatWebhookDay(dayKey: string) {
-  const date = new Date(`${dayKey}T12:00:00Z`);
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(date);
-}
-
 // ---------------------------------------------------------------------------
 // Bundling
 // ---------------------------------------------------------------------------
@@ -894,6 +672,8 @@ function buildDeployEntry(commit: GitCommit, config: DiscoConfig): DiscoEntry {
     kind: inferKind(commit),
     themes,
     highlights: narrative.highlights,
+    deploy: inferDeployMetadata(commit, config),
+    links: inferEntryLinks(commit, config),
     sources:
       config.includeSources === false
         ? []
@@ -951,6 +731,41 @@ function buildWeeklyEntry(
             type: commit.type,
             scope: commit.scope,
           })),
+    deploy: inferDeployMetadata(ordered[0], config),
+    links: inferEntryLinks(ordered[0], config),
+  };
+}
+
+function inferDeployMetadata(
+  commit: GitCommit | undefined,
+  config: DiscoConfig,
+) {
+  if (!commit) {
+    return undefined;
+  }
+
+  return {
+    provider: config.deploy?.provider ?? 'none',
+    environment: config.deploy?.environment ?? 'production',
+    commitHash: commit.hash.slice(0, 7),
+    deployedAt: commit.committedAt,
+    inferred:
+      config.deploy?.mode === 'git-only' || config.deploy?.provider === 'none',
+  };
+}
+
+function inferEntryLinks(commit: GitCommit | undefined, config: DiscoConfig) {
+  if (!commit) {
+    return undefined;
+  }
+
+  const repositoryUrl = config.repo?.repositoryUrl?.replace(/\.git$/, '');
+
+  return {
+    siteUrl: config.siteUrl,
+    commitUrl: repositoryUrl
+      ? `${repositoryUrl}/commit/${commit.hash}`
+      : undefined,
   };
 }
 
@@ -1965,7 +1780,17 @@ function formatThemeTitle(themes: string[]) {
   return `${visibleThemes[0]} and ${visibleThemes[1]}`;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+async function main() {
+  await generateUpdates();
+}
+
+const isEntrypoint =
+  process.argv[1] &&
+  pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
+
+if (isEntrypoint) {
+  main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}

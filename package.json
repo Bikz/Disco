@@ -11,7 +11,14 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "generate": "bun run ./scripts/generate-updates.ts && bunx @biomejs/biome format --write src/data/generated-updates.json"
+    "disco": "bun run ./scripts/disco.ts",
+    "disco:init": "bun run ./scripts/disco.ts init",
+    "generate": "bun run ./scripts/disco.ts generate && bunx @biomejs/biome format --write src/data/generated-updates.json",
+    "generate:preview": "bun run ./scripts/disco.ts preview",
+    "generate:publish": "bun run ./scripts/disco.ts publish",
+    "generate:backfill": "bun run ./scripts/disco.ts backfill",
+    "validate-config": "bun run ./scripts/disco.ts validate-config",
+    "webhook:deliver": "bun run ./scripts/disco.ts webhook deliver"
   },
   "dependencies": {
     "@google/genai": "^1.44.0",

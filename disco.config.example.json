@@ -1,7 +1,9 @@
 {
+  "version": 1,
   "productName": "Your Product",
-  "repoPath": "../your-repo",
+  "repoPath": "../your-product",
   "siteUrl": "https://your-site.com",
+  "includeSources": true,
   "webhookUrl": "https://hooks.slack.com/services/your/webhook/url",
   "webhookFormat": "slack",
   "bundling": {
@@ -11,11 +13,53 @@
   },
   "filters": {
     "customerPathHints": ["src/app", "src/components", "src/features"],
-    "nonCustomerPathHints": ["__tests__", ".github/", "docs/"],
-    "internalPathHints": ["infra/", "db/migrations"],
-    "excludedSubjectHints": ["\\bdebug(?:ging)?\\b", "\\bmigration\\b"],
-    "internalSubjectHints": ["\\b(metrics?|telemetry|schema|playbook)\\b"],
-    "userFacingRefactorHints": ["(dashboard|checkout|settings|navigation)"],
-    "visibleExceptions": ["(dashboard|checkout|settings|sign-?in)"]
+    "nonCustomerPathHints": ["__tests__", ".github/", "docs/", "playwright"],
+    "internalPathHints": ["infra/", "db/migrations", "generated/contracts"],
+    "excludedSubjectHints": ["\\bdebug(?:ging)?\\b", "\\bcleanup\\b"],
+    "internalSubjectHints": [
+      "\\b(metrics?|telemetry|schema|migration|observability)\\b"
+    ],
+    "userFacingRefactorHints": [
+      "(dashboard|checkout|settings|navigation|search)"
+    ],
+    "visibleExceptions": ["(dashboard|checkout|settings|sign-?in|search)"]
+  },
+  "repo": {
+    "provider": "github",
+    "repositoryUrl": "https://github.com/acme/your-product",
+    "owner": "acme",
+    "name": "your-product",
+    "defaultBranch": "main"
+  },
+  "deploy": {
+    "mode": "webhook",
+    "provider": "vercel",
+    "environment": "production",
+    "webhookSecretEnvVar": "DISCO_DEPLOY_WEBHOOK_SECRET"
+  },
+  "outputs": {
+    "feedPath": "src/data/generated-updates.json",
+    "entriesPath": "disco.entries.json",
+    "hostedPage": {
+      "enabled": true,
+      "subdomain": "your-product"
+    },
+    "embed": {
+      "enabled": true,
+      "json": true,
+      "widget": true
+    },
+    "notifications": {
+      "slack": true,
+      "discord": false,
+      "emailDigest": true
+    }
+  },
+  "review": {
+    "mode": "app-writeback",
+    "writebackBranch": "disco/published-changelog",
+    "writebackStrategy": "pull-request",
+    "autoPublishOnApproval": true,
+    "reviewers": ["product-marketing", "engineering"]
   }
 }
