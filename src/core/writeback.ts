@@ -8,6 +8,7 @@ import {
   resolveConfiguredOutputPath,
 } from './config';
 import { inferShippingIntensity } from './generation';
+import { detectRepoProviderFromUrl } from './providers';
 import type {
   ApprovedDiscoEntry,
   ApprovedEntriesDocument,
@@ -148,6 +149,17 @@ export async function writeApprovedArtifacts(
   const entriesPath = resolveApprovedEntriesPath(config, cwd);
   const entriesYamlPath = resolveApprovedEntriesYamlPath(config, cwd);
   const feedPath = resolveConfiguredOutputPath(config, cwd);
+  const parentDirectories = new Set(
+    [entriesPath, entriesYamlPath, feedPath].map((filePath) =>
+      path.dirname(filePath),
+    ),
+  );
+
+  await Promise.all(
+    [...parentDirectories].map((directory) =>
+      mkdir(directory, { recursive: true }),
+    ),
+  );
 
   await Promise.all([
     writeJson(entriesPath, document),
@@ -229,6 +241,8 @@ export function commitWriteback(
   publishedAt: string,
 ) {
   const branch = config.review?.writebackBranch ?? 'disco/published-changelog';
+  const strategy = config.review?.writebackStrategy ?? 'commit';
+  const branchUrl = buildBranchUrl(config, branch);
   const relativePaths = writtenPaths.map((entryPath) =>
     path.relative(repoPath, entryPath),
   );
@@ -241,7 +255,9 @@ export function commitWriteback(
 
   if (diffResult.status === 0) {
     return {
+      strategy,
       branch,
+      branchUrl,
       writtenPaths,
       publishedAt,
     } satisfies WritebackResult;
@@ -251,8 +267,11 @@ export function commitWriteback(
   const sha = runGit(repoPath, ['rev-parse', 'HEAD']).trim();
 
   return {
+    strategy,
     branch,
+    branchUrl,
     commitSha: sha,
+    commitUrl: buildCommitUrl(config, sha),
     writtenPaths,
     publishedAt,
   } satisfies WritebackResult;
@@ -298,6 +317,41 @@ function runGit(repoPath: string, args: string[]) {
 
 function normalizeGitPath(entryPath: string) {
   return entryPath.replace(/\\/g, '/');
+}
+
+function buildBranchUrl(config: DiscoConfig, branch: string) {
+  const repositoryUrl = normalizeRepositoryUrl(config.repo?.repositoryUrl);
+  if (!repositoryUrl) {
+    return undefined;
+  }
+
+  switch (config.repo?.provider ?? detectRepoProviderFromUrl(repositoryUrl)) {
+    case 'github':
+      return `${repositoryUrl}/tree/${encodeURIComponent(branch)}`;
+    case 'gitlab':
+      return `${repositoryUrl}/-/tree/${encodeURIComponent(branch)}`;
+    default:
+      return undefined;
+  }
+}
+
+function buildCommitUrl(config: DiscoConfig, sha: string) {
+  const repositoryUrl = normalizeRepositoryUrl(config.repo?.repositoryUrl);
+  if (!repositoryUrl) {
+    return undefined;
+  }
+
+  switch (config.repo?.provider ?? detectRepoProviderFromUrl(repositoryUrl)) {
+    case 'github':
+    case 'gitlab':
+      return `${repositoryUrl}/commit/${sha}`;
+    default:
+      return undefined;
+  }
+}
+
+function normalizeRepositoryUrl(repositoryUrl?: string) {
+  return repositoryUrl?.replace(/\.git$/, '');
 }
 
 function toYaml(value: unknown, indent = 0): string {

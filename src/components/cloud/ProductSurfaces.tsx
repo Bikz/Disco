@@ -11,6 +11,8 @@ export function ProductSurfaces(props: {
   hostedTitle: string;
   project: CloudProject;
   widgetCount: number;
+  writebackCommitSha?: string;
+  writebackMode?: string;
 }) {
   return (
     <>
@@ -90,7 +92,8 @@ export function ProductSurfaces(props: {
           <h2>Latest customer-facing output</h2>
           <p>
             This preview is still powered by the generated feed, but the UI now
-            frames it as one outcome of the broader Disco platform.
+            frames it as one outcome of the broader Disco platform, with Git
+            writeback metadata showing how approved changes become durable.
           </p>
         </div>
         <div className="review-summary">
@@ -100,6 +103,17 @@ export function ProductSurfaces(props: {
               <span>{decision.state.replace('_', ' ')}</span>
             </div>
           ))}
+          {props.writebackMode ? (
+            <div className="review-summary__item">
+              <strong>Writeback</strong>
+              <span>
+                {props.writebackMode.replace('-', ' ')}
+                {props.writebackCommitSha
+                  ? ` • ${props.writebackCommitSha.slice(0, 7)}`
+                  : ''}
+              </span>
+            </div>
+          ) : null}
         </div>
       </section>
     </>

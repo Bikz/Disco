@@ -33,24 +33,25 @@ export default function App() {
         <div className="hero__grid">
           <div>
             <p className="hero__kicker">
-              The mintlify pattern, rebuilt for changelogs.
+              Git-native changelogs for teams that ship continuously.
             </p>
-            <h1>Ship once. Publish everywhere.</h1>
+            <h1>Turn shipped code into customer-facing updates.</h1>
             <p className="hero__body">
-              Disco turns Git and deploy history into reviewable, publishable
-              changelogs. The open-source core stays Git-native. The hosted
-              layer handles preview, approval, hosted pages, embeds, and
-              distribution.
+              Disco is the review-and-publish layer for changelogs. The
+              open-source core turns Git and deploy history into structured
+              update data. Disco Cloud helps product teams review drafts, write
+              approved output back to Git, and publish everywhere customers and
+              internal teams expect updates to appear.
             </p>
             <div className="hero__metrics">
-              <MetricCard label="Workspaces" value="Git-backed" />
+              <MetricCard label="Source of truth" value="Git-backed" />
               <MetricCard
                 label="Deploy accuracy"
                 value={feed.overview.shippedAccuracy}
               />
               <MetricCard
-                label="Channels"
-                value={`${project.channels.length} live surfaces`}
+                label="Publish surfaces"
+                value={`${project.channels.length} channels`}
               />
             </div>
           </div>
@@ -73,16 +74,17 @@ export default function App() {
       <section className="section-heading">
         <div>
           <span className="section-heading__eyebrow">Product surfaces</span>
-          <h2>From repo signal to customer story</h2>
+          <h2>From shipped code to published changelog</h2>
           <p>
-            Disco now models the hosted control plane, provider abstractions,
-            and the public outputs teams actually ship.
+            Disco is designed as an open-source engine plus a hosted control
+            plane. The same approved output can power a public changelog,
+            embeds, and internal release communication.
           </p>
         </div>
         <div className="console">
           <div className="console__header">
-            <span>Command line</span>
-            <span>Stable entrypoints</span>
+            <span>Open-source core</span>
+            <span>Stable CLI</span>
           </div>
           <div className="console__body">
             {[
@@ -106,6 +108,8 @@ export default function App() {
       <ProductSurfaces
         hostedTitle={hostedModel.hero.title}
         project={project}
+        writebackCommitSha={writeback?.commitSha}
+        writebackMode={writeback?.strategy}
         widgetCount={widgetModel.count}
       />
 

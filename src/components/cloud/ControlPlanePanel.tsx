@@ -89,8 +89,41 @@ export function ControlPlanePanel(props: {
       {props.writeback ? (
         <div className="writeback-card">
           <strong>Writeback result</strong>
-          <span>Branch: {props.writeback.branch}</span>
-          <span>Commit: {props.writeback.commitSha ?? 'No new commit'}</span>
+          <span>Mode: {props.writeback.strategy.replace('-', ' ')}</span>
+          <span>
+            Branch:{' '}
+            {props.writeback.branchUrl ? (
+              <a
+                className="source-link"
+                href={props.writeback.branchUrl}
+                rel="noreferrer"
+                target="_blank"
+              >
+                {props.writeback.branch}
+              </a>
+            ) : (
+              props.writeback.branch
+            )}
+          </span>
+          <span>
+            Commit:{' '}
+            {props.writeback.commitSha ? (
+              props.writeback.commitUrl ? (
+                <a
+                  className="source-link"
+                  href={props.writeback.commitUrl}
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  {props.writeback.commitSha.slice(0, 7)}
+                </a>
+              ) : (
+                props.writeback.commitSha.slice(0, 7)
+              )
+            ) : (
+              'No new commit'
+            )}
+          </span>
           <span>Published: {formatDate(props.writeback.publishedAt)}</span>
           <div className="chip-row">
             {props.writeback.writtenPaths.map((entryPath) => (

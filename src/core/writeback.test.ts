@@ -43,6 +43,10 @@ describe('writeback', () => {
     const config = mergeConfig({
       productName: 'Acme',
       repoPath: '../acme',
+      repo: {
+        provider: 'github',
+        repositoryUrl: 'https://github.com/acme/app.git',
+      },
       outputs: {
         feedPath: 'output/changelog-feed.json',
         entriesPath: 'output/disco.entries.json',
@@ -109,7 +113,16 @@ describe('writeback', () => {
     );
 
     assert.equal(result.branch, 'disco/published-changelog');
+    assert.equal(result.strategy, 'commit');
     assert.ok(result.commitSha);
+    assert.equal(
+      result.branchUrl,
+      'https://github.com/acme/app/tree/disco%2Fpublished-changelog',
+    );
+    assert.equal(
+      result.commitUrl,
+      `https://github.com/acme/app/commit/${result.commitSha}`,
+    );
     assert.equal(feed.overview.commitsConsidered, 1);
     assert.equal(feed.overview.customerVisibleCommits, 1);
     assert.equal(feed.overview.shippingIntensity, 'quiet');

@@ -1,67 +1,114 @@
 # Disco
 
-Disco is the Git-native changelog system for teams that ship continuously.
+Disco turns shipped code into customer-facing changelogs.
 
-The product direction is simple:
+It is built for SaaS teams that ship continuously and want a changelog workflow that is:
 
-- `@disco/core` turns Git and deploy signals into customer-facing changelog data
-- the `disco` CLI makes local, CI, and manual workflows reliable
-- Disco Cloud acts as the review, publish, and distribution control plane
+- Git-native
+- deploy-aware
+- reviewable before publish
+- publishable across hosted pages, embeds, and team channels
 
-Think "Mintlify for changelogs" rather than "a prettier release-notes script."
+Think "Mintlify for changelogs," not "an AI script that writes release notes."
+
+## What Disco Is
+
+Disco has three layers:
+
+- `@disco/core`
+  Git ingestion, filtering, deploy normalization, changelog generation, and output shaping.
+- `disco` CLI
+  Local and CI workflows for generate, preview, publish, backfill, config validation, and webhook delivery.
+- Disco Cloud
+  The hosted review-and-publish control plane for teams that want approvals, hosted changelog pages, distribution, and analytics.
+
+## Why Teams Need It
+
+Most changelogs fail for the same reasons:
+
+- they are manually maintained
+- they drift from what actually shipped
+- they live in too many places
+- they are not worth the ongoing effort
+
+Disco solves that by making Git the source of truth, deploys the source of shipped-state, and review the source of trust before publish.
 
 ## What Ships Today
 
-This repo now includes the foundational layers for that product shape:
+This repo already includes the core product foundation:
 
-- a reusable core contract layer in `src/core`
-- a stable CLI surface in `scripts/disco.ts`
-- the existing generator preserved as the Git-native pipeline engine
-- a Vite app reframed as a Disco Cloud product prototype
+- reusable core contracts in `src/core`
+- a stable CLI in `scripts/disco.ts`
+- a modular generation subsystem with golden fixtures
+- local Cloud API and publish smoke coverage
+- durable writeback into Git-backed artifacts
+- provider contracts for GitHub, GitLab, Vercel, Render, and generic webhooks
+- PR enrichment support for generated entry links
 
 ## Product Model
 
-Disco is opinionated around a few rules:
+Disco is opinionated about a few things:
 
 - Git is the canonical content source
 - deploy signals determine what actually shipped
-- app review does not replace repo-backed truth
-- publish fans out to hosted pages, embeds, and notification channels
+- review happens in app, but approved state is written back to Git-backed artifacts
+- one approved batch should publish everywhere
 
-That means teams can review drafts in Disco Cloud, but approved output still lands in Git-backed artifacts such as `changelog-feed.json` or `disco.entries.json`.
+That means teams can review drafts in Disco Cloud, but approved output still lands in durable artifacts like:
 
-## Core Contracts
+- `src/data/generated-updates.json`
+- `disco.entries.json`
+- `disco.entries.yaml`
 
-The shared product schema lives in `src/core/types.ts` and now models:
+## Quickstart
 
-- repo providers: GitHub, GitLab, local Git
-- deploy providers: Vercel, Render, generic webhook, git-only fallback
-- review and writeback modes
-- hosted control-plane objects like workspaces, projects, draft batches, review decisions, and output channels
-- a stable public feed contract with `publishedAt`, `deploy`, and `links`
+1. Install dependencies
+
+```bash
+bun install
+```
+
+2. Create a local config
+
+```bash
+cp disco.config.example.json disco.config.json
+```
+
+3. Generate a local changelog feed
+
+```bash
+bun run generate
+```
+
+4. Run the local Cloud API and app
+
+```bash
+bun run api
+bun run dev
+```
 
 ## Configuration
 
-Create a local `disco.config.json` by copying `disco.config.example.json`.
+Create `disco.config.json` from `disco.config.example.json`.
 
-The config now covers:
+Disco config covers:
 
 - product identity
 - bundling rules
 - filtering heuristics
 - repo provider metadata
 - deploy correlation mode
-- output surfaces
+- output paths and surfaces
 - review and writeback preferences
 
 Default writeback artifacts:
 
-- `src/data/generated-updates.json` for the public feed
-- `disco.entries.json` as the canonical approved-entry artifact
-- `disco.entries.yaml` as the derived human-friendly mirror
-- `.disco/cloud-state.json` for local Disco Cloud state
+- `src/data/generated-updates.json`
+- `disco.entries.json`
+- `disco.entries.yaml`
+- `.disco/cloud-state.json`
 
-### Environment Variables
+## Environment Variables
 
 AI enrichment:
 
@@ -77,7 +124,7 @@ export DISCO_DEPLOY_WEBHOOK_SECRET="..."
 
 ## CLI
 
-Disco now exposes a stable command surface:
+Stable commands:
 
 ```bash
 bun run api
@@ -92,31 +139,16 @@ bun run validate-config
 bun run webhook:deliver
 ```
 
-Command behavior:
+Behavior:
 
 - `generate` refreshes the local feed without publishing or firing webhooks
-- `publish` generates and marks the output as published now
-- `backfill` regenerates historical output without webhook delivery, and accepts `--publish-at` for explicit timestamps
-
-Or call the CLI directly:
-
-```bash
-bun run ./scripts/disco.ts generate
-```
-
-For the local Disco Cloud backend prototype, run:
-
-```bash
-bun run api
-```
-
-When a draft is approved through the local API, Disco now persists cloud state,
-regenerates the approved-entry artifacts, rebuilds the public feed, and creates
-a local Git commit on the configured writeback branch.
+- `generate:publish` generates and marks output as published now
+- `generate:backfill` regenerates historical output without webhook delivery
+- `validate-config` checks the local product contract before generation
 
 ## Local Quality Gates
 
-Disco is set up to rely on local checks instead of GitHub Actions minutes.
+Disco is designed to rely on local checks instead of GitHub Actions minutes.
 
 ```bash
 bun run hooks:install
@@ -125,33 +157,54 @@ bun run check
 
 - `bun run check:fast` runs typechecking, tests, and Biome checks
 - `bun run check` runs the fast suite plus the production build
-- `bun test` now includes a temp-workspace smoke test for `generate -> draft -> approve -> writeback -> commit`
 - `.githooks/pre-commit` runs `bun run check:fast`
 - `.githooks/pre-push` runs `bun run check`
-- generated/local artifacts such as `.disco/cloud-state.json`, `disco.config.json`, `disco.entries.*`, and `src/data/generated-updates.json` are excluded from Biome-based local gates
-- set `DISCO_SKIP_LOCAL_CHECKS=1` only when you intentionally need to bypass the hooks
+- generated and local artifacts are excluded from repo-wide Biome gates where appropriate
 
-## Feed Model
+## Architecture
 
-Generated output now follows the Disco product feed contract:
+The current shape is:
 
-- `project`
-- `overview`
-- `entries[]`
-- `entry.deploy`
-- `entry.links`
+- `src/core/shared`
+  browser-safe contracts, generation, filtering, outputs, provider metadata
+- `src/core/server`
+  API, storage, writeback, server-only repo provider resolution, enrichment
+- `scripts/generate-updates.ts`
+  CLI-facing orchestration around the core pipeline
+- `scripts/disco-cloud-api.ts`
+  local hosted-control-plane API entrypoint
 
-This keeps the OSS core, hosted app, embeds, and webhook outputs aligned on the same schema.
+## Current Product Direction
 
-## Architecture Notes
+Disco is being built as:
 
-`scripts/generate-updates.ts` is still the current generation engine, but it now sits on top of shared core contracts instead of defining the whole world internally.
+- open-source core for trust and adoption
+- hosted control plane for monetization
+- public changelog and distribution surfaces for customer value
 
-The next step after this foundation is to continue moving more pipeline logic into dedicated core modules:
+The near-term roadmap is:
 
-- ingestion
-- filtering
-- generation
-- output
-- provider adapters
-- hosted APIs
+- stronger hosted review and publish UX
+- GitHub/GitLab writeback metadata and provider onboarding
+- hosted changelog pages
+- Slack/Discord distribution
+- analytics and workspace/project management
+
+## Planning Docs
+
+Business and execution planning live in:
+
+- [businessplan.md](/Users/bikram/Developer/Disco/businessplan.md)
+- [build-and-ship-plan.md](/Users/bikram/Developer/Disco/build-and-ship-plan.md)
+
+## Status
+
+Disco is not just a concept anymore. It already has:
+
+- local generate-to-publish coverage
+- API transport smoke coverage
+- provider adapter tests
+- generation golden fixtures
+- Git-backed writeback artifacts
+
+The next step is turning that foundation into the first sellable hosted experience.

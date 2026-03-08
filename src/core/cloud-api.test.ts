@@ -127,6 +127,7 @@ describe('cloud api', () => {
 
       assert.equal(approved.feed.project.publishedAt, publishedAt);
       assert.equal(approved.writeback?.publishedAt, publishedAt);
+      assert.equal(approved.writeback?.strategy, 'commit');
       assert.ok(approved.writeback?.commitSha);
       assert.equal(deployed.feed.overview.shippedAccuracy, 'deploy-correlated');
       const deployedEntry = deployed.feed.entries.find(

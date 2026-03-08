@@ -289,8 +289,11 @@ export interface ApprovedEntriesDocument {
 }
 
 export interface WritebackResult {
+  strategy: WritebackStrategy;
   branch: string;
+  branchUrl?: string;
   commitSha?: string;
+  commitUrl?: string;
   writtenPaths: string[];
   publishedAt: string;
 }

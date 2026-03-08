@@ -35,16 +35,28 @@ export function UpdateCard({ entry }: UpdateCardProps) {
             </span>
           ))}
         </div>
-        {entry.links?.commitUrl ? (
-          <a
-            className="source-link"
-            href={entry.links.commitUrl}
-            rel="noreferrer"
-            target="_blank"
-          >
-            Commit source
-          </a>
-        ) : null}
+        <div className="chip-row">
+          {entry.links?.pullRequestUrl ? (
+            <a
+              className="source-link"
+              href={entry.links.pullRequestUrl}
+              rel="noreferrer"
+              target="_blank"
+            >
+              Pull request
+            </a>
+          ) : null}
+          {entry.links?.commitUrl ? (
+            <a
+              className="source-link"
+              href={entry.links.commitUrl}
+              rel="noreferrer"
+              target="_blank"
+            >
+              Commit source
+            </a>
+          ) : null}
+        </div>
       </div>
     </article>
   );

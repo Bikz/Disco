@@ -112,6 +112,7 @@ describe('cloud publish flow', () => {
 
     assert.equal(result.snapshot.feed.project.publishedAt, publishedAt);
     assert.equal(result.state.lastWriteback?.publishedAt, publishedAt);
+    assert.equal(result.state.lastWriteback?.strategy, 'commit');
     assert.ok(result.state.lastWriteback?.commitSha);
     assert.equal(publishedFeed.project.publishedAt, publishedAt);
     assert.equal(entriesDocument.entries.length, publishedFeed.entries.length);
