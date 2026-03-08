@@ -6,6 +6,7 @@ import type {
   CloudState,
   DiscoFeed,
   DiscoSubscriber,
+  DraftBatchUpdate,
   DraftChangelogBatch,
   HostedPageSettingsUpdate,
   OutputChannelKind,
@@ -90,6 +91,57 @@ export function createGeneratedDraft(state: CloudState): CloudState {
         },
         ...state.project.reviewQueue,
       ],
+    },
+  };
+}
+
+export function updateDraftBatch(
+  state: CloudState,
+  draftId: string,
+  updates: DraftBatchUpdate,
+): CloudState {
+  const draft = state.project.drafts.find(
+    (candidate) => candidate.id === draftId,
+  );
+  if (!draft) {
+    throw new Error(`Draft ${draftId} not found.`);
+  }
+
+  if (draft.status === 'published') {
+    throw new Error('Published drafts cannot be edited.');
+  }
+
+  const nextTitle = normalizeOptionalString(updates.title) ?? draft.title;
+  const nextEntries = draft.entries.map((entry) => {
+    const incoming = updates.entries?.find(
+      (candidate) => candidate.id === entry.id,
+    );
+    if (!incoming) {
+      return entry;
+    }
+
+    return {
+      ...entry,
+      title: normalizeOptionalString(incoming.title) ?? entry.title,
+      summary: normalizeOptionalString(incoming.summary) ?? entry.summary,
+    };
+  });
+  const editedAt = new Date().toISOString();
+
+  return {
+    ...state,
+    project: {
+      ...state.project,
+      drafts: state.project.drafts.map((candidate) =>
+        candidate.id === draftId
+          ? {
+              ...candidate,
+              title: nextTitle,
+              entries: nextEntries,
+              editedAt,
+            }
+          : candidate,
+      ),
     },
   };
 }

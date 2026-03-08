@@ -21,6 +21,7 @@ export default function App() {
     project,
     subscribe,
     syncProject,
+    updateDraft,
     updateHostedSettings,
     writeback,
   } = useCloudProject();
@@ -92,6 +93,7 @@ export default function App() {
             onIngestDeploy={ingestDeploy}
             onPublishChannel={publishChannel}
             onSyncProject={syncProject}
+            onUpdateDraft={updateDraft}
             onUpdateHostedSettings={updateHostedSettings}
             project={project}
             writeback={writeback}

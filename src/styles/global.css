@@ -722,6 +722,20 @@ select {
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.draft-editor-list {
+  display: grid;
+  gap: 12px;
+}
+
+.draft-editor-card {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
 .writeback-card span {
   color: var(--muted);
   font-size: 0.92rem;

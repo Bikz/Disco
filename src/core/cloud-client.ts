@@ -1,5 +1,9 @@
 import type { CloudSnapshot } from './cloud-store';
-import type { DeployEvent, HostedPageSettingsUpdate } from './types';
+import type {
+  DeployEvent,
+  DraftBatchUpdate,
+  HostedPageSettingsUpdate,
+} from './types';
 
 const baseUrl = import.meta.env.VITE_DISCO_API_URL ?? 'http://localhost:8787';
 
@@ -24,6 +28,16 @@ export async function generateCloudDraft() {
 export async function approveCloudDraft(draftId: string) {
   return request<CloudSnapshot>(`/api/drafts/${draftId}/approve`, {
     method: 'POST',
+  });
+}
+
+export async function updateCloudDraft(
+  draftId: string,
+  payload: DraftBatchUpdate,
+) {
+  return request<CloudSnapshot>(`/api/drafts/${draftId}`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
   });
 }
 

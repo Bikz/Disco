@@ -8,6 +8,7 @@ import {
   sendDeployEvent,
   subscribeToCloudProject,
   syncCloudProject,
+  updateCloudDraft,
   updateCloudHostedPageSettings,
 } from '../core/cloud-client';
 import { discoCloudProject, discoFeed } from '../data/disco-cloud';
@@ -15,6 +16,7 @@ import type {
   CloudProject,
   CloudSnapshot,
   DiscoFeed,
+  DraftBatchUpdate,
   HostedPageSettingsUpdate,
 } from '../lib/types';
 
@@ -70,6 +72,7 @@ export function useCloudProject() {
     publishChannel,
     subscribe,
     syncProject,
+    updateDraft,
     updateHostedSettings,
   };
 
@@ -101,6 +104,10 @@ export function useCloudProject() {
 
   async function publishChannel(channelId: string) {
     await mutate(() => publishCloudChannel(channelId));
+  }
+
+  async function updateDraft(draftId: string, payload: DraftBatchUpdate) {
+    await mutate(() => updateCloudDraft(draftId, payload));
   }
 
   async function approveLatestDraft() {

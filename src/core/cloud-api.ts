@@ -12,6 +12,7 @@ import {
   publishChannel,
   subscribeToProject,
   syncCloudState,
+  updateDraftBatch,
   updateHostedPageSettings,
 } from './cloud-store';
 import { resolveProjectSettingsPath } from './config';
@@ -165,6 +166,26 @@ export function createDiscoCloudApiServer(
 
     if (request.method === 'POST' && url.pathname.startsWith('/api/drafts/')) {
       const [, , , draftId, action] = url.pathname.split('/');
+      if (!action && draftId) {
+        try {
+          const payload = await readJson(request);
+          state = updateDraftBatch(
+            state,
+            draftId,
+            coerceDraftUpdatePayload(payload),
+          );
+          await persistState(state);
+          return sendJson(response, 200, createCloudSnapshot(state));
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : 'Unknown error';
+          const status = message.includes('not found') ? 404 : 400;
+          return sendJson(response, status, {
+            error: message,
+          });
+        }
+      }
+
       if (action === 'approve' && draftId) {
         try {
           const result = await publishApprovedDraft(
@@ -424,6 +445,27 @@ function coerceHostedSettingsPayload(
               }
             : undefined,
         }
+      : undefined,
+  };
+}
+
+function coerceDraftUpdatePayload(payload: unknown) {
+  if (!isRecord(payload)) {
+    return {};
+  }
+
+  return {
+    title: typeof payload.title === 'string' ? payload.title : undefined,
+    entries: Array.isArray(payload.entries)
+      ? payload.entries
+          .filter(isRecord)
+          .map((entry) => ({
+            id: typeof entry.id === 'string' ? entry.id : '',
+            title: typeof entry.title === 'string' ? entry.title : undefined,
+            summary:
+              typeof entry.summary === 'string' ? entry.summary : undefined,
+          }))
+          .filter((entry) => entry.id)
       : undefined,
   };
 }

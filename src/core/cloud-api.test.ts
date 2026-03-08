@@ -143,6 +143,26 @@ describe('cloud api', () => {
       });
       const draftId = generated.project.drafts[0]?.id;
       assert.ok(draftId);
+      const editedDraft = await requestJson(
+        `${baseUrl}/api/drafts/${draftId}`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            title: 'Customer-ready release batch',
+            entries: [
+              {
+                id: generated.project.drafts[0]?.entries[0]?.id,
+                title: 'Hosted changelog is live',
+                summary:
+                  'Customers can now follow reviewed product updates in one place.',
+              },
+            ],
+          }),
+        },
+      );
 
       const approved = await requestJson(
         `${baseUrl}/api/drafts/${draftId}/approve`,
@@ -190,6 +210,14 @@ describe('cloud api', () => {
       assert.equal(approved.writeback?.publishedAt, publishedAt);
       assert.equal(approved.writeback?.strategy, 'commit');
       assert.ok(approved.writeback?.commitSha);
+      assert.equal(
+        editedDraft.project.drafts[0]?.title,
+        'Customer-ready release batch',
+      );
+      assert.equal(
+        editedDraft.project.drafts[0]?.entries[0]?.title,
+        'Hosted changelog is live',
+      );
       assert.equal(
         updatedHostedPage.hosted.publishing.customDomain,
         'updates.acme.test',

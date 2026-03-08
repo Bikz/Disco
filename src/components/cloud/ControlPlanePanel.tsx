@@ -5,6 +5,7 @@ import type {
   CloudProject,
   CloudSnapshot,
   DiscoFeed,
+  DraftChangelogBatch,
   HostedPageSettingsUpdate,
 } from '../../lib/types';
 import { formatDate } from './date';
@@ -24,6 +25,13 @@ export function ControlPlanePanel(props: {
   onIngestDeploy: () => Promise<void>;
   onPublishChannel: (channelId: string) => Promise<void>;
   onSyncProject: () => Promise<void>;
+  onUpdateDraft: (
+    draftId: string,
+    payload: {
+      title?: string;
+      entries?: Array<{ id: string; title?: string; summary?: string }>;
+    },
+  ) => Promise<void>;
   onUpdateHostedSettings: (payload: HostedPageSettingsUpdate) => Promise<void>;
 }) {
   const [customDomain, setCustomDomain] = useState(
@@ -65,6 +73,13 @@ export function ControlPlanePanel(props: {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>(
     'idle',
   );
+  const [draftTitle, setDraftTitle] = useState(props.latestDraft?.title ?? '');
+  const [draftEntries, setDraftEntries] = useState(() =>
+    normalizeDraftEntries(props.latestDraft),
+  );
+  const [draftSaveState, setDraftSaveState] = useState<
+    'idle' | 'saving' | 'saved'
+  >('idle');
 
   useEffect(() => {
     setCustomDomain(props.hostedModel.publishing.customDomain ?? '');
@@ -85,6 +100,12 @@ export function ControlPlanePanel(props: {
     setDensity(props.hostedModel.theme.density);
     setSaveState('idle');
   }, [props.hostedModel]);
+
+  useEffect(() => {
+    setDraftTitle(props.latestDraft?.title ?? '');
+    setDraftEntries(normalizeDraftEntries(props.latestDraft));
+    setDraftSaveState('idle');
+  }, [props.latestDraft]);
 
   const primaryDomain =
     props.hostedModel.publishing.customDomain ??
@@ -452,6 +473,69 @@ export function ControlPlanePanel(props: {
           </div>
         </div>
       ) : null}
+      {props.latestDraft ? (
+        <form
+          className="writeback-card"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void saveDraftEdits();
+          }}
+        >
+          <strong>Review latest draft</strong>
+          <label className="settings-form__field">
+            <span>Batch title</span>
+            <input
+              onChange={(event) => setDraftTitle(event.target.value)}
+              type="text"
+              value={draftTitle}
+            />
+          </label>
+          <div className="draft-editor-list">
+            {draftEntries.map((entry) => (
+              <article className="draft-editor-card" key={entry.id}>
+                <label className="settings-form__field">
+                  <span>Entry title</span>
+                  <input
+                    onChange={(event) =>
+                      updateDraftEntry(entry.id, 'title', event.target.value)
+                    }
+                    type="text"
+                    value={entry.title}
+                  />
+                </label>
+                <label className="settings-form__field">
+                  <span>Summary</span>
+                  <textarea
+                    onChange={(event) =>
+                      updateDraftEntry(entry.id, 'summary', event.target.value)
+                    }
+                    rows={3}
+                    value={entry.summary}
+                  />
+                </label>
+              </article>
+            ))}
+          </div>
+          <div className="settings-form__actions">
+            <button
+              className="control-bar__button control-bar__button--ghost"
+              disabled={props.mutating || draftSaveState === 'saving'}
+              type="submit"
+            >
+              {draftSaveState === 'saving'
+                ? 'Saving draft...'
+                : 'Save draft edits'}
+            </button>
+            <span className="settings-form__status">
+              {draftSaveState === 'saved'
+                ? 'Draft edits saved'
+                : props.latestDraft.editedAt
+                  ? `Edited ${formatDate(props.latestDraft.editedAt)}`
+                  : 'Edits stay local until approval'}
+            </span>
+          </div>
+        </form>
+      ) : null}
       <div className="writeback-card">
         <strong>Distribution status</strong>
         {props.project.channels.map((channel) => (
@@ -530,6 +614,44 @@ export function ControlPlanePanel(props: {
       ),
     );
   }
+
+  async function saveDraftEdits() {
+    if (!props.latestDraft) {
+      return;
+    }
+
+    setDraftSaveState('saving');
+
+    try {
+      await props.onUpdateDraft(props.latestDraft.id, {
+        title: draftTitle,
+        entries: draftEntries.map((entry) => ({
+          id: entry.id,
+          title: entry.title,
+          summary: entry.summary,
+        })),
+      });
+      setDraftSaveState('saved');
+    } finally {
+      setTimeout(() => {
+        setDraftSaveState((current) =>
+          current === 'saved' ? 'idle' : current,
+        );
+      }, 1500);
+    }
+  }
+
+  function updateDraftEntry(
+    entryId: string,
+    key: 'title' | 'summary',
+    value: string,
+  ) {
+    setDraftEntries((current) =>
+      current.map((entry) =>
+        entry.id === entryId ? { ...entry, [key]: value } : entry,
+      ),
+    );
+  }
 }
 
 function SignalRow({ title, detail }: { title: string; detail: string }) {
@@ -568,6 +690,14 @@ function normalizeFeaturedLinks(
 }
 
 const FEATURED_LINK_SLOTS = ['primary', 'secondary', 'tertiary'] as const;
+
+function normalizeDraftEntries(draft: DraftChangelogBatch | undefined) {
+  return (draft?.entries ?? []).map((entry) => ({
+    id: entry.id,
+    title: entry.title,
+    summary: entry.summary,
+  }));
+}
 
 function resolveHostedPublishMeta(
   channel: CloudProject['channels'][number] | undefined,

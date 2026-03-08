@@ -299,7 +299,19 @@ export interface DraftChangelogBatch {
   shippedAt: string;
   status: 'draft' | 'needs_review' | 'approved' | 'published';
   reviewMode: ReviewMode;
+  editedAt?: string;
   entries: DiscoEntry[];
+}
+
+export interface DraftEntryUpdate {
+  id: string;
+  title?: string;
+  summary?: string;
+}
+
+export interface DraftBatchUpdate {
+  title?: string;
+  entries?: DraftEntryUpdate[];
 }
 
 export interface PublishedChangelogEntry {

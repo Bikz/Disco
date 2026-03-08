@@ -11,6 +11,7 @@ import {
   seedCloudStateFromFeed,
   subscribeToProject,
   syncCloudState,
+  updateDraftBatch,
   updateHostedPageSettings,
 } from './cloud-store';
 import { mergeConfig } from './config';
@@ -402,5 +403,36 @@ describe('cloud-store', () => {
       true,
     );
     assert.equal(nextState.feed.project.publishedAt, publishedAt);
+  });
+
+  test('updates draft copy before approval', () => {
+    let { state } = createTestState();
+    state = createGeneratedDraft(state);
+    const latestDraft = state.project.drafts[0];
+
+    assert.ok(latestDraft);
+    assert.ok(latestDraft.entries[0]);
+    const nextState = updateDraftBatch(state, latestDraft.id, {
+      title: 'Customer-ready release batch',
+      entries: [
+        {
+          id: latestDraft.entries[0].id,
+          title: 'Hosted changelog is live',
+          summary:
+            'Customers can now follow reviewed product updates in one place.',
+        },
+      ],
+    });
+    const updatedDraft = nextState.project.drafts.find(
+      (draft) => draft.id === latestDraft.id,
+    );
+
+    assert.equal(updatedDraft?.title, 'Customer-ready release batch');
+    assert.equal(updatedDraft?.entries[0]?.title, 'Hosted changelog is live');
+    assert.equal(
+      updatedDraft?.entries[0]?.summary,
+      'Customers can now follow reviewed product updates in one place.',
+    );
+    assert.ok(updatedDraft?.editedAt);
   });
 });
