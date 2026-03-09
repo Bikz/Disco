@@ -385,6 +385,20 @@ select {
   line-height: 1.6;
 }
 
+.meta-list {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+
+.meta-list li::marker {
+  color: var(--cyan);
+}
+
 .chip-row {
   display: flex;
   flex-wrap: wrap;

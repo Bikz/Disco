@@ -4,24 +4,39 @@ import {
   type IncomingMessage,
   type ServerResponse,
 } from 'node:http';
+import path from 'node:path';
 import { publishApprovedDraft } from '../../src/core/cloud-publish';
 import {
   type CloudSnapshot,
   createCloudSnapshot,
+  updateHostedPageSettings,
 } from '../../src/core/cloud-store';
-import { DEFAULT_CONFIG, mergeConfig } from '../../src/core/config';
+import {
+  DEFAULT_CONFIG,
+  mergeConfig,
+  resolveProjectSettingsPath,
+} from '../../src/core/config';
+import {
+  canPublishChannelKind,
+  canUseAutomation,
+  canUseWidget,
+  validateHostedSettingsForPlan,
+} from '../../src/core/entitlements';
 import {
   buildHostedSurfaceModel,
   buildWidgetSurfaceModel,
 } from '../../src/core/output';
 import { resolveGitHubServerAccessToken } from '../../src/core/server-github-app-auth';
 import { fetchGitHubRepositories } from '../../src/core/server-github-repositories';
+import { commitGitHubWriteback } from '../../src/core/server-github-writeback';
 import { verifyGitHubWebhookSignature } from '../../src/core/server-webhooks';
 import type {
   CloudState,
   DiscoConfig,
   DraftBatchUpdate,
+  HostedPageSettingsUpdate,
 } from '../../src/core/types';
+import { createProjectSettingsDocument } from '../../src/core/writeback';
 import {
   createGitHubLogoutResponse,
   createGitHubOAuthCallbackResponse,
@@ -288,7 +303,14 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     const compareHeadSha = resolveGitHubCompareHeadSha(payload);
 
     const queuedJobs: Array<{ jobId: string }> = [];
+    let skippedAutomationReason: string | undefined;
     if (workspaceSlug) {
+      const scopedSnapshot = projectSlug
+        ? await convexQuery(convex, convexRefs.getScopedSnapshot, {
+            workspaceSlug,
+            projectSlug,
+          })
+        : null;
       if (
         (event === 'installation' || event === 'installation_repositories') &&
         payload &&
@@ -319,32 +341,37 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
         }
       }
 
-      if (projectSlug && event === 'push') {
-        queuedJobs.push(
-          await convexMutation(convex, convexRefs.enqueueJob, {
-            workspaceSlug,
-            projectSlug,
-            kind: 'sync-project',
-            payload: {
-              event,
-              repository,
-              compareBaseSha,
-              compareHeadSha,
-            },
-            deliveryId,
-          }),
-        );
-        queuedJobs.push(
-          await convexMutation(convex, convexRefs.enqueueJob, {
-            workspaceSlug,
-            projectSlug,
-            kind: 'generate-draft',
-            payload: {
-              event,
-            },
-            deliveryId: `${deliveryId}:draft`,
-          }),
-        );
+      if (projectSlug && event === 'push' && scopedSnapshot) {
+        if (!canUseAutomation(scopedSnapshot.project.workspace.plan)) {
+          skippedAutomationReason =
+            'Automatic GitHub webhook processing is available on Growth and Enterprise plans.';
+        } else {
+          queuedJobs.push(
+            await convexMutation(convex, convexRefs.enqueueJob, {
+              workspaceSlug,
+              projectSlug,
+              kind: 'sync-project',
+              payload: {
+                event,
+                repository,
+                compareBaseSha,
+                compareHeadSha,
+              },
+              deliveryId,
+            }),
+          );
+          queuedJobs.push(
+            await convexMutation(convex, convexRefs.enqueueJob, {
+              workspaceSlug,
+              projectSlug,
+              kind: 'generate-draft',
+              payload: {
+                event,
+              },
+              deliveryId: `${deliveryId}:draft`,
+            }),
+          );
+        }
       }
     }
 
@@ -363,7 +390,9 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
       note:
         queuedJobs.length > 0
           ? `Queued ${queuedJobs.length} worker job${queuedJobs.length === 1 ? '' : 's'}.`
-          : 'Stored webhook delivery without an attached Disco project scope.',
+          : skippedAutomationReason
+            ? skippedAutomationReason
+            : 'Stored webhook delivery without an attached Disco project scope.',
     });
 
     return json(
@@ -565,6 +594,13 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
         'Backfill requires an active Disco project scope.',
       );
     }
+    const snapshot = await getScopedSnapshotOrThrow(session);
+    if (!canUseAutomation(snapshot.project.workspace.plan)) {
+      throw new RouteError(
+        403,
+        'Historical backfill is available on Disco Growth and Enterprise plans.',
+      );
+    }
 
     await convexMutation(convex, convexRefs.enqueueJob, {
       workspaceSlug: session.workspaceSlug,
@@ -572,7 +608,96 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
       kind: 'backfill-project',
     });
 
-    return json(await getScopedSnapshotOrThrow(session), { status: 202 });
+    return json(snapshot, { status: 202 });
+  }
+
+  if (
+    request.method === 'POST' &&
+    url.pathname === '/api/projects/hosted-page'
+  ) {
+    const session = await requireSession(request);
+    const snapshot = await getScopedSnapshotOrThrow(session);
+    const payload = (await request
+      .json()
+      .catch(() => ({}))) as HostedPageSettingsUpdate;
+    validateHostedSettingsForPlan(snapshot.project.workspace.plan, payload);
+
+    const nextState = updateHostedPageSettings(
+      snapshotToState(snapshot),
+      payload,
+    );
+    const updatedAt = new Date().toISOString();
+    let nextSnapshot = createCloudSnapshot(
+      {
+        ...nextState,
+        metadata: {
+          ...nextState.metadata,
+        },
+      },
+      snapshot.auth,
+    );
+
+    if (snapshot.project.repository.provider === 'github') {
+      const installationId = snapshot.project.githubApp.installationId;
+      if (!installationId) {
+        throw new RouteError(
+          400,
+          'GitHub App installation is required before saving hosted settings.',
+        );
+      }
+      const githubToken = await resolveGitHubServerAccessToken({
+        installationId,
+      });
+      if (!githubToken) {
+        throw new RouteError(
+          400,
+          'A GitHub installation token could not be created for hosted settings writeback.',
+        );
+      }
+
+      const config = buildRuntimeDiscoConfig(nextSnapshot);
+      const settingsDocument = createProjectSettingsDocument(
+        nextSnapshot.feed,
+        nextSnapshot.project,
+        updatedAt,
+      );
+      const settingsPath = resolveProjectSettingsPath(config, process.cwd());
+      const writeback = await commitGitHubWriteback({
+        repository: {
+          owner: nextSnapshot.project.repository.owner,
+          name: nextSnapshot.project.repository.name,
+          baseBranch: nextSnapshot.project.repository.branch,
+          branch:
+            config.review?.writebackBranch ??
+            DEFAULT_CONFIG.review?.writebackBranch ??
+            'disco/published-changelog',
+          repositoryUrl: config.repo?.repositoryUrl,
+        },
+        files: [
+          {
+            path: path.relative(process.cwd(), settingsPath),
+            content: JSON.stringify(settingsDocument, null, 2),
+          },
+        ],
+        publishedAt: updatedAt,
+        token: githubToken,
+        fetchImpl: fetch,
+        strategy:
+          config.review?.writebackStrategy ??
+          DEFAULT_CONFIG.review?.writebackStrategy,
+        commitMessage: 'Update Disco hosted page settings',
+      });
+      nextSnapshot = {
+        ...nextSnapshot,
+        writeback,
+      };
+    }
+
+    await convexMutation(convex, convexRefs.replaceSnapshot, {
+      snapshot: nextSnapshot,
+    });
+    await syncPublicArtifacts(nextSnapshot);
+    return json(nextSnapshot);
   }
 
   const repoDiscoverMatch = url.pathname.match(
@@ -795,6 +920,23 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     if (!workspaceSlug || !projectSlug) {
       return badRequest('Channel publishing requires a scoped project.');
     }
+    const snapshot = await convexQuery(convex, convexRefs.getScopedSnapshot, {
+      workspaceSlug,
+      projectSlug,
+    });
+    const channel = snapshot?.project.channels.find(
+      (candidate) =>
+        candidate.id === decodeURIComponent(channelPublishMatch[1] ?? ''),
+    );
+    if (!snapshot || !channel) {
+      throw new RouteError(404, 'Channel not found.');
+    }
+    if (!canPublishChannelKind(snapshot.project.workspace.plan, channel.kind)) {
+      throw new RouteError(
+        403,
+        `${channel.label} is not available on the ${snapshot.project.workspace.plan} plan.`,
+      );
+    }
 
     const job = await convexMutation(convex, convexRefs.enqueueJob, {
       workspaceSlug,
@@ -821,6 +963,23 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     const projectSlug = payload.projectSlug ?? session.projectSlug;
     if (!workspaceSlug || !projectSlug) {
       return badRequest('Channel retry requires a scoped project.');
+    }
+    const snapshot = await convexQuery(convex, convexRefs.getScopedSnapshot, {
+      workspaceSlug,
+      projectSlug,
+    });
+    const channel = snapshot?.project.channels.find(
+      (candidate) =>
+        candidate.id === decodeURIComponent(channelRetryMatch[1] ?? ''),
+    );
+    if (!snapshot || !channel) {
+      throw new RouteError(404, 'Channel not found.');
+    }
+    if (!canPublishChannelKind(snapshot.project.workspace.plan, channel.kind)) {
+      throw new RouteError(
+        403,
+        `${channel.label} is not available on the ${snapshot.project.workspace.plan} plan.`,
+      );
     }
 
     const job = await convexMutation(convex, convexRefs.enqueueJob, {
@@ -944,6 +1103,11 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     });
     if (!snapshot) {
       return notFound('Widget data not found.');
+    }
+    if (!canUseWidget(snapshot.project.workspace.plan)) {
+      return notFound(
+        'The Disco widget is available on Growth and Enterprise plans.',
+      );
     }
     const widget = buildWidgetSurfaceModel(snapshot.feed);
     return json(widget, {

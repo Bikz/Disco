@@ -48,6 +48,7 @@ import {
   updateViewerSession as updateViewerSessionState,
   updateWorkspaceMemberRole,
 } from '../src/core/cloud-store';
+import { canPublishChannelKind } from '../src/core/entitlements';
 import type {
   ChannelDeliveryRecord,
   CloudState,
@@ -859,6 +860,11 @@ export const publishChannel = mutation({
       );
       if (!channel) {
         throw new Error(`Channel ${args.channelId} not found.`);
+      }
+      if (!canPublishChannelKind(state.project.workspace.plan, channel.kind)) {
+        throw new Error(
+          `${channel.label} publishing is not available on the ${state.project.workspace.plan} plan.`,
+        );
       }
 
       return publishCloudChannelState(

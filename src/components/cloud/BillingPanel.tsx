@@ -1,3 +1,4 @@
+import { getWorkspaceEntitlements } from '../../core/entitlements';
 import type { CloudProject, CloudViewerContext } from '../../lib/types';
 
 export function BillingPanel(props: {
@@ -11,6 +12,7 @@ export function BillingPanel(props: {
   const isAdmin = props.viewer.membership.role === 'admin';
   const plan = props.project.workspace.plan;
   const canManageBilling = props.apiStatus === 'connected' && isAdmin;
+  const entitlements = getWorkspaceEntitlements(plan);
 
   return (
     <section className="section-heading">
@@ -45,6 +47,19 @@ export function BillingPanel(props: {
               Open billing portal
             </button>
           </div>
+          <ul className="meta-list">
+            <li>{`${entitlements.maxProjects} active project${entitlements.maxProjects === 1 ? '' : 's'}`}</li>
+            <li>
+              {entitlements.manualPublishOnly
+                ? 'Manual publish and feed-first distribution'
+                : 'Automation and background delivery included'}
+            </li>
+            <li>
+              {entitlements.customDomainsEnabled
+                ? 'Custom domains enabled'
+                : 'Custom domains locked to Enterprise'}
+            </li>
+          </ul>
           {!isAdmin ? (
             <span className="settings-form__status settings-form__status--attention">
               Billing changes require an admin role.
