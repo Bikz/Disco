@@ -7,12 +7,20 @@ import {
   buildHostedSurfaceModel,
   buildWidgetSurfaceModel,
 } from '../../src/core/output';
+import type { DraftBatchUpdate } from '../../src/core/types';
 import {
   createGitHubLogoutResponse,
   createGitHubOAuthCallbackResponse,
   createGitHubOAuthStartResponse,
 } from '../../src/server/auth/github-oauth';
 import { resolveHostedSession } from '../../src/server/auth/session';
+import {
+  createStripeBillingPortalSession,
+  createStripeCheckoutSession,
+  parseStripeWebhookEvent,
+  resolvePlanFromPriceId,
+  verifyStripeWebhookSignature,
+} from '../../src/server/billing/stripe';
 import {
   convexMutation,
   convexQuery,
@@ -217,6 +225,55 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
   }
 
   if (request.method === 'POST' && url.pathname === '/api/webhooks/stripe') {
+    if (!env.stripeWebhookSecret) {
+      return badRequest('Stripe webhook handling is not configured.');
+    }
+
+    const payload = await request.text();
+    verifyStripeWebhookSignature({
+      payload,
+      signatureHeader: request.headers.get('stripe-signature'),
+      webhookSecret: env.stripeWebhookSecret,
+    });
+
+    const event = parseStripeWebhookEvent(payload);
+    const object = event.data.object;
+    const workspaceSlug = resolveStripeWorkspaceSlug(object);
+    const kind = mapStripeEventKind(event.type);
+
+    await convexMutation(convex, convexRefs.recordBillingEvent, {
+      externalEventId: event.id,
+      kind,
+      status: 'received',
+      occurredAt: new Date(event.created * 1000).toISOString(),
+    });
+
+    if (workspaceSlug) {
+      const priceId = resolveStripePriceId(object);
+      if (priceId) {
+        await convexMutation(convex, convexRefs.saveBillingState, {
+          workspaceSlug,
+          customerId: resolveStripeCustomerId(object) ?? '',
+          subscriptionId: resolveStripeSubscriptionId(object),
+          priceId,
+          status: resolveStripeStatus(object),
+          plan: resolvePlanFromPriceId(priceId, {
+            starter: env.stripePriceIdStarter,
+            growth: env.stripePriceIdGrowth,
+            enterprise: env.stripePriceIdEnterprise,
+          }),
+        });
+      }
+    }
+
+    await convexMutation(convex, convexRefs.recordBillingEvent, {
+      externalEventId: event.id,
+      kind,
+      status: 'processed',
+      occurredAt: new Date(event.created * 1000).toISOString(),
+      processedAt: new Date().toISOString(),
+    });
+
     return json({ accepted: true }, { status: 202 });
   }
 
@@ -333,12 +390,242 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     return json({ queued: true, job }, { status: 202 });
   }
 
+  const draftMatch = url.pathname.match(/^\/api\/drafts\/([^/]+)$/u);
+  if ((request.method === 'PATCH' || request.method === 'POST') && draftMatch) {
+    const session = await requireSession(request);
+    const payload = (await request
+      .json()
+      .catch(() => ({}))) as DraftBatchUpdate & {
+      workspaceSlug?: string;
+      projectSlug?: string;
+    };
+    const workspaceSlug = payload.workspaceSlug ?? session.workspaceSlug;
+    const projectSlug = payload.projectSlug ?? session.projectSlug;
+    if (!workspaceSlug || !projectSlug) {
+      return badRequest(
+        'Draft editing requires a scoped workspace and project.',
+      );
+    }
+
+    return json(
+      await convexMutation(convex, convexRefs.updateDraft, {
+        workspaceSlug,
+        projectSlug,
+        draftId: decodeURIComponent(draftMatch[1] ?? ''),
+        updates: payload,
+      }),
+    );
+  }
+
+  const reviewersMatch = url.pathname.match(
+    /^\/api\/drafts\/([^/]+)\/reviewers$/u,
+  );
+  if (request.method === 'POST' && reviewersMatch) {
+    const session = await requireSession(request);
+    const payload = (await request.json().catch(() => ({}))) as {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      reviewers?: Array<{ reviewerId: string; reviewerName: string }>;
+    };
+    const workspaceSlug = payload.workspaceSlug ?? session.workspaceSlug;
+    const projectSlug = payload.projectSlug ?? session.projectSlug;
+    if (!workspaceSlug || !projectSlug) {
+      return badRequest(
+        'Reviewer assignment requires a scoped workspace and project.',
+      );
+    }
+
+    return json(
+      await convexMutation(convex, convexRefs.assignReviewers, {
+        workspaceSlug,
+        projectSlug,
+        draftId: decodeURIComponent(reviewersMatch[1] ?? ''),
+        reviewers: payload.reviewers ?? [],
+      }),
+    );
+  }
+
+  const reviewsMatch = url.pathname.match(/^\/api\/drafts\/([^/]+)\/reviews$/u);
+  if (request.method === 'POST' && reviewsMatch) {
+    const session = await requireSession(request);
+    const payload = (await request.json().catch(() => ({}))) as {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      reviewerId?: string;
+      reviewerName?: string;
+      state?: 'approved' | 'changes_requested';
+      note?: string;
+    };
+    const workspaceSlug = payload.workspaceSlug ?? session.workspaceSlug;
+    const projectSlug = payload.projectSlug ?? session.projectSlug;
+    if (!workspaceSlug || !projectSlug) {
+      return badRequest('Review submission requires a scoped project.');
+    }
+
+    return json(
+      await convexMutation(convex, convexRefs.submitReview, {
+        workspaceSlug,
+        projectSlug,
+        draftId: decodeURIComponent(reviewsMatch[1] ?? ''),
+        reviewerId: payload.reviewerId ?? session.userId,
+        reviewerName: payload.reviewerName ?? session.user.name,
+        state: payload.state ?? 'approved',
+        note: payload.note,
+      }),
+    );
+  }
+
+  const approveMatch = url.pathname.match(/^\/api\/drafts\/([^/]+)\/approve$/u);
+  if (request.method === 'POST' && approveMatch) {
+    const session = await requireSession(request);
+    const payload = (await request.json().catch(() => ({}))) as {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      note?: string;
+    };
+    const workspaceSlug = payload.workspaceSlug ?? session.workspaceSlug;
+    const projectSlug = payload.projectSlug ?? session.projectSlug;
+    if (!workspaceSlug || !projectSlug) {
+      return badRequest('Draft approval requires a scoped project.');
+    }
+
+    return json(
+      await convexMutation(convex, convexRefs.submitReview, {
+        workspaceSlug,
+        projectSlug,
+        draftId: decodeURIComponent(approveMatch[1] ?? ''),
+        reviewerId: session.userId,
+        reviewerName: session.user.name,
+        state: 'approved',
+        note: payload.note,
+      }),
+    );
+  }
+
+  const publishMatch = url.pathname.match(/^\/api\/drafts\/([^/]+)\/publish$/u);
+  if (request.method === 'POST' && publishMatch) {
+    const session = await requireSession(request);
+    const payload = (await request.json().catch(() => ({}))) as {
+      workspaceSlug?: string;
+      projectSlug?: string;
+    };
+    const workspaceSlug = payload.workspaceSlug ?? session.workspaceSlug;
+    const projectSlug = payload.projectSlug ?? session.projectSlug;
+    if (!workspaceSlug || !projectSlug) {
+      return badRequest('Draft publishing requires a scoped project.');
+    }
+
+    const job = await convexMutation(convex, convexRefs.enqueueJob, {
+      workspaceSlug,
+      projectSlug,
+      kind: 'publish-draft',
+      payload: {
+        draftId: decodeURIComponent(publishMatch[1] ?? ''),
+      },
+    });
+    return json({ queued: true, job }, { status: 202 });
+  }
+
+  const channelPublishMatch = url.pathname.match(
+    /^\/api\/channels\/([^/]+)\/publish$/u,
+  );
+  if (request.method === 'POST' && channelPublishMatch) {
+    const session = await requireSession(request);
+    const payload = (await request.json().catch(() => ({}))) as {
+      workspaceSlug?: string;
+      projectSlug?: string;
+    };
+    const workspaceSlug = payload.workspaceSlug ?? session.workspaceSlug;
+    const projectSlug = payload.projectSlug ?? session.projectSlug;
+    if (!workspaceSlug || !projectSlug) {
+      return badRequest('Channel publishing requires a scoped project.');
+    }
+
+    const job = await convexMutation(convex, convexRefs.enqueueJob, {
+      workspaceSlug,
+      projectSlug,
+      kind: 'deliver-channel',
+      payload: {
+        channelId: decodeURIComponent(channelPublishMatch[1] ?? ''),
+        action: 'publish',
+      },
+    });
+    return json({ queued: true, job }, { status: 202 });
+  }
+
+  const channelRetryMatch = url.pathname.match(
+    /^\/api\/channels\/([^/]+)\/retry$/u,
+  );
+  if (request.method === 'POST' && channelRetryMatch) {
+    const session = await requireSession(request);
+    const payload = (await request.json().catch(() => ({}))) as {
+      workspaceSlug?: string;
+      projectSlug?: string;
+    };
+    const workspaceSlug = payload.workspaceSlug ?? session.workspaceSlug;
+    const projectSlug = payload.projectSlug ?? session.projectSlug;
+    if (!workspaceSlug || !projectSlug) {
+      return badRequest('Channel retry requires a scoped project.');
+    }
+
+    const job = await convexMutation(convex, convexRefs.enqueueJob, {
+      workspaceSlug,
+      projectSlug,
+      kind: 'deliver-channel',
+      payload: {
+        channelId: decodeURIComponent(channelRetryMatch[1] ?? ''),
+        action: 'retry',
+      },
+    });
+    return json({ queued: true, job }, { status: 202 });
+  }
+
   if (request.method === 'POST' && url.pathname === '/api/billing/checkout') {
-    return json({ url: '/billing/checkout-placeholder' }, { status: 202 });
+    const session = await requireSession(request);
+    const payload = (await request.json().catch(() => ({}))) as {
+      plan?: 'starter' | 'growth' | 'enterprise';
+    };
+    const plan = payload.plan ?? 'growth';
+    const priceId = resolvePlanPriceId(plan);
+    if (!env.stripeSecretKey || !priceId) {
+      return badRequest('Stripe billing is not configured.');
+    }
+
+    const billing = await convexQuery(convex, convexRefs.getWorkspaceBilling, {
+      workspaceSlug: session.workspaceSlug,
+    });
+    const url = await createStripeCheckoutSession({
+      secretKey: env.stripeSecretKey,
+      priceId,
+      plan,
+      workspaceSlug: session.workspaceSlug,
+      customerEmail: session.user.email,
+      existingCustomerId: billing?.customerId,
+      baseUrl: env.baseUrl,
+    });
+    return json({ url }, { status: 200 });
   }
 
   if (request.method === 'POST' && url.pathname === '/api/billing/portal') {
-    return json({ url: '/billing/portal-placeholder' }, { status: 202 });
+    const session = await requireSession(request);
+    if (!env.stripeSecretKey) {
+      return badRequest('Stripe billing is not configured.');
+    }
+
+    const billing = await convexQuery(convex, convexRefs.getWorkspaceBilling, {
+      workspaceSlug: session.workspaceSlug,
+    });
+    if (!billing?.customerId) {
+      return badRequest('No Stripe customer is connected to this workspace.');
+    }
+
+    const url = await createStripeBillingPortalSession({
+      secretKey: env.stripeSecretKey,
+      customerId: billing.customerId,
+      baseUrl: env.baseUrl,
+      workspaceSlug: session.workspaceSlug,
+    });
+    return json({ url }, { status: 200 });
   }
 
   const changelogMatch = url.pathname.match(/^\/changelog\/([^/]+)\/([^/]+)$/u);
@@ -466,6 +753,81 @@ function renderHostedHtml(
 
 function buildWidgetLoaderScript(baseUrl: string) {
   return `(function(){const script=document.currentScript;const project=script?.dataset?.discoProject;if(!project)return;const target=document.createElement('div');target.className='disco-widget';script.parentNode?.insertBefore(target,script);fetch('${baseUrl}/public/'+project+'/widget.json').then(function(r){return r.json()}).then(function(payload){target.innerHTML='<div style="font-family:ui-sans-serif,system-ui;padding:16px;border:1px solid #dce7ef;border-radius:16px;background:#fff;color:#0b1b24"><strong>'+payload.title+'</strong><p style="margin:8px 0 0">'+payload.subtitle+'</p></div>'}).catch(function(){target.innerHTML='<div style="font-family:ui-sans-serif,system-ui;padding:16px;border:1px solid #dce7ef;border-radius:16px;background:#fff;color:#0b1b24">Unable to load Disco widget.</div>'})})();`;
+}
+
+function resolvePlanPriceId(plan: 'starter' | 'growth' | 'enterprise') {
+  if (plan === 'enterprise') {
+    return env.stripePriceIdEnterprise;
+  }
+  if (plan === 'growth') {
+    return env.stripePriceIdGrowth;
+  }
+  return env.stripePriceIdStarter;
+}
+
+function resolveStripeWorkspaceSlug(object: Record<string, unknown>) {
+  const metadata = readStripeMetadata(object);
+  return metadata.workspaceSlug;
+}
+
+function resolveStripePriceId(object: Record<string, unknown>) {
+  const metadata = readStripeMetadata(object);
+  if (metadata.priceId) {
+    return metadata.priceId;
+  }
+
+  const items = ((
+    object.items as { data?: Array<Record<string, unknown>> } | undefined
+  )?.data ?? []) as Array<Record<string, unknown>>;
+  const price = items[0]?.price as { id?: string } | undefined;
+  return price?.id;
+}
+
+function resolveStripeCustomerId(object: Record<string, unknown>) {
+  const customer = object.customer;
+  return typeof customer === 'string' ? customer : undefined;
+}
+
+function resolveStripeSubscriptionId(object: Record<string, unknown>) {
+  const subscription = object.subscription ?? object.id;
+  return typeof subscription === 'string' ? subscription : undefined;
+}
+
+function resolveStripeStatus(object: Record<string, unknown>) {
+  const status = object.status;
+  return typeof status === 'string' ? status : 'active';
+}
+
+function mapStripeEventKind(eventType: string) {
+  switch (eventType) {
+    case 'checkout.session.completed':
+      return 'checkout_completed' as const;
+    case 'customer.updated':
+      return 'customer_updated' as const;
+    case 'customer.subscription.created':
+      return 'subscription_created' as const;
+    case 'customer.subscription.updated':
+      return 'subscription_updated' as const;
+    case 'customer.subscription.deleted':
+      return 'subscription_deleted' as const;
+    case 'invoice.paid':
+      return 'invoice_paid' as const;
+    default:
+      return 'invoice_payment_failed' as const;
+  }
+}
+
+function readStripeMetadata(object: Record<string, unknown>) {
+  const metadata =
+    (object.metadata as Record<string, unknown> | undefined) ?? {};
+  return {
+    workspaceSlug:
+      typeof metadata.workspaceSlug === 'string'
+        ? metadata.workspaceSlug
+        : undefined,
+    priceId:
+      typeof metadata.priceId === 'string' ? metadata.priceId : undefined,
+  };
 }
 
 function escapeHtml(value: string) {

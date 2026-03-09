@@ -2,7 +2,7 @@ import { ConvexHttpClient } from 'convex/browser';
 import type { FunctionReference } from 'convex/server';
 import { anyApi } from 'convex/server';
 import type { CloudSnapshot } from '../core/cloud-store';
-import type { CloudRole, DiscoFeed, OutputChannelKind } from '../core/types';
+import type { CloudRole, DiscoFeed, DraftBatchUpdate } from '../core/types';
 
 export interface DiscoServerSessionRecord {
   _id?: string;
@@ -110,6 +110,40 @@ const refs = {
     },
     { jobId: string }
   >,
+  generateDraft: 'cloud:generateDraft' as unknown as MutationRef<
+    { workspaceSlug?: string; projectSlug?: string },
+    CloudSnapshot
+  >,
+  updateDraft: 'cloud:updateDraft' as unknown as MutationRef<
+    {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      draftId: string;
+      updates: DraftBatchUpdate;
+    },
+    CloudSnapshot
+  >,
+  assignReviewers: 'cloud:assignReviewers' as unknown as MutationRef<
+    {
+      draftId: string;
+      workspaceSlug?: string;
+      projectSlug?: string;
+      reviewers: Array<{ reviewerId: string; reviewerName: string }>;
+    },
+    CloudSnapshot
+  >,
+  submitReview: 'cloud:submitReview' as unknown as MutationRef<
+    {
+      draftId: string;
+      workspaceSlug?: string;
+      projectSlug?: string;
+      reviewerId: string;
+      reviewerName: string;
+      state: 'approved' | 'changes_requested';
+      note?: string;
+    },
+    CloudSnapshot
+  >,
   claimJob: 'cloud:claimJob' as unknown as MutationRef<
     { workerId: string },
     {
@@ -122,17 +156,47 @@ const refs = {
     } | null
   >,
   heartbeatJob: 'cloud:heartbeatJob' as unknown as MutationRef<
-    { jobId: string; workerId: string },
+    { jobId: string; workerId?: string; leaseExpiresAt?: string },
     { ok: boolean }
   >,
   completeJob: 'cloud:completeJob' as unknown as MutationRef<
-    { jobId: string; workerId: string; result?: Record<string, unknown> },
+    {
+      jobId: string;
+      workerId?: string;
+      summary?: string;
+      result?: Record<string, unknown>;
+    },
     { ok: boolean }
   >,
   failJob: 'cloud:failJob' as unknown as MutationRef<
-    { jobId: string; workerId: string; error: string },
+    { jobId: string; workerId?: string; error: string; retryAt?: string },
     { ok: boolean }
   >,
+  recordWebhookDelivery:
+    'cloud:recordNormalizedWebhookDelivery' as unknown as MutationRef<
+      {
+        provider: 'github';
+        workspaceId?: string;
+        projectId?: string;
+        deliveryId: string;
+        event: string;
+        repository?: string;
+        ref?: string;
+        compareBaseSha?: string;
+        compareHeadSha?: string;
+        receivedAt: string;
+        status: 'received' | 'queued' | 'processed' | 'duplicate' | 'failed';
+        signatureStatus: 'skipped' | 'verified' | 'invalid';
+        jobIds: string[];
+        note?: string;
+      },
+      Record<string, unknown>
+    >,
+  getWebhookDelivery:
+    'cloud:webhookDeliveryByProviderAndDeliveryId' as unknown as QueryRef<
+      { provider: 'github'; deliveryId: string },
+      Record<string, unknown> | null
+    >,
   saveGitHubInstallation:
     'cloud:saveGitHubInstallation' as unknown as MutationRef<
       {
@@ -162,11 +226,43 @@ const refs = {
     },
     { ok: boolean }
   >,
+  getWorkspaceBilling: 'cloud:getWorkspaceBilling' as unknown as QueryRef<
+    { workspaceSlug: string },
+    {
+      workspaceSlug: string;
+      plan: 'starter' | 'growth' | 'enterprise';
+      customerId?: string;
+      subscriptionId?: string;
+      subscriptionStatus?: string;
+      priceId?: string;
+      currentPeriodEnd?: string;
+    } | null
+  >,
+  recordBillingEvent: 'cloud:recordBillingEvent' as unknown as MutationRef<
+    {
+      workspaceId?: string;
+      externalEventId: string;
+      kind:
+        | 'checkout_completed'
+        | 'customer_updated'
+        | 'subscription_created'
+        | 'subscription_updated'
+        | 'subscription_deleted'
+        | 'invoice_paid'
+        | 'invoice_payment_failed';
+      status: 'received' | 'processed' | 'failed' | 'duplicate';
+      occurredAt: string;
+      processedAt?: string;
+      error?: string;
+    },
+    Record<string, unknown>
+  >,
   publishChannel: 'cloud:publishChannel' as unknown as MutationRef<
     {
       workspaceSlug?: string;
       projectSlug?: string;
-      channelKind: OutputChannelKind;
+      channelId: string;
+      action: 'publish' | 'retry';
     },
     CloudSnapshot
   >,

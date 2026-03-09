@@ -773,6 +773,8 @@ export interface CloudJobRecord {
   completedAt?: string;
   summary: string;
   error?: string;
+  payload?: Record<string, unknown>;
+  result?: Record<string, unknown>;
 }
 
 export interface CloudJobAttemptRecord {

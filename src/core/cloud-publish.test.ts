@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, test } from 'node:test';
@@ -303,6 +303,10 @@ describe('cloud publish flow', () => {
       result.state.lastWriteback?.branchUrl,
       'https://github.com/acme/platform/tree/disco%2Fpublished-changelog',
     );
+    await assert.rejects(
+      access(path.join(workspace, 'output/disco.entries.json')),
+      /ENOENT/u,
+    );
   });
 
   test('uses GitHub PR writeback when configured', async () => {
@@ -468,6 +472,10 @@ describe('cloud publish flow', () => {
     assert.equal(
       result.state.lastWriteback?.pullRequestUrl,
       'https://github.com/acme/platform/pull/52',
+    );
+    await assert.rejects(
+      access(path.join(workspace, 'output/disco.entries.json')),
+      /ENOENT/u,
     );
   });
 });

@@ -68,11 +68,9 @@ export async function publishApprovedDraft(
   const approvedEntries = draft.entries.map((entry) =>
     toApprovedEntry(state.feed, draftId, entry, publishedAt),
   );
-  const currentDocument = await readApprovedEntriesDocument(
-    config,
-    state.feed,
-    repoRoot,
-  );
+  const currentDocument = useGitHubWriteback
+    ? state.approvedEntries
+    : await readApprovedEntriesDocument(config, state.feed, repoRoot);
   const nextDocument = mergeApprovedEntries(currentDocument, approvedEntries);
   const nextFeed = buildFeedFromApprovedEntries(nextDocument, state.feed);
   const settingsDocument = createProjectSettingsDocument(
@@ -80,15 +78,47 @@ export async function publishApprovedDraft(
     state.project,
     publishedAt,
   );
-  const writtenPaths = await writeApprovedArtifacts(
-    config,
-    nextDocument,
-    nextFeed,
-    repoRoot,
-  );
-  writtenPaths.push(
-    await writeProjectSettingsArtifact(config, settingsDocument, repoRoot),
-  );
+  const artifactFiles = [
+    {
+      path: path.relative(
+        repoRoot,
+        resolveApprovedEntriesPath(config, repoRoot),
+      ),
+      content: JSON.stringify(nextDocument, null, 2),
+    },
+    {
+      path: path.relative(
+        repoRoot,
+        resolveApprovedEntriesYamlPath(config, repoRoot),
+      ),
+      content: `${serializeApprovedEntriesYaml(nextDocument)}\n`,
+    },
+    {
+      path: path.relative(
+        repoRoot,
+        resolveConfiguredOutputPath(config, repoRoot),
+      ),
+      content: JSON.stringify(nextFeed, null, 2),
+    },
+    {
+      path: path.relative(
+        repoRoot,
+        resolveProjectSettingsPath(config, repoRoot),
+      ),
+      content: JSON.stringify(settingsDocument, null, 2),
+    },
+  ];
+  const writtenPaths = useGitHubWriteback
+    ? artifactFiles.map((file) => file.path)
+    : [
+        ...(await writeApprovedArtifacts(
+          config,
+          nextDocument,
+          nextFeed,
+          repoRoot,
+        )),
+        await writeProjectSettingsArtifact(config, settingsDocument, repoRoot),
+      ];
   const writeback = useGitHubWriteback
     ? await commitGitHubWriteback({
         repository: {
@@ -98,36 +128,7 @@ export async function publishApprovedDraft(
           branch: config.review?.writebackBranch ?? 'disco/published-changelog',
           repositoryUrl: config.repo?.repositoryUrl,
         },
-        files: [
-          {
-            path: path.relative(
-              repoRoot,
-              resolveApprovedEntriesPath(config, repoRoot),
-            ),
-            content: JSON.stringify(nextDocument, null, 2),
-          },
-          {
-            path: path.relative(
-              repoRoot,
-              resolveApprovedEntriesYamlPath(config, repoRoot),
-            ),
-            content: `${serializeApprovedEntriesYaml(nextDocument)}\n`,
-          },
-          {
-            path: path.relative(
-              repoRoot,
-              resolveConfiguredOutputPath(config, repoRoot),
-            ),
-            content: JSON.stringify(nextFeed, null, 2),
-          },
-          {
-            path: path.relative(
-              repoRoot,
-              resolveProjectSettingsPath(config, repoRoot),
-            ),
-            content: JSON.stringify(settingsDocument, null, 2),
-          },
-        ],
+        files: artifactFiles,
         publishedAt,
         token: execution.githubToken as string,
         fetchImpl: execution.fetchImpl,

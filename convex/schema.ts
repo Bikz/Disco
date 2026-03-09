@@ -315,6 +315,7 @@ export default defineSchema({
     workspaceId: v.optional(v.id('workspaces')),
     projectId: v.optional(v.id('projects')),
     deliveryId: v.optional(v.string()),
+    payload: v.optional(v.any()),
     attemptCount: v.optional(v.number()),
     maxAttempts: v.optional(v.number()),
     claimToken: v.optional(v.string()),

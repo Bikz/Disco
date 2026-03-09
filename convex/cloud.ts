@@ -1572,6 +1572,7 @@ export const enqueueJob = mutation({
       workspaceId: workspace._id,
       projectId: project?._id,
       deliveryId: args.deliveryId,
+      payload: args.payload,
       attemptCount: 0,
       maxAttempts: 5,
       nextRunAt: new Date().toISOString(),
@@ -1663,6 +1664,10 @@ export const claimJob = mutation({
     return {
       jobId: String(job._id),
       kind: job.kind,
+      payload:
+        job.payload && typeof job.payload === 'object'
+          ? (job.payload as Record<string, unknown>)
+          : undefined,
       workspaceSlug: workspace?.slug,
       projectSlug: project?.slug,
       attempt: job.attemptCount ?? 1,
@@ -1837,6 +1842,37 @@ export const saveBillingState = mutation({
     });
 
     return { ok: true };
+  },
+});
+
+export const getWorkspaceBilling = query({
+  args: {
+    workspaceSlug: v.string(),
+  },
+  handler: async (ctx: GenericQueryCtx<AnyDataModel>, args) => {
+    const workspace = await findWorkspaceBySlug(ctx, args.workspaceSlug);
+    if (!workspace) {
+      return null;
+    }
+
+    const customer =
+      (await ctx.db.query('billingCustomers').collect()).find(
+        (record) => String(record.workspaceId) === String(workspace._id),
+      ) ?? null;
+    const subscription =
+      (await ctx.db.query('billingSubscriptions').collect()).find(
+        (record) => String(record.workspaceId) === String(workspace._id),
+      ) ?? null;
+
+    return {
+      workspaceSlug: workspace.slug,
+      plan: workspace.plan,
+      customerId: customer?.customerId,
+      subscriptionId: subscription?.subscriptionId,
+      subscriptionStatus: subscription?.status,
+      priceId: subscription?.priceId,
+      currentPeriodEnd: subscription?.currentPeriodEnd,
+    };
   },
 });
 
@@ -2304,16 +2340,102 @@ function titleizeSlug(slug: string) {
     .join(' ');
 }
 
+async function hydrateRuntimeState(
+  ctx: CloudReadCtx,
+  state: CloudState,
+): Promise<CloudState> {
+  const workspace = await findWorkspaceBySlug(
+    ctx,
+    state.project.workspace.slug,
+  );
+  const project = workspace
+    ? await findProjectBySlug(ctx, workspace._id, state.project.slug)
+    : null;
+
+  if (!workspace || !project) {
+    return state;
+  }
+
+  const jobs = (await ctx.db.query('jobs').collect())
+    .filter((job) => String(job.projectId) === String(project._id))
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+    .slice(0, 40)
+    .map((job) => ({
+      id: String(job._id),
+      kind: job.kind,
+      status: job.status,
+      source: job.source,
+      workspaceId: job.workspaceId ? String(job.workspaceId) : undefined,
+      projectId: job.projectId ? String(job.projectId) : undefined,
+      deliveryId: job.deliveryId,
+      payload:
+        job.payload && typeof job.payload === 'object'
+          ? (job.payload as Record<string, unknown>)
+          : undefined,
+      result:
+        job.result && typeof job.result === 'object'
+          ? (job.result as Record<string, unknown>)
+          : undefined,
+      attemptCount: job.attemptCount,
+      maxAttempts: job.maxAttempts,
+      claimToken: job.claimToken,
+      leaseExpiresAt: job.leaseExpiresAt,
+      nextRunAt: job.nextRunAt,
+      createdAt: job.createdAt,
+      startedAt: job.startedAt,
+      completedAt: job.completedAt,
+      summary: job.summary,
+      error: job.error,
+    }));
+
+  const webhookDeliveries = (
+    await ctx.db.query('normalizedWebhookDeliveries').collect()
+  )
+    .filter((delivery) => String(delivery.projectId) === String(project._id))
+    .sort((left, right) => right.receivedAt.localeCompare(left.receivedAt))
+    .slice(0, 40)
+    .map((delivery) => ({
+      id: String(delivery._id),
+      provider: delivery.provider,
+      workspaceId: delivery.workspaceId
+        ? String(delivery.workspaceId)
+        : undefined,
+      projectId: delivery.projectId ? String(delivery.projectId) : undefined,
+      deliveryId: delivery.deliveryId,
+      event: delivery.event,
+      repository: delivery.repository,
+      ref: delivery.ref,
+      compareBaseSha: delivery.compareBaseSha,
+      compareHeadSha: delivery.compareHeadSha,
+      receivedAt: delivery.receivedAt,
+      status: delivery.status,
+      signatureStatus: delivery.signatureStatus,
+      jobIds: delivery.jobIds,
+      note: delivery.note,
+    }));
+
+  return {
+    ...state,
+    jobs: jobs.length > 0 ? jobs : state.jobs,
+    webhookDeliveries:
+      webhookDeliveries.length > 0
+        ? webhookDeliveries
+        : state.webhookDeliveries,
+  };
+}
+
 async function createScopedSnapshot(ctx: CloudReadCtx, state: CloudState) {
+  const runtimeState = await hydrateRuntimeState(ctx, state);
   const identity = await getHostedIdentity(ctx);
   const hostedViewer = identity
-    ? await resolveHostedViewerContext(ctx, state, identity)
+    ? await resolveHostedViewerContext(ctx, runtimeState, identity)
     : null;
-  const viewer = hostedViewer ?? (await hydrateViewerContext(ctx, state));
+  const viewer =
+    hostedViewer ?? (await hydrateViewerContext(ctx, runtimeState));
 
   return createCloudSnapshot(
     {
-      ...state,
+      ...runtimeState,
       viewer,
     },
     createCloudAuthSnapshot(
