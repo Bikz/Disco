@@ -85,6 +85,7 @@ import {
   withObservedOperation,
 } from '../../src/server/observability';
 import {
+  buildHostedPageHtml,
   buildWidgetLoaderScript,
   syncPublicArtifacts,
 } from '../../src/server/public-artifacts';
@@ -1324,6 +1325,16 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
       host,
     });
     if (resolved) {
+      const artifact = await convexQuery(convex, convexRefs.getPublicArtifact, {
+        workspaceSlug: resolved.workspaceSlug,
+        projectSlug: resolved.projectSlug,
+        artifactKind: 'page',
+      });
+      if (artifact?.payload.body) {
+        return html(artifact.payload.body, {
+          headers: buildPublicArtifactHeaders(artifact.payload.etag),
+        });
+      }
       const snapshot = await convexQuery(convex, convexRefs.getScopedSnapshot, {
         workspaceSlug: resolved.workspaceSlug,
         projectSlug: resolved.projectSlug,
@@ -1339,7 +1350,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
           hostedChannel,
         );
         return html(
-          renderHostedHtml(
+          buildHostedPageHtml(
             publishedFeed,
             hosted.hero.title,
             hosted.hero.summary,
@@ -1362,6 +1373,11 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     if (!artifact) {
       return html('<h1>Not found</h1>', { status: 404 });
     }
+    if (artifact.payload.body) {
+      return html(artifact.payload.body, {
+        headers: buildPublicArtifactHeaders(artifact.payload.etag),
+      });
+    }
     const snapshot = await convexQuery(convex, convexRefs.getScopedSnapshot, {
       workspaceSlug,
       projectSlug,
@@ -1381,7 +1397,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     );
 
     return html(
-      renderHostedHtml(
+      buildHostedPageHtml(
         publishedFeed,
         hosted.hero.title,
         hosted.hero.summary,
@@ -1403,6 +1419,13 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     });
     if (!artifact) {
       return notFound('Feed not found.');
+    }
+    if (artifact.payload.body) {
+      return new Response(artifact.payload.body, {
+        headers: buildPublicArtifactHeaders(artifact.payload.etag, {
+          'content-type': artifact.payload.contentType,
+        }),
+      });
     }
     const snapshot = await convexQuery(convex, convexRefs.getScopedSnapshot, {
       workspaceSlug,
@@ -1430,6 +1453,13 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     if (!artifact) {
       return notFound('Widget data not found.');
     }
+    if (artifact.payload.body) {
+      return new Response(artifact.payload.body, {
+        headers: buildPublicArtifactHeaders(artifact.payload.etag, {
+          'content-type': artifact.payload.contentType,
+        }),
+      });
+    }
     const snapshot = await convexQuery(convex, convexRefs.getScopedSnapshot, {
       workspaceSlug,
       projectSlug,
@@ -1442,8 +1472,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
         'The Disco widget is available on Growth and Enterprise plans.',
       );
     }
-    const widget = buildWidgetSurfaceModel(buildPublishedFeed(snapshot));
-    return json(widget, {
+    return json(buildWidgetSurfaceModel(buildPublishedFeed(snapshot)), {
       headers: { 'cache-control': 'public, max-age=60, s-maxage=300' },
     });
   }
@@ -1538,58 +1567,15 @@ class RouteError extends Error {
   }
 }
 
-function renderHostedHtml(
-  feed: CloudState['feed'],
-  title: string,
-  summary: string,
-  feedUrl: string,
-) {
-  const entriesMarkup =
-    feed.entries.length > 0
-      ? feed.entries
-          .slice(0, 20)
-          .map(
-            (entry) => `<article class="entry">
-        <div class="entry__meta">${escapeHtml(entry.dayTitle ?? entry.shippedAt.slice(0, 10))}</div>
-        <h2>${escapeHtml(entry.title)}</h2>
-        <p>${escapeHtml(entry.summary)}</p>
-      </article>`,
-          )
-          .join('\n')
-      : '<div class="card"><strong>No published updates yet.</strong><p>This changelog will populate after the first approved Disco publish.</p></div>';
-  return `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${escapeHtml(title)} · ${escapeHtml(feed.project.name)}</title>
-    <meta name="description" content="${escapeHtml(summary)}" />
-    <style>
-      body { font-family: ui-sans-serif, system-ui, sans-serif; background: #08141b; color: #f5fbff; margin: 0; padding: 48px 24px; }
-      main { max-width: 820px; margin: 0 auto; }
-      a { color: #7fe7ff; }
-      .eyebrow { text-transform: uppercase; letter-spacing: 0.12em; font-size: 12px; opacity: 0.7; }
-      .card { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; padding: 24px; margin-top: 24px; }
-      .entries { display: grid; gap: 16px; margin-top: 24px; }
-      .entry { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 20px; }
-      .entry__meta { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; margin-bottom: 8px; }
-      h2 { margin: 0 0 10px; font-size: 20px; }
-      p { line-height: 1.6; }
-    </style>
-  </head>
-  <body>
-    <main>
-      <div class="eyebrow">Disco hosted changelog</div>
-      <h1>${escapeHtml(title)}</h1>
-      <p>${escapeHtml(summary)}</p>
-      <div class="card">
-        <strong>Public feed</strong>
-        <p><a href="${feedUrl}">${feedUrl}</a></p>
-      </div>
-      <section class="entries">${entriesMarkup}</section>
-    </main>
-  </body>
-</html>`;
+function buildPublicArtifactHeaders(
+  etag?: string,
+  headers: HeadersInit = {},
+): HeadersInit {
+  return {
+    'cache-control': 'public, max-age=60, s-maxage=300',
+    ...(etag ? { etag } : {}),
+    ...headers,
+  };
 }
 
 function requireScopedProject(
@@ -1789,15 +1775,6 @@ function readStripeMetadata(object: Record<string, unknown>) {
     priceId:
       typeof metadata.priceId === 'string' ? metadata.priceId : undefined,
   };
-}
-
-function escapeHtml(value: string) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
 }
 
 async function readIncomingBody(request: IncomingMessage) {

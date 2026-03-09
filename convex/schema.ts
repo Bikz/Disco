@@ -534,6 +534,7 @@ export default defineSchema({
     ),
     path: v.string(),
     contentType: v.string(),
+    body: v.optional(v.string()),
     etag: v.optional(v.string()),
     publishedAt: v.string(),
     updatedAt: v.string(),

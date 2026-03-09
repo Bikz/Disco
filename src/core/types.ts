@@ -899,6 +899,7 @@ export interface PublicArtifactRecord {
   kind: PublicArtifactKind;
   path: string;
   contentType: string;
+  body?: string;
   etag?: string;
   publishedAt: string;
   updatedAt: string;

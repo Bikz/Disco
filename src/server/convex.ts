@@ -39,11 +39,16 @@ export interface ServerAuthIdentity {
 }
 
 export interface PublicArtifactRecord {
-  [key: string]: unknown;
   workspaceSlug: string;
   projectSlug: string;
   artifactKind: 'feed' | 'widget' | 'page';
-  payload: Record<string, unknown>;
+  payload: {
+    path: string;
+    contentType: string;
+    body?: string;
+    etag?: string;
+    host?: string;
+  };
   updatedAt: string;
 }
 
@@ -125,6 +130,7 @@ const refs = {
       kind: 'hosted-page' | 'feed-json' | 'widget-json' | 'widget-script';
       path: string;
       contentType: string;
+      body?: string;
       etag?: string;
       publishedAt: string;
       updatedAt?: string;

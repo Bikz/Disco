@@ -67,6 +67,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - session-scoped hosted control-plane API parity for sync, backfill, repo discovery, and draft approval
 - durable public artifact metadata for hosted page, feed JSON, widget JSON, and widget loader publishing
 - hardened hosted auth/session boundaries and published-only public surfaces
+- artifact-backed public payload storage for hosted HTML, feed JSON, and widget JSON
 
 ### Missing or not production-ready
 
@@ -169,6 +170,7 @@ durable hosted artifact metadata instead of dashboard-era assumptions.
 - [x] Stripe checkout, portal, and webhook billing flow
 - [x] hosted control-plane Bun API parity for current-session bootstrap, backfill, repo discovery, and draft approval
 - [x] durable public artifact metadata sync on hosted publish
+- [x] durable public artifact payload storage and serving for hosted HTML, feed JSON, and widget JSON
 - [x] widget loader support for scoped workspace/project public routes
 - [x] workspace entitlement model for starter, growth, and enterprise
 - [x] server-side gating for webhook automation, backfill, widget access, advanced channel publish, and enterprise custom domains

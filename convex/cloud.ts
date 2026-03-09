@@ -2281,6 +2281,7 @@ export const upsertPublicArtifact = mutation({
     ),
     path: v.string(),
     contentType: v.string(),
+    body: v.optional(v.string()),
     etag: v.optional(v.string()),
     publishedAt: v.string(),
     updatedAt: v.optional(v.string()),
@@ -2308,6 +2309,7 @@ export const upsertPublicArtifact = mutation({
       kind: args.kind,
       path: args.path,
       contentType: args.contentType,
+      body: args.body,
       etag: args.etag,
       publishedAt: args.publishedAt,
       updatedAt: args.updatedAt ?? args.publishedAt,
@@ -2435,6 +2437,7 @@ export const getPublicArtifact = query({
       payload: {
         path: record.path,
         contentType: record.contentType,
+        body: record.body,
         etag: record.etag,
         host: record.host,
       },
