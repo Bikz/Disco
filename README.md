@@ -100,6 +100,10 @@ The local app now includes the Disco Cloud control plane, a production-shaped Bu
 API surface, a background worker, and public hosted endpoints powered by the
 same approved feed data.
 
+`bun run api` / `scripts/disco-cloud-api.ts` remain development-only helpers.
+Production deployments must use `bun run api:dev` against `apps/api/server.ts`
+and a hosted Convex backend.
+
 Operational commands:
 
 ```bash
@@ -367,7 +371,7 @@ The current shape is:
 - `scripts/generate-updates.ts`
   CLI-facing orchestration around the core pipeline
 - `scripts/disco-cloud-api.ts`
-  local hosted-control-plane API entrypoint
+  local hosted-control-plane API entrypoint only; disabled in production
 
 ## Current Product Direction
 

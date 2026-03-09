@@ -14,6 +14,17 @@ describe('convex runtime', () => {
     assert.equal(runtime.label, 'Local API');
   });
 
+  test('treats an api-only runtime as hosted-ready without local demo storage', () => {
+    const runtime = resolveDiscoCloudRuntime({
+      VITE_DISCO_API_URL: 'https://api.disco.test',
+    });
+
+    assert.equal(runtime.mode, 'local-api');
+    assert.equal(runtime.configured, true);
+    assert.equal(runtime.label, 'Hosted API');
+    assert.equal(runtime.apiUrl, 'https://api.disco.test');
+  });
+
   test('marks Convex as ready when a deployment url is present', () => {
     const runtime = resolveDiscoCloudRuntime({
       VITE_CONVEX_URL: 'https://steady-otter-123.convex.cloud',
@@ -47,5 +58,17 @@ describe('convex runtime', () => {
 
     assert.equal(runtime.authMode, 'hosted-required');
     assert.equal(runtime.signInUrl, 'https://auth.disco.test/sign-in');
+  });
+
+  test('fails closed when production has no hosted backend configured', () => {
+    const runtime = resolveDiscoCloudRuntime({
+      NODE_ENV: 'production',
+      PROD: true,
+    });
+
+    assert.equal(runtime.mode, 'production-misconfigured');
+    assert.equal(runtime.configured, false);
+    assert.equal(runtime.authMode, 'hosted-required');
+    assert.equal(runtime.label, 'Production config required');
   });
 });

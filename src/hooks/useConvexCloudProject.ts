@@ -491,6 +491,7 @@ export function useConvexCloudProject() {
     latestDraft: currentSnapshot.project.drafts[0],
     mutating,
     project: currentSnapshot.project,
+    runtimeError: undefined,
     viewer: currentSnapshot.viewer,
     webhookDeliveries: currentSnapshot.webhookDeliveries,
     addChangeRequest,

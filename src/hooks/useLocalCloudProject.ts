@@ -129,6 +129,7 @@ export function useLocalCloudProject() {
     latestDraft: project.drafts[0],
     mutating,
     project,
+    runtimeError: undefined,
     viewer,
     webhookDeliveries,
     addChangeRequest,

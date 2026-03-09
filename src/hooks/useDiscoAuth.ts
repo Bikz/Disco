@@ -63,8 +63,12 @@ export function useDiscoAuth(options: UseDiscoAuthOptions) {
     () =>
       options.runtime.mode === 'convex-ready'
         ? 'Convex Cloud'
-        : 'Local Disco demo',
-    [options.runtime.mode],
+        : options.runtime.mode === 'production-misconfigured'
+          ? 'Production config required'
+          : options.runtime.mode === 'local-api' && options.runtime.apiUrl
+            ? 'Hosted API'
+            : 'Local Disco demo',
+    [options.runtime.apiUrl, options.runtime.mode],
   );
 
   useEffect(() => {

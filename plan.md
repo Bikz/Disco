@@ -181,6 +181,7 @@ durable hosted artifact metadata instead of dashboard-era assumptions.
 - [x] secure per-channel credential storage for Slack, Discord, and email delivery setup
 - [x] worker-backed publish and delivery execution using stored channel credentials
 - [x] Convex/API/worker snapshot metadata preservation for sync and publish recovery
+- [x] production runtime now fails closed instead of silently booting the demo shell
 
 ## Next Phase
 
