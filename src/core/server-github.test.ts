@@ -166,4 +166,82 @@ describe('server-github', () => {
     assert.equal(fetchCalls.length, 1);
     assert.equal(headSha, 'head789');
   });
+
+  test('paginates GitHub commit listing for deeper backfills', async () => {
+    const fetchCalls: string[] = [];
+    const fetchImpl: typeof fetch = (async (input) => {
+      const url = String(input);
+      fetchCalls.push(url);
+
+      if (url.endsWith('page=1')) {
+        return new Response(
+          JSON.stringify(
+            Array.from({ length: 100 }, (_, index) => ({
+              sha: `commit-${index + 1}`,
+            })),
+          ),
+          { status: 200 },
+        );
+      }
+
+      if (url.endsWith('page=2')) {
+        return new Response(
+          JSON.stringify(
+            Array.from({ length: 20 }, (_, index) => ({
+              sha: `commit-${index + 101}`,
+            })),
+          ),
+          { status: 200 },
+        );
+      }
+
+      const sha = url.split('/commits/')[1];
+      return new Response(
+        JSON.stringify({
+          sha,
+          author: {
+            login: 'bikram',
+          },
+          commit: {
+            author: {
+              name: 'Bikram',
+              date: '2026-03-08T18:00:00.000Z',
+            },
+            message: `feat: ${sha}`,
+          },
+          files: [
+            {
+              filename: 'src/pagination.ts',
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    }) as typeof fetch;
+
+    const commits = await fetchGitHubRepoCommits(
+      {
+        owner: 'acme',
+        name: 'platform',
+        branch: 'main',
+      },
+      {
+        days: 180,
+        maxCount: 120,
+        token: 'github-token',
+        fetchImpl,
+        now: new Date('2026-03-08T20:00:00.000Z'),
+      },
+    );
+
+    assert.equal(
+      fetchCalls.filter((url) => url.includes('/commits?')).length,
+      2,
+    );
+    assert.equal(commits.length, 120);
+    assert.equal(
+      commits.some((commit) => commit.hash === 'commit-120'),
+      true,
+    );
+  });
 });

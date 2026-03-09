@@ -47,15 +47,26 @@ export async function fetchGitHubRepoCommits(
   const since = new Date(
     (options.now ?? new Date()).getTime() - options.days * 24 * 60 * 60 * 1000,
   ).toISOString();
+  const commitList: GitHubCommitListItem[] = [];
+  let page = 1;
 
-  const commitList = await requestGitHub<Array<GitHubCommitListItem>>(
-    buildGitHubUrl(
-      repository,
-      `/commits?sha=${encodeURIComponent(repository.branch)}&since=${encodeURIComponent(since)}&per_page=${perPage}`,
-    ),
-    options.token,
-    fetchImpl,
-  );
+  while (commitList.length < options.maxCount) {
+    const pageItems = await requestGitHub<Array<GitHubCommitListItem>>(
+      buildGitHubUrl(
+        repository,
+        `/commits?sha=${encodeURIComponent(repository.branch)}&since=${encodeURIComponent(since)}&per_page=${perPage}&page=${page}`,
+      ),
+      options.token,
+      fetchImpl,
+    );
+    commitList.push(...pageItems);
+
+    if (pageItems.length < perPage) {
+      break;
+    }
+
+    page += 1;
+  }
 
   return Promise.all(
     commitList.slice(0, options.maxCount).map(async (commit) => {

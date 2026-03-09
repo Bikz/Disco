@@ -15,7 +15,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - real hosted auth provider and server-verified sessions
 - real multi-project/workspace scoping
 - GitHub App webhook-backed automation and installation-scoped sync
-- compare-range and backfill ingestion depth
+- PR-mode writeback and conflict handling
 - hosted auth-backed reviewer attribution
 
 ## North Star User Journeys
@@ -52,6 +52,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - installation-token-backed GitHub server auth for discovery, sync, and writeback
 - compare-range aware webhook sync from GitHub push boundaries
 - missed-event recovery via stored GitHub sync head cursor
+- explicit GitHub history backfill with paginated commit ingestion
 
 ### Missing or not production-ready
 
@@ -59,61 +60,57 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - project scoping beyond a singleton state bridge
 - GitHub App webhook-backed automation
 - webhook ingress and idempotent jobs
-- deeper historical backfill ingestion beyond the sync cursor
 - billing and operational hardening
 
 ## Prioritization
 
 ### Current phase
 
-Deeper historical backfill ingestion beyond the sync cursor is now the
-highest-ROI ship blocker.
+PR-mode writeback and conflict handling is now the highest-ROI ship blocker.
 
 Reason:
 
 - Disco now has a real session shell for sign-in, attributable review and publish actions, GitHub onboarding, webhook automation, API-backed sync, and hosted-safe commit-mode writeback.
-- The next blocked North Star journey is automated hosted sync: users can now
+- The next blocked North Star journey is trustworthy hosted publish: users can now
   complete a callback-safe install, discover repositories, use
   installation-scoped server auth, hydrate onboarding from installation
   webhooks, sync from webhook compare ranges, and recover from missed events via
-  a stored sync cursor, but deeper history backfills are still incomplete.
-- Closing that gap unlocks a real GitHub-native onboarding loop instead of a
-  partially simulated install state.
+  a stored sync cursor, and they can now trigger an explicit deeper backfill for
+  onboarding recovery. The next missing layer is conflict-aware publish
+  semantics that teams can trust on real repositories.
 
 ## Active Epic
 
-## Epic 7: Hosted Auth and GitHub App Install Flow
+## Epic 10: GitHub PR Writeback and Conflict Handling
 
 ### Goal
 
-Give Disco Cloud a real hosted identity and installation flow so teams can sign in, connect GitHub, and perform attributable review and publish actions.
+Make Disco publish flows trustworthy on real customer repositories by adding PR-mode writeback, conflict-aware handling, and clearer operator feedback when commit-mode is unsafe.
 
 ### Acceptance criteria
 
-- hosted users can authenticate into the dashboard
-- GitHub App installation state can be initiated and completed through a real flow
-- review and publish actions are attributed to the signed-in user
-- local development still has a deterministic fallback when hosted credentials are absent
+- Disco can write approved artifacts to a dedicated GitHub branch and open a PR for review.
+- Publish attempts fail safely when branch or file conflicts would overwrite customer work.
+- The dashboard explains whether publish used direct commit mode or PR mode and surfaces recovery steps.
+- Local development remains usable with deterministic fallback behavior when hosted credentials are absent.
 
 ### Scope for this implementation slice
 
-- finish GitHub onboarding from install initiation through repository discovery
-- keep review and publish attribution tied to the active session shell
-- preserve current local development flows behind explicit fallback behavior
-- stage the codebase for installation-token-backed sync next
+- extend hosted writeback beyond direct commit mode
+- add conflict-aware GitHub file/branch handling
+- surface PR/writeback outcomes clearly in the control plane
+- preserve the existing commit-mode path as the fast default for lower-friction repos
 
 ### Out of scope for this slice
 
-- compare-range ingestion and historical backfills
 - billing and entitlement gating
+- full hosted auth provider rollout
 
 ## Next Epics
 
-1. Epic 7: Hosted Auth and GitHub App Install Flow
-2. Epic 8: GitHub Webhooks and Sync Hardening
-3. Epic 9: Compare-Range Ingestion and Historical Backfills
-4. Epic 10: GitHub PR Writeback and Conflict Handling
-5. Epic 11: Billing, Entitlements, and Operational Hardening
+1. Epic 10: GitHub PR Writeback and Conflict Handling
+2. Epic 11: Hosted Auth and Workspace Membership
+3. Epic 12: Billing, Entitlements, and Operational Hardening
 
 ## Definition of Done for the current slice
 
@@ -144,48 +141,36 @@ Give Disco Cloud a real hosted identity and installation flow so teams can sign 
 - [x] GitHub installation webhooks update onboarding state and gate push syncs by connected repo
 - [x] Compare-range aware GitHub webhook sync
 - [x] Missed-event recovery via GitHub sync cursor
-- [ ] Deeper backfill ingestion depth
+- [x] Deeper backfill ingestion depth
 - [ ] PR-mode GitHub writeback and conflict handling
 
 ## Next Phase
 
-### Epic 7: Hosted Auth and GitHub App Install Flow
+### Epic 10: GitHub PR Writeback and Conflict Handling
 
 #### Goal
 
-Replace seeded viewer state with authenticated hosted users and a real GitHub App installation lifecycle.
+Add conflict-aware GitHub PR writeback so hosted publishes are safe on production repositories with real collaboration and branch protections.
 
 #### Acceptance criteria
 
-- Hosted sessions gate protected routes and actions cleanly.
-- Review, change-request, approval, and publish actions are attributed to the signed-in user.
-- GitHub onboarding can represent real install initiation, callback completion, and repo selection readiness.
-- Local development remains usable without blocking on external credentials.
+- Approved drafts can publish through a PR-oriented writeback path.
+- Direct commit mode and PR mode are both visible and intentional.
+- Writeback conflicts produce actionable operator feedback instead of ambiguous failures.
+- Hosted publish metadata captures branch, commit, and PR context when available.
 
 #### First implementation slice
 
-- add GitHub App callback and install persistence in the project model
-- connect onboarding state to real callback parameters and repository discovery updates
-- surface install lifecycle blockers and next actions in the dashboard
-- preserve the new attributable session shell while a real hosted auth provider lands later
+- add a GitHub PR writeback adapter beside the existing commit-mode adapter
+- detect and report conflicting file updates before publish completes
+- surface writeback mode, branch, and PR state in the dashboard
+- keep local writeback tests deterministic while adding hosted GitHub regression coverage
 
 #### Current status
 
-- [x] GitHub onboarding is now a first-class setup surface with durable state
-- [x] GitHub install sessions now persist callback state, install timing, and install errors
-- [x] repository provider changes now reset GitHub onboarding to sane defaults
-- [x] repository discovery can now hydrate selected repositories and default branch from GitHub
-- [x] installation webhooks now hydrate onboarding state and keep unrelated push events out of the sync queue
-- [x] webhook ingress contract
-- [x] job queue and idempotency model
-- [x] compare-range sync now prefers webhook `before`/`after` boundaries over blind recent-commit windows
-- [x] manual and automated GitHub sync now recover from the last successful synced head sha
-- [x] background automation for draft generation and publish flows
-- [x] API-backed GitHub commit ingestion
-- [x] GitHub commit-mode writeback for approved publishes
-- [x] hosted session shell and attributed sessions
-- [x] real install callback and repo discovery flow
-- [x] GitHub installation tokens for per-install sync and writeback
-- [x] compare-range aware GitHub sync with install-scoped auth
-- [x] missed-event recovery via stored sync head
-- [ ] deeper history backfill
+- [x] GitHub compare-range sync and missed-event recovery are in place
+- [x] explicit historical backfill is available from the control plane
+- [x] GitHub installation tokens are used for hosted sync and writeback
+- [x] commit-mode GitHub writeback already works for approved publishes
+- [ ] PR-mode GitHub writeback
+- [ ] conflict-aware publish errors and recovery guidance

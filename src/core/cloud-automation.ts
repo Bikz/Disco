@@ -52,6 +52,9 @@ export async function refreshCloudStateFromGitHub(
     githubToken?: string;
     fetchImpl?: typeof fetch;
     now?: Date;
+    daysOverride?: number;
+    maxCountOverride?: number;
+    mode?: 'auto' | 'backfill';
   } = {},
 ) {
   if (state.project.repository.provider !== 'github' || !options.githubToken) {
@@ -78,9 +81,12 @@ export async function refreshCloudStateFromGitHub(
         ),
       ),
   );
-  const compareRange = coalesceCompareRange(pendingSyncDeliveries);
+  const compareRange =
+    options.mode === 'backfill'
+      ? undefined
+      : coalesceCompareRange(pendingSyncDeliveries);
   const recoveredRange =
-    compareRange === undefined
+    compareRange === undefined && options.mode !== 'backfill'
       ? await recoverGitHubCompareRange(repository, state, options)
       : undefined;
   const effectiveRange = compareRange ?? recoveredRange;
@@ -92,8 +98,8 @@ export async function refreshCloudStateFromGitHub(
         fetchImpl: options.fetchImpl,
       })
     : await fetchGitHubRepoCommits(repository, {
-        days: config.bundling?.days ?? 120,
-        maxCount: getCollectionMaxCount(config),
+        days: options.daysOverride ?? config.bundling?.days ?? 120,
+        maxCount: options.maxCountOverride ?? getCollectionMaxCount(config),
         token: options.githubToken,
         fetchImpl: options.fetchImpl,
         now: options.now,

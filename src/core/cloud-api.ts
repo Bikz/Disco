@@ -264,6 +264,46 @@ export function createDiscoCloudApiServer(
       );
     }
 
+    if (
+      request.method === 'POST' &&
+      url.pathname === '/api/projects/backfill'
+    ) {
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'project.sync',
+        async () => {
+          const payload = await readJson(request);
+          const githubToken = await resolveGitHubServerAccessToken({
+            installationId: state.project.githubApp.installationId,
+          });
+          if (!githubToken || state.project.repository.provider !== 'github') {
+            throw new Error(
+              'Connect a GitHub repository and configure GitHub server credentials before running a backfill.',
+            );
+          }
+
+          const days =
+            isRecord(payload) && typeof payload.days === 'number'
+              ? Math.max(30, Math.min(365, Math.floor(payload.days)))
+              : 180;
+          const maxCount =
+            isRecord(payload) && typeof payload.maxCount === 'number'
+              ? Math.max(24, Math.min(500, Math.floor(payload.maxCount)))
+              : 240;
+
+          state = await refreshCloudStateFromGitHub(state, options.config, {
+            githubToken,
+            mode: 'backfill',
+            daysOverride: days,
+            maxCountOverride: maxCount,
+          });
+          await persistState(state);
+          return createCloudSnapshot(state);
+        },
+      );
+    }
+
     if (request.method === 'POST' && url.pathname === '/api/projects') {
       const payload = await readJson(request);
       return handleAuthorizedMutation(

@@ -12,6 +12,7 @@ import { assertCanPerform } from '../core/authorization';
 import { createCloudViewerContext } from '../core/cloud';
 import {
   approveCloudDraft,
+  backfillCloudProject,
   discoverCloudGitHubRepositories,
   fetchCloudSnapshot,
   updateCloudHostedPageSettings,
@@ -418,6 +419,7 @@ export function useConvexCloudProject() {
     writeback: currentSnapshot.writeback,
     approveLatestDraft,
     assignDraftReviewers,
+    backfillProjectHistory,
     generateDraft,
     ingestDeploy,
     markChannelsConfigured,
@@ -449,6 +451,16 @@ export function useConvexCloudProject() {
   async function syncProject() {
     assertCanPerform(currentSnapshot.viewer.membership.role, 'project.sync');
     await mutate(() => syncProjectMutation({ ...scope, feed: discoFeed }));
+  }
+
+  async function backfillProjectHistory() {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.sync');
+    await mutateWithLocalSideEffect(() =>
+      backfillCloudProject({
+        days: 180,
+        maxCount: 240,
+      }),
+    );
   }
 
   async function triggerGitHubWebhook() {

@@ -23,6 +23,7 @@ export default function App() {
     analytics,
     approveLatestDraft,
     assignDraftReviewers,
+    backfillProjectHistory,
     feed,
     jobs,
     generateDraft,
@@ -278,6 +279,7 @@ export default function App() {
       <AutomationHealthPanel
         jobs={jobs}
         mutating={mutating}
+        onBackfillHistory={backfillProjectHistory}
         onRunAutomationJobs={runAutomationJobs}
         onTriggerGitHubWebhook={triggerGitHubWebhook}
         project={project}

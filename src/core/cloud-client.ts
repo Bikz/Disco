@@ -24,6 +24,16 @@ export async function syncCloudProject() {
   });
 }
 
+export async function backfillCloudProject(payload?: {
+  days?: number;
+  maxCount?: number;
+}) {
+  return request<CloudSnapshot>('/api/projects/backfill', {
+    method: 'POST',
+    body: JSON.stringify(payload ?? {}),
+  });
+}
+
 export async function updateCloudViewerSession(
   payload: CloudViewerSessionUpdate,
 ) {

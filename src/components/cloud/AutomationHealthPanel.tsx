@@ -9,6 +9,7 @@ import type {
 export function AutomationHealthPanel(props: {
   jobs: CloudJobRecord[];
   mutating: boolean;
+  onBackfillHistory: () => Promise<void>;
   onRunAutomationJobs: () => Promise<void>;
   onTriggerGitHubWebhook: () => Promise<void>;
   project: CloudProject;
@@ -19,6 +20,10 @@ export function AutomationHealthPanel(props: {
     props.viewer.membership.role,
     'project.sync',
   );
+  const canBackfill =
+    canOperateAutomation &&
+    props.project.repository.provider === 'github' &&
+    props.project.repository.status === 'connected';
   const latestJobs = props.jobs.slice(0, 4);
   const latestDeliveries = props.webhookDeliveries.slice(0, 4);
 
@@ -51,9 +56,19 @@ export function AutomationHealthPanel(props: {
           >
             Run queued jobs
           </button>
+          <button
+            className="control-bar__button control-bar__button--ghost"
+            disabled={props.mutating || !canBackfill}
+            onClick={() => void props.onBackfillHistory()}
+            type="button"
+          >
+            Backfill 180d
+          </button>
           <span className="settings-form__status">
             {props.project.githubApp.status === 'installed'
-              ? 'Installed GitHub projects can move from webhook delivery to queued work automatically.'
+              ? canBackfill
+                ? 'Installed GitHub projects can move from webhook delivery to queued work automatically, and you can scan older history when onboarding needs a deeper rebuild.'
+                : 'Installed GitHub projects can move from webhook delivery to queued work automatically once the connected repository is ready.'
               : 'Finish GitHub onboarding first, then use this panel to inspect automation health.'}
           </span>
         </div>

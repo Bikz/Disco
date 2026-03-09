@@ -1107,6 +1107,119 @@ describe('cloud api', () => {
     }
   });
 
+  test('runs an explicit GitHub history backfill for connected projects', async () => {
+    const harness = await createApiHarness();
+    const originalGitHubToken = process.env.DISCO_GITHUB_TOKEN;
+    const originalFetch = globalThis.fetch;
+    process.env.DISCO_GITHUB_TOKEN = 'github-token';
+
+    globalThis.fetch = (async (input, init) => {
+      const url = String(input);
+
+      if (url.includes('/commits?sha=main&since=') && url.endsWith('page=1')) {
+        return new Response(
+          JSON.stringify(
+            Array.from({ length: 100 }, (_, index) => ({
+              sha: `backfill-${index + 1}`,
+            })),
+          ),
+          { status: 200 },
+        );
+      }
+
+      if (url.includes('/commits?sha=main&since=') && url.endsWith('page=2')) {
+        return new Response(
+          JSON.stringify(
+            Array.from({ length: 20 }, (_, index) => ({
+              sha: `backfill-${index + 101}`,
+            })),
+          ),
+          { status: 200 },
+        );
+      }
+
+      if (url.includes('/compare/')) {
+        return new Response(JSON.stringify({ commits: [] }), { status: 200 });
+      }
+
+      if (url.includes('/commits?sha=main&per_page=1')) {
+        return new Response(JSON.stringify([{ sha: 'head999' }]), {
+          status: 200,
+        });
+      }
+
+      if (url.includes('/commits/backfill-')) {
+        const sha = url.split('/commits/')[1];
+        return new Response(
+          JSON.stringify({
+            sha,
+            commit: {
+              author: {
+                name: 'Bikram',
+                date: '2026-03-08T22:10:00.000Z',
+              },
+              message: `feat: ${sha}`,
+            },
+            author: {
+              login: 'bikram',
+            },
+            files: [
+              {
+                filename: 'src/core/cloud-api.ts',
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+
+      return originalFetch(input, init);
+    }) as typeof fetch;
+
+    try {
+      await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/projects/${harness.state.project.id}/repository`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            provider: 'github',
+            owner: 'acme',
+            name: 'platform',
+            branch: 'main',
+          }),
+        },
+      );
+
+      const backfilled = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/projects/backfill`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            days: 180,
+            maxCount: 120,
+          }),
+        },
+      );
+
+      assert.equal(backfilled.feed.overview.commitsConsidered, 120);
+      assert.equal(backfilled.feed.entries[0]?.sources[0]?.hash, 'backfill-1');
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalGitHubToken === undefined) {
+        delete process.env.DISCO_GITHUB_TOKEN;
+      } else {
+        process.env.DISCO_GITHUB_TOKEN = originalGitHubToken;
+      }
+      await closeServer(harness.server);
+    }
+  });
+
   test('enforces role-based permissions for protected control-plane actions', async () => {
     const harness = await createApiHarness({ role: 'viewer' });
 

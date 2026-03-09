@@ -5,6 +5,7 @@ import { createCloudViewerContext } from '../core/cloud';
 import {
   addCloudChangeRequest,
   approveCloudDraft,
+  backfillCloudProject,
   completeCloudGitHubAppInstall,
   configureCloudChannels,
   configureCloudDeploy,
@@ -122,6 +123,7 @@ export function useLocalCloudProject() {
     writeback,
     approveLatestDraft,
     assignDraftReviewers,
+    backfillProjectHistory,
     generateDraft,
     ingestDeploy,
     markChannelsConfigured,
@@ -157,6 +159,16 @@ export function useLocalCloudProject() {
   async function syncProject() {
     assertCanPerform(viewer.membership.role, 'project.sync');
     await mutate(() => syncCloudProject());
+  }
+
+  async function backfillProjectHistory() {
+    assertCanPerform(viewer.membership.role, 'project.sync');
+    await mutate(() =>
+      backfillCloudProject({
+        days: 180,
+        maxCount: 240,
+      }),
+    );
   }
 
   async function triggerGitHubWebhook() {
