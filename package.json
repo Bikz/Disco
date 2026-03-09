@@ -10,6 +10,7 @@
     "api:dev": "bun run ./apps/api/server.ts",
     "worker:dev": "bun run ./scripts/disco-worker.ts",
     "alerts:sync": "bun run ./scripts/sync-alert-policies.ts",
+    "smoke:hosted": "bun run ./scripts/smoke-hosted-runtime.ts",
     "convex:dev": "convex dev",
     "convex:codegen": "convex codegen",
     "convex:deploy": "convex deploy",

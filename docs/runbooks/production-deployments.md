@@ -45,6 +45,11 @@ Smoke checks after deploy:
 3. Hosted feed route returns JSON for a published project.
 4. Worker logs show healthy startup and no immediate job failures.
 
+Automated workflow support:
+- `bun run smoke:hosted` now runs after deploy in GitHub Actions
+- set `DISCO_SMOKE_WORKSPACE_SLUG` and `DISCO_SMOKE_PROJECT_SLUG` in the GitHub
+  Environment to include hosted changelog and public feed validation
+
 ## Production Deploy
 
 Trigger:
@@ -59,7 +64,7 @@ Post-deploy verification:
    sync all completed.
 2. Check Cloud Run revisions for both services.
 3. Verify the hosted changelog and feed routes for at least one production
-   project.
+   project, or confirm the automated smoke step covered that sample route.
 4. Confirm no burst of `API errors`, `worker job failures`, or `webhook
    signature failures` alerts immediately after deploy.
 

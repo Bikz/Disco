@@ -176,6 +176,7 @@ durable hosted artifact metadata instead of dashboard-era assumptions.
 - [x] Sentry and OTEL-backed observability hooks for the Bun API and worker
 - [x] custom-domain verification status and DNS check action in the hosted control plane
 - [x] deployable Cloud Monitoring alert policies and operator runbooks
+- [x] deploy-time hosted smoke validation for API, auth, widget, and public surfaces
 
 ## Next Phase
 

@@ -105,6 +105,7 @@ Operational commands:
 ```bash
 bun run check
 bun run alerts:sync
+bun run smoke:hosted
 ```
 
 ## Production Runtime

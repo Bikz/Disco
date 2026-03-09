@@ -40,6 +40,8 @@ jobs:
       DISCO_GITHUB_WEBHOOK_SECRET: ${{ secrets.DISCO_GITHUB_WEBHOOK_SECRET }}
       DISCO_SESSION_SECRET: ${{ secrets.DISCO_SESSION_SECRET }}
       DISCO_RUNBOOK_BASE_URL: ${{ vars.DISCO_RUNBOOK_BASE_URL }}
+      DISCO_SMOKE_PROJECT_SLUG: ${{ vars.DISCO_SMOKE_PROJECT_SLUG }}
+      DISCO_SMOKE_WORKSPACE_SLUG: ${{ vars.DISCO_SMOKE_WORKSPACE_SLUG }}
       GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
       GCP_MONITORING_NOTIFICATION_CHANNELS: ${{ vars.GCP_MONITORING_NOTIFICATION_CHANNELS }}
       GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
@@ -169,6 +171,12 @@ jobs:
           CLOUD_RUN_WORKER_SERVICE="${CLOUD_RUN_WORKER_SERVICE}-staging" \
           bun run alerts:sync
 
+      - name: Run hosted smoke checks
+        if: steps.preflight.outputs.ready == 'true'
+        env:
+          DISCO_SMOKE_BASE_URL: ${{ vars.DISCO_BASE_URL }}
+        run: bun run smoke:hosted
+
       - name: Summarize deployment
         if: steps.preflight.outputs.ready == 'true'
         run: |
@@ -181,6 +189,11 @@ jobs:
             echo "- Alerts: synced" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "- Alerts: skipped (no notification channels configured)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ -n "${DISCO_SMOKE_PROJECT_SLUG}" ]]; then
+            echo "- Smoke checks: API, auth, widget, hosted page, public feed" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- Smoke checks: API, auth, widget" >> "$GITHUB_STEP_SUMMARY"
           fi
 
   deploy-production:
@@ -203,6 +216,8 @@ jobs:
       DISCO_GITHUB_WEBHOOK_SECRET: ${{ secrets.DISCO_GITHUB_WEBHOOK_SECRET }}
       DISCO_SESSION_SECRET: ${{ secrets.DISCO_SESSION_SECRET }}
       DISCO_RUNBOOK_BASE_URL: ${{ vars.DISCO_RUNBOOK_BASE_URL }}
+      DISCO_SMOKE_PROJECT_SLUG: ${{ vars.DISCO_SMOKE_PROJECT_SLUG }}
+      DISCO_SMOKE_WORKSPACE_SLUG: ${{ vars.DISCO_SMOKE_WORKSPACE_SLUG }}
       GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
       GCP_MONITORING_NOTIFICATION_CHANNELS: ${{ vars.GCP_MONITORING_NOTIFICATION_CHANNELS }}
       GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
@@ -325,6 +340,11 @@ jobs:
           DISCO_ALERT_ENVIRONMENT: production
         run: bun run alerts:sync
 
+      - name: Run hosted smoke checks
+        env:
+          DISCO_SMOKE_BASE_URL: ${{ vars.DISCO_BASE_URL }}
+        run: bun run smoke:hosted
+
       - name: Summarize deployment
         run: |
           echo "Production deployment completed." >> "$GITHUB_STEP_SUMMARY"
@@ -336,4 +356,9 @@ jobs:
             echo "- Alerts: synced" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "- Alerts: skipped (no notification channels configured)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ -n "${DISCO_SMOKE_PROJECT_SLUG}" ]]; then
+            echo "- Smoke checks: API, auth, widget, hosted page, public feed" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- Smoke checks: API, auth, widget" >> "$GITHUB_STEP_SUMMARY"
           fi
