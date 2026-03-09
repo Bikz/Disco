@@ -42,6 +42,7 @@
 - Slack, Discord, and email delivery setup now use secure credential metadata instead of plain destination strings alone, and the production worker can execute queued publish and delivery jobs with stored credentials.
 - Hosted snapshot metadata now survives Convex, Bun API, and worker round-trips, which keeps GitHub sync cursors and publish recovery state durable.
 - Production now fails closed when the hosted backend is missing instead of silently booting the demo runtime.
+- Hosted deployments now serve the built dashboard shell from the Bun API, and the Cloud Run workflow injects the frontend runtime env needed for the hosted app to talk to Convex and the Bun API.
 
 ## Partial
 

@@ -182,6 +182,7 @@ durable hosted artifact metadata instead of dashboard-era assumptions.
 - [x] worker-backed publish and delivery execution using stored channel credentials
 - [x] Convex/API/worker snapshot metadata preservation for sync and publish recovery
 - [x] production runtime now fails closed instead of silently booting the demo shell
+- [x] Bun API now serves the built dashboard bundle and deploy workflows inject hosted frontend runtime env
 
 ## Next Phase
 

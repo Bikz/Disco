@@ -84,6 +84,11 @@ import {
   syncPublicArtifacts,
 } from '../../src/server/public-artifacts';
 import { buildRuntimeDiscoConfig } from '../../src/server/runtime-config';
+import {
+  maybeServeStaticAsset,
+  serveDashboardShell,
+  shouldServeDashboardShell,
+} from '../../src/server/static-app';
 
 const env = readDiscoServerEnv();
 const convex = createServerConvexClient(env.convexUrl);
@@ -1376,6 +1381,17 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
         'cache-control': 'public, max-age=300',
       },
     });
+  }
+
+  if (request.method === 'GET') {
+    const assetResponse = await maybeServeStaticAsset(url.pathname);
+    if (assetResponse) {
+      return assetResponse;
+    }
+
+    if (shouldServeDashboardShell(url.pathname)) {
+      return serveDashboardShell();
+    }
   }
 
   return notFound();

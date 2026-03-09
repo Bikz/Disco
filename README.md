@@ -122,6 +122,10 @@ layers:
 - Bun worker for durable background jobs like sync, draft generation, publish,
   and notification fanout
 
+The Bun API now also serves the built dashboard bundle from `dist/` in hosted
+deployments, so production Cloud Run rollouts expose both the control plane and
+the public changelog surfaces from the same runtime boundary.
+
 In production:
 
 - GitHub OAuth is for human sign-in only
