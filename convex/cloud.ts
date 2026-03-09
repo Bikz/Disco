@@ -18,6 +18,7 @@ import {
 import {
   canClaimWorkspaceOwnership,
   createCloudAuthSnapshot,
+  isFallbackAuthSubject,
 } from '../src/core/cloud-auth';
 import type { CloudSnapshot } from '../src/core/cloud-store';
 import {
@@ -60,6 +61,7 @@ import type {
   ProjectEnvironmentUpdate,
   RepositoryConnectionUpdate,
 } from '../src/core/types';
+import { canAutoGrantHostedWorkspaceAccess } from '../src/server/auth/workspace-access';
 
 const query = queryGeneric;
 const mutation = mutationGeneric;
@@ -1213,8 +1215,13 @@ export const getSessionByToken = query({
       (await ctx.db.query('workspaceMembers').collect()).find(
         (record) =>
           String(record.workspaceId) === String(workspace._id) &&
-          String(record.userId) === String(user._id),
+          String(record.userId) === String(user._id) &&
+          record.status === 'active',
       );
+
+    if (workspace && !membership) {
+      return null;
+    }
 
     return {
       sessionToken: args.sessionToken,
@@ -1252,11 +1259,22 @@ export const syncServerSession = mutation({
     const now = new Date().toISOString();
     const users = await ctx.db.query('users').collect();
     let userRecord =
-      users.find(
-        (record) =>
-          record.authSubject === args.user.authSubject ||
-          record.email.toLowerCase() === args.user.email.toLowerCase(),
-      ) ?? null;
+      users.find((record) => record.authSubject === args.user.authSubject) ??
+      null;
+
+    if (!userRecord) {
+      const emailMatch =
+        users.find(
+          (record) =>
+            record.email.toLowerCase() === args.user.email.toLowerCase(),
+        ) ?? null;
+      if (emailMatch && !isFallbackAuthSubject(emailMatch.authSubject)) {
+        throw new Error(
+          'This GitHub account cannot be linked automatically to an existing Disco user.',
+        );
+      }
+      userRecord = emailMatch;
+    }
 
     if (!userRecord) {
       const userId = await ctx.db.insert('users', {
@@ -1270,6 +1288,14 @@ export const syncServerSession = mutation({
       });
       userRecord = await ctx.db.get(userId);
     } else {
+      if (
+        userRecord.authSubject !== args.user.authSubject &&
+        !isFallbackAuthSubject(userRecord.authSubject)
+      ) {
+        throw new Error(
+          'This GitHub account cannot be linked automatically to an existing Disco user.',
+        );
+      }
       await ctx.db.patch(userRecord._id, {
         authSubject: args.user.authSubject,
         email: args.user.email,
@@ -1305,14 +1331,35 @@ export const syncServerSession = mutation({
         String(record.userId) === String(userRecord?._id),
     );
     if (!membership) {
-      const role =
-        String(workspace.ownerUserId) === String(userRecord._id)
-          ? 'admin'
-          : 'viewer';
+      const ownerUserRecord = workspace.ownerUserId
+        ? ((await ctx.db.get(workspace.ownerUserId)) ?? null)
+        : null;
+      const canClaimExistingWorkspace = canAutoGrantHostedWorkspaceAccess({
+        ownerAuthSubject: ownerUserRecord?.authSubject,
+        ownerEmail: ownerUserRecord?.email,
+        requesterEmail: args.user.email,
+      });
+
+      if (!canClaimExistingWorkspace) {
+        throw new Error(
+          'Access to this Disco workspace must be granted by an existing admin.',
+        );
+      }
+
+      if (String(workspace.ownerUserId) !== String(userRecord._id)) {
+        await ctx.db.patch(workspace._id, {
+          ownerUserId: userRecord._id,
+        });
+        workspace = {
+          ...workspace,
+          ownerUserId: userRecord._id,
+        };
+      }
+
       const membershipId = await ctx.db.insert('workspaceMembers', {
         workspaceId: workspace._id,
         userId: userRecord._id,
-        role,
+        role: 'admin',
         status: 'active',
         joinedAt: now,
       });
@@ -2459,6 +2506,10 @@ async function getSnapshotDocument(
 
     return true;
   });
+
+  if (scope?.workspaceSlug || scope?.projectSlug) {
+    return scoped ?? null;
+  }
 
   return scoped ?? documents[0] ?? null;
 }

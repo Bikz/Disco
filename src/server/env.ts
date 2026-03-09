@@ -2,6 +2,7 @@ export interface DiscoServerEnv {
   baseUrl: string;
   convexUrl: string;
   sessionSecret: string;
+  internalApiSecret?: string;
   githubOauthClientId: string;
   githubOauthClientSecret: string;
   githubOauthCallbackUrl: string;
@@ -30,6 +31,7 @@ export function readDiscoServerEnv(
       'DISCO_CONVEX_URL',
     ),
     sessionSecret: requireEnv(env.DISCO_SESSION_SECRET, 'DISCO_SESSION_SECRET'),
+    internalApiSecret: normalizeOptionalString(env.DISCO_INTERNAL_API_SECRET),
     githubOauthClientId: requireEnv(
       env.GITHUB_OAUTH_CLIENT_ID,
       'GITHUB_OAUTH_CLIENT_ID',

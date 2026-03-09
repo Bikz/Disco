@@ -244,15 +244,21 @@ Optional GitHub onboarding and hosted sync token for local development:
 export DISCO_GITHUB_TOKEN="ghp_..."
 ```
 
-`DISCO_GITHUB_TOKEN` is currently used by the local Cloud API for GitHub
-repository discovery, API-backed sync, and hosted writeback flows while the full
-installation-token lifecycle is still being wired.
+`DISCO_GITHUB_TOKEN` is a local-development fallback only. Production Disco
+Cloud uses GitHub App installation tokens for repository discovery, sync, and
+writeback, and will fail closed if only `DISCO_GITHUB_TOKEN` is configured.
 
 Optional GitHub App server credentials for installation-scoped access:
 
 ```bash
 export DISCO_GITHUB_APP_ID="123456"
 export DISCO_GITHUB_APP_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----"
+```
+
+Optional internal worker secret for production-style local testing:
+
+```bash
+export DISCO_INTERNAL_API_SECRET="replace-with-a-separate-worker-secret"
 ```
 
 When `DISCO_GITHUB_APP_ID`, `DISCO_GITHUB_APP_PRIVATE_KEY`, and a project

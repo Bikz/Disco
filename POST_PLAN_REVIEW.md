@@ -43,6 +43,7 @@
 - Hosted snapshot metadata now survives Convex, Bun API, and worker round-trips, which keeps GitHub sync cursors and publish recovery state durable.
 - Production now fails closed when the hosted backend is missing instead of silently booting the demo runtime.
 - Hosted deployments now serve the built dashboard shell from the Bun API, and the Cloud Run workflow injects the frontend runtime env needed for the hosted app to talk to Convex and the Bun API.
+- Hosted auth and public delivery now fail more safely: GitHub OAuth redirects are sanitized, existing hosted users are no longer auto-linked by email, revoked members lose hosted access, worker endpoints require a dedicated internal secret in production, and public feed/widget routes derive from approved entries instead of live draft state.
 
 ## Partial
 

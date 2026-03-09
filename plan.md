@@ -17,6 +17,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - production-grade observability and alerting
 - staging-validated deploy/runbook confidence
 - final hosted auth credential rollout and production environment wiring
+- hosted security hardening and tenant-isolation verification
 
 ## North Star User Journeys
 
@@ -65,6 +66,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - Stripe checkout, portal, and webhook billing flow
 - session-scoped hosted control-plane API parity for sync, backfill, repo discovery, and draft approval
 - durable public artifact metadata for hosted page, feed JSON, widget JSON, and widget loader publishing
+- hardened hosted auth/session boundaries and published-only public surfaces
 
 ### Missing or not production-ready
 
@@ -183,6 +185,7 @@ durable hosted artifact metadata instead of dashboard-era assumptions.
 - [x] Convex/API/worker snapshot metadata preservation for sync and publish recovery
 - [x] production runtime now fails closed instead of silently booting the demo shell
 - [x] Bun API now serves the built dashboard bundle and deploy workflows inject hosted frontend runtime env
+- [x] hosted auth/session, worker secret, and public-surface hardening for tenant isolation and approved-only output
 
 ## Next Phase
 

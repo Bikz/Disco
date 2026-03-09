@@ -89,7 +89,18 @@ export async function resolveGitHubServerAccessToken(input: {
     return token.token;
   }
 
-  return env.DISCO_GITHUB_TOKEN?.trim() || undefined;
+  const fallbackToken = env.DISCO_GITHUB_TOKEN?.trim() || undefined;
+  if (!fallbackToken) {
+    return undefined;
+  }
+
+  if (isProductionNodeEnv(env.NODE_ENV)) {
+    throw new Error(
+      'DISCO_GITHUB_TOKEN fallback is disabled in production. Configure GitHub App installation credentials.',
+    );
+  }
+
+  return fallbackToken;
 }
 
 export function clearGitHubInstallationTokenCache() {
@@ -133,6 +144,10 @@ function normalizeGitHubPrivateKey(privateKey: string | undefined) {
   return privateKey.includes('\\n')
     ? privateKey.replaceAll('\\n', '\n')
     : privateKey;
+}
+
+function isProductionNodeEnv(nodeEnv: string | undefined) {
+  return (nodeEnv ?? '').trim().toLowerCase() === 'production';
 }
 
 function isInstallationTokenFresh(token: CachedInstallationToken, now: Date) {

@@ -36,6 +36,11 @@ import type {
 } from '../../src/core/types';
 import { createProjectSettingsDocument } from '../../src/core/writeback';
 import {
+  buildPublishedFeed,
+  hasValidInternalWorkerSecret,
+  resolveScopedProjectAccess,
+} from '../../src/server/api-security';
+import {
   createGitHubLogoutResponse,
   createGitHubOAuthCallbackResponse,
   createGitHubOAuthStartResponse,
@@ -92,6 +97,7 @@ import {
 
 const env = readDiscoServerEnv();
 const convex = createServerConvexClient(env.convexUrl);
+const MAX_REQUEST_BODY_BYTES = 1024 * 1024;
 initializeObservability({
   serviceName: 'disco-api',
   environment: env.nodeEnv,
@@ -195,10 +201,14 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
   }
 
   if (request.method === 'GET' && url.pathname === '/api/auth/github/start') {
-    const workspaceSlug =
-      url.searchParams.get('workspaceSlug') ?? 'demo-workspace';
+    const workspaceSlug = url.searchParams.get('workspaceSlug')?.trim();
     const projectSlug = url.searchParams.get('projectSlug') ?? undefined;
     const returnTo = url.searchParams.get('returnTo') ?? undefined;
+    if (!workspaceSlug) {
+      return badRequest(
+        'GitHub sign-in requires a Disco workspace scope to continue.',
+      );
+    }
     return createGitHubOAuthStartResponse({
       env,
       workspaceSlug,
@@ -271,6 +281,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     url.pathname === '/api/github/install/start'
   ) {
     const session = await requireSession(request);
+    assertCanPerform(session.role, 'project.setup');
     const installUrl = new URL(
       'https://github.com/apps/disco-cloud/installations/new',
     );
@@ -532,6 +543,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     request.method === 'POST' &&
     url.pathname === '/api/internal/jobs/claim'
   ) {
+    requireInternalWorker(request);
     const payload = (await request.json().catch(() => ({}))) as {
       workerId?: string;
     };
@@ -545,6 +557,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     /^\/api\/internal\/jobs\/([^/]+)\/heartbeat$/u,
   );
   if (request.method === 'POST' && heartbeatMatch) {
+    requireInternalWorker(request);
     const payload = (await request.json()) as { workerId: string };
     return json(
       await convexMutation(convex, convexRefs.heartbeatJob, {
@@ -558,6 +571,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     /^\/api\/internal\/jobs\/([^/]+)\/complete$/u,
   );
   if (request.method === 'POST' && completeMatch) {
+    requireInternalWorker(request);
     const payload = (await request.json()) as {
       workerId: string;
       result?: Record<string, unknown>;
@@ -575,6 +589,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     /^\/api\/internal\/jobs\/([^/]+)\/fail$/u,
   );
   if (request.method === 'POST' && failMatch) {
+    requireInternalWorker(request);
     const payload = (await request.json()) as {
       workerId: string;
       error: string;
@@ -592,9 +607,15 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     /^\/api\/workspaces\/([^/]+)\/projects\/([^/]+)$/u,
   );
   if (request.method === 'GET' && projectMatch) {
+    const session = await requireSession(request);
+    const { workspaceSlug, projectSlug } = requireScopedProject(
+      session,
+      decodeURIComponent(projectMatch[1] ?? ''),
+      decodeURIComponent(projectMatch[2] ?? ''),
+    );
     const snapshot = await convexQuery(convex, convexRefs.getScopedSnapshot, {
-      workspaceSlug: decodeURIComponent(projectMatch[1] ?? ''),
-      projectSlug: decodeURIComponent(projectMatch[2] ?? ''),
+      workspaceSlug,
+      projectSlug,
     });
     if (!snapshot) {
       return notFound('Project not found.');
@@ -606,10 +627,16 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     /^\/api\/workspaces\/([^/]+)\/projects\/([^/]+)\/sync$/u,
   );
   if (request.method === 'POST' && syncMatch) {
-    await requireSession(request);
+    const session = await requireSession(request);
+    assertCanPerform(session.role, 'project.sync');
+    const { workspaceSlug, projectSlug } = requireScopedProject(
+      session,
+      decodeURIComponent(syncMatch[1] ?? ''),
+      decodeURIComponent(syncMatch[2] ?? ''),
+    );
     const job = await convexMutation(convex, convexRefs.enqueueJob, {
-      workspaceSlug: decodeURIComponent(syncMatch[1] ?? ''),
-      projectSlug: decodeURIComponent(syncMatch[2] ?? ''),
+      workspaceSlug,
+      projectSlug,
       kind: 'sync-project',
     });
     return json({ queued: true, job }, { status: 202 });
@@ -617,6 +644,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
 
   if (request.method === 'POST' && url.pathname === '/api/projects/sync') {
     const session = await requireSession(request);
+    assertCanPerform(session.role, 'project.sync');
     if (!session.projectSlug) {
       throw new RouteError(400, 'Sync requires an active Disco project scope.');
     }
@@ -634,10 +662,16 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     /^\/api\/workspaces\/([^/]+)\/projects\/([^/]+)\/drafts\/generate$/u,
   );
   if (request.method === 'POST' && generateMatch) {
-    await requireSession(request);
+    const session = await requireSession(request);
+    assertCanPerform(session.role, 'draft.generate');
+    const { workspaceSlug, projectSlug } = requireScopedProject(
+      session,
+      decodeURIComponent(generateMatch[1] ?? ''),
+      decodeURIComponent(generateMatch[2] ?? ''),
+    );
     const job = await convexMutation(convex, convexRefs.enqueueJob, {
-      workspaceSlug: decodeURIComponent(generateMatch[1] ?? ''),
-      projectSlug: decodeURIComponent(generateMatch[2] ?? ''),
+      workspaceSlug,
+      projectSlug,
       kind: 'generate-draft',
     });
     return json({ queued: true, job }, { status: 202 });
@@ -647,10 +681,16 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     /^\/api\/workspaces\/([^/]+)\/projects\/([^/]+)\/backfill$/u,
   );
   if (request.method === 'POST' && backfillMatch) {
-    await requireSession(request);
+    const session = await requireSession(request);
+    assertCanPerform(session.role, 'project.sync');
+    const { workspaceSlug, projectSlug } = requireScopedProject(
+      session,
+      decodeURIComponent(backfillMatch[1] ?? ''),
+      decodeURIComponent(backfillMatch[2] ?? ''),
+    );
     const job = await convexMutation(convex, convexRefs.enqueueJob, {
-      workspaceSlug: decodeURIComponent(backfillMatch[1] ?? ''),
-      projectSlug: decodeURIComponent(backfillMatch[2] ?? ''),
+      workspaceSlug,
+      projectSlug,
       kind: 'backfill-project',
     });
     return json({ queued: true, job }, { status: 202 });
@@ -658,6 +698,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
 
   if (request.method === 'POST' && url.pathname === '/api/projects/backfill') {
     const session = await requireSession(request);
+    assertCanPerform(session.role, 'project.sync');
     if (!session.projectSlug) {
       throw new RouteError(
         400,
@@ -686,6 +727,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     url.pathname === '/api/projects/hosted-page'
   ) {
     const session = await requireSession(request);
+    assertCanPerform(session.role, 'project.settings');
     const snapshot = await getScopedSnapshotOrThrow(session);
     const payload = (await request
       .json()
@@ -777,6 +819,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     url.pathname === '/api/projects/hosted-page/verify'
   ) {
     const session = await requireSession(request);
+    assertCanPerform(session.role, 'project.settings');
     const snapshot = await getScopedSnapshotOrThrow(session);
     const hostedChannel = snapshot.project.channels.find(
       (channel) => channel.kind === 'hosted-page',
@@ -826,6 +869,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
   );
   if (request.method === 'POST' && repoDiscoverMatch) {
     const session = await requireSession(request);
+    assertCanPerform(session.role, 'project.setup');
     const snapshot = await getScopedSnapshotOrThrow(session);
     const projectId = decodeURIComponent(repoDiscoverMatch[1] ?? '');
     if (snapshot.project.id !== projectId) {
@@ -871,14 +915,18 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
   const draftMatch = url.pathname.match(/^\/api\/drafts\/([^/]+)$/u);
   if ((request.method === 'PATCH' || request.method === 'POST') && draftMatch) {
     const session = await requireSession(request);
+    assertCanPerform(session.role, 'draft.edit');
     const payload = (await request
       .json()
       .catch(() => ({}))) as DraftBatchUpdate & {
       workspaceSlug?: string;
       projectSlug?: string;
     };
-    const workspaceSlug = payload.workspaceSlug ?? session.workspaceSlug;
-    const projectSlug = payload.projectSlug ?? session.projectSlug;
+    const { workspaceSlug, projectSlug } = requireScopedProject(
+      session,
+      payload.workspaceSlug,
+      payload.projectSlug,
+    );
     if (!workspaceSlug || !projectSlug) {
       return badRequest(
         'Draft editing requires a scoped workspace and project.',
@@ -900,13 +948,17 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
   );
   if (request.method === 'POST' && reviewersMatch) {
     const session = await requireSession(request);
+    assertCanPerform(session.role, 'draft.assign');
     const payload = (await request.json().catch(() => ({}))) as {
       workspaceSlug?: string;
       projectSlug?: string;
       reviewers?: Array<{ reviewerId: string; reviewerName: string }>;
     };
-    const workspaceSlug = payload.workspaceSlug ?? session.workspaceSlug;
-    const projectSlug = payload.projectSlug ?? session.projectSlug;
+    const { workspaceSlug, projectSlug } = requireScopedProject(
+      session,
+      payload.workspaceSlug,
+      payload.projectSlug,
+    );
     if (!workspaceSlug || !projectSlug) {
       return badRequest(
         'Reviewer assignment requires a scoped workspace and project.',
@@ -926,6 +978,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
   const reviewsMatch = url.pathname.match(/^\/api\/drafts\/([^/]+)\/reviews$/u);
   if (request.method === 'POST' && reviewsMatch) {
     const session = await requireSession(request);
+    assertCanPerform(session.role, 'draft.review');
     const payload = (await request.json().catch(() => ({}))) as {
       workspaceSlug?: string;
       projectSlug?: string;
@@ -934,8 +987,11 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
       state?: 'approved' | 'changes_requested';
       note?: string;
     };
-    const workspaceSlug = payload.workspaceSlug ?? session.workspaceSlug;
-    const projectSlug = payload.projectSlug ?? session.projectSlug;
+    const { workspaceSlug, projectSlug } = requireScopedProject(
+      session,
+      payload.workspaceSlug,
+      payload.projectSlug,
+    );
     if (!workspaceSlug || !projectSlug) {
       return badRequest('Review submission requires a scoped project.');
     }
@@ -956,6 +1012,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
   const approveMatch = url.pathname.match(/^\/api\/drafts\/([^/]+)\/approve$/u);
   if (request.method === 'POST' && approveMatch) {
     const session = await requireSession(request);
+    assertCanPerform(session.role, 'draft.publish');
     const snapshot = await getScopedSnapshotOrThrow(session);
     const draftId = decodeURIComponent(approveMatch[1] ?? '');
     const draft = snapshot.project.drafts.find(
@@ -1008,12 +1065,16 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
   const publishMatch = url.pathname.match(/^\/api\/drafts\/([^/]+)\/publish$/u);
   if (request.method === 'POST' && publishMatch) {
     const session = await requireSession(request);
+    assertCanPerform(session.role, 'draft.publish');
     const payload = (await request.json().catch(() => ({}))) as {
       workspaceSlug?: string;
       projectSlug?: string;
     };
-    const workspaceSlug = payload.workspaceSlug ?? session.workspaceSlug;
-    const projectSlug = payload.projectSlug ?? session.projectSlug;
+    const { workspaceSlug, projectSlug } = requireScopedProject(
+      session,
+      payload.workspaceSlug,
+      payload.projectSlug,
+    );
     if (!workspaceSlug || !projectSlug) {
       return badRequest('Draft publishing requires a scoped project.');
     }
@@ -1041,8 +1102,11 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
       secretValue?: string;
       clear?: boolean;
     };
-    const workspaceSlug = payload.workspaceSlug ?? session.workspaceSlug;
-    const projectSlug = payload.projectSlug ?? session.projectSlug;
+    const { workspaceSlug, projectSlug } = requireScopedProject(
+      session,
+      payload.workspaceSlug,
+      payload.projectSlug,
+    );
     if (!workspaceSlug || !projectSlug) {
       return badRequest('Channel credentials require a scoped project.');
     }
@@ -1115,12 +1179,16 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
   );
   if (request.method === 'POST' && channelPublishMatch) {
     const session = await requireSession(request);
+    assertCanPerform(session.role, 'channel.publish');
     const payload = (await request.json().catch(() => ({}))) as {
       workspaceSlug?: string;
       projectSlug?: string;
     };
-    const workspaceSlug = payload.workspaceSlug ?? session.workspaceSlug;
-    const projectSlug = payload.projectSlug ?? session.projectSlug;
+    const { workspaceSlug, projectSlug } = requireScopedProject(
+      session,
+      payload.workspaceSlug,
+      payload.projectSlug,
+    );
     if (!workspaceSlug || !projectSlug) {
       return badRequest('Channel publishing requires a scoped project.');
     }
@@ -1159,12 +1227,16 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
   );
   if (request.method === 'POST' && channelRetryMatch) {
     const session = await requireSession(request);
+    assertCanPerform(session.role, 'channel.publish');
     const payload = (await request.json().catch(() => ({}))) as {
       workspaceSlug?: string;
       projectSlug?: string;
     };
-    const workspaceSlug = payload.workspaceSlug ?? session.workspaceSlug;
-    const projectSlug = payload.projectSlug ?? session.projectSlug;
+    const { workspaceSlug, projectSlug } = requireScopedProject(
+      session,
+      payload.workspaceSlug,
+      payload.projectSlug,
+    );
     if (!workspaceSlug || !projectSlug) {
       return badRequest('Channel retry requires a scoped project.');
     }
@@ -1257,17 +1329,18 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
         projectSlug: resolved.projectSlug,
       });
       if (snapshot) {
+        const publishedFeed = buildPublishedFeed(snapshot);
         const hostedChannel = snapshot.project.channels.find(
           (channel) => channel.kind === 'hosted-page',
         );
         const hosted = buildHostedSurfaceModel(
-          snapshot.feed,
+          publishedFeed,
           undefined,
           hostedChannel,
         );
         return html(
           renderHostedHtml(
-            snapshot.feed.project.name,
+            publishedFeed,
             hosted.hero.title,
             hosted.hero.summary,
             `/public/${resolved.workspaceSlug}/${resolved.projectSlug}/feed.json`,
@@ -1297,18 +1370,19 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
       return html('<h1>Not found</h1>', { status: 404 });
     }
 
+    const publishedFeed = buildPublishedFeed(snapshot);
     const hostedChannel = snapshot.project.channels.find(
       (channel) => channel.kind === 'hosted-page',
     );
     const hosted = buildHostedSurfaceModel(
-      snapshot.feed,
+      publishedFeed,
       undefined,
       hostedChannel,
     );
 
     return html(
       renderHostedHtml(
-        snapshot.feed.project.name,
+        publishedFeed,
         hosted.hero.title,
         hosted.hero.summary,
         `/public/${workspaceSlug}/${projectSlug}/feed.json`,
@@ -1337,7 +1411,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     if (!snapshot) {
       return notFound('Feed not found.');
     }
-    return json(snapshot.feed, {
+    return json(buildPublishedFeed(snapshot), {
       headers: { 'cache-control': 'public, max-age=60, s-maxage=300' },
     });
   }
@@ -1368,7 +1442,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
         'The Disco widget is available on Growth and Enterprise plans.',
       );
     }
-    const widget = buildWidgetSurfaceModel(snapshot.feed);
+    const widget = buildWidgetSurfaceModel(buildPublishedFeed(snapshot));
     return json(widget, {
       headers: { 'cache-control': 'public, max-age=60, s-maxage=300' },
     });
@@ -1465,17 +1539,30 @@ class RouteError extends Error {
 }
 
 function renderHostedHtml(
-  productName: string,
+  feed: CloudState['feed'],
   title: string,
   summary: string,
   feedUrl: string,
 ) {
+  const entriesMarkup =
+    feed.entries.length > 0
+      ? feed.entries
+          .slice(0, 20)
+          .map(
+            (entry) => `<article class="entry">
+        <div class="entry__meta">${escapeHtml(entry.dayTitle ?? entry.shippedAt.slice(0, 10))}</div>
+        <h2>${escapeHtml(entry.title)}</h2>
+        <p>${escapeHtml(entry.summary)}</p>
+      </article>`,
+          )
+          .join('\n')
+      : '<div class="card"><strong>No published updates yet.</strong><p>This changelog will populate after the first approved Disco publish.</p></div>';
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${escapeHtml(title)} · ${escapeHtml(productName)}</title>
+    <title>${escapeHtml(title)} · ${escapeHtml(feed.project.name)}</title>
     <meta name="description" content="${escapeHtml(summary)}" />
     <style>
       body { font-family: ui-sans-serif, system-ui, sans-serif; background: #08141b; color: #f5fbff; margin: 0; padding: 48px 24px; }
@@ -1483,6 +1570,11 @@ function renderHostedHtml(
       a { color: #7fe7ff; }
       .eyebrow { text-transform: uppercase; letter-spacing: 0.12em; font-size: 12px; opacity: 0.7; }
       .card { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; padding: 24px; margin-top: 24px; }
+      .entries { display: grid; gap: 16px; margin-top: 24px; }
+      .entry { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 20px; }
+      .entry__meta { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; margin-bottom: 8px; }
+      h2 { margin: 0 0 10px; font-size: 20px; }
+      p { line-height: 1.6; }
     </style>
   </head>
   <body>
@@ -1494,9 +1586,45 @@ function renderHostedHtml(
         <strong>Public feed</strong>
         <p><a href="${feedUrl}">${feedUrl}</a></p>
       </div>
+      <section class="entries">${entriesMarkup}</section>
     </main>
   </body>
 </html>`;
+}
+
+function requireScopedProject(
+  session: {
+    workspaceSlug: string;
+    projectSlug?: string;
+  },
+  workspaceSlug?: string,
+  projectSlug?: string,
+) {
+  try {
+    return resolveScopedProjectAccess(session, workspaceSlug, projectSlug);
+  } catch (error) {
+    throw new RouteError(
+      403,
+      error instanceof Error
+        ? error.message
+        : 'This Disco session cannot access that workspace.',
+    );
+  }
+}
+
+function requireInternalWorker(request: Request) {
+  const expected =
+    env.internalApiSecret ??
+    (env.nodeEnv === 'production' ? undefined : env.sessionSecret);
+  if (!expected) {
+    throw new RouteError(
+      503,
+      'Internal Disco worker authentication is not configured.',
+    );
+  }
+  if (!hasValidInternalWorkerSecret(request, expected)) {
+    throw new RouteError(401, 'Internal Disco worker authentication failed.');
+  }
 }
 
 function isWrappedGitHubWebhookPayload(value: unknown): value is {
@@ -1674,8 +1802,17 @@ function escapeHtml(value: string) {
 
 async function readIncomingBody(request: IncomingMessage) {
   const chunks: Buffer[] = [];
+  let totalBytes = 0;
   for await (const chunk of request) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    totalBytes += buffer.byteLength;
+    if (totalBytes > MAX_REQUEST_BODY_BYTES) {
+      throw new RouteError(
+        413,
+        'Request body exceeds the maximum size Disco accepts.',
+      );
+    }
+    chunks.push(buffer);
   }
 
   if (chunks.length === 0) {
@@ -1690,7 +1827,14 @@ async function writeWebResponse(
   webResponse: Response,
 ) {
   response.statusCode = webResponse.status;
+  const setCookies = webResponse.headers.getSetCookie?.();
+  if (Array.isArray(setCookies) && setCookies.length > 0) {
+    response.setHeader('set-cookie', setCookies);
+  }
   webResponse.headers.forEach((value, key) => {
+    if (key.toLowerCase() === 'set-cookie' && Array.isArray(setCookies)) {
+      return;
+    }
     response.setHeader(key, value);
   });
   const body = await webResponse.arrayBuffer();
