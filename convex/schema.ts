@@ -12,6 +12,24 @@ export default defineSchema({
     .index('by_key', ['key'])
     .index('by_workspace', ['workspaceSlug'])
     .index('by_workspace_and_project', ['workspaceSlug', 'projectSlug']),
+  authSessions: defineTable({
+    userId: v.id('users'),
+    workspaceId: v.optional(v.id('workspaces')),
+    tokenHash: v.string(),
+    provider: v.literal('github-oauth'),
+    status: v.union(
+      v.literal('active'),
+      v.literal('expired'),
+      v.literal('revoked'),
+    ),
+    createdAt: v.string(),
+    expiresAt: v.string(),
+    lastSeenAt: v.optional(v.string()),
+    invalidatedAt: v.optional(v.string()),
+  })
+    .index('by_token_hash', ['tokenHash'])
+    .index('by_user', ['userId'])
+    .index('by_workspace', ['workspaceId']),
   users: defineTable({
     authSubject: v.optional(v.string()),
     email: v.string(),
@@ -205,9 +223,126 @@ export default defineSchema({
     publishedUrl: v.optional(v.string()),
     lastPublishedAt: v.optional(v.string()),
     subscriberCount: v.optional(v.number()),
+    domainStatus: v.optional(
+      v.union(
+        v.literal('not-configured'),
+        v.literal('pending-verification'),
+        v.literal('verified'),
+        v.literal('attention'),
+      ),
+    ),
   })
     .index('by_project', ['projectId'])
     .index('by_project_and_kind', ['projectId', 'kind']),
+  githubInstallations: defineTable({
+    workspaceId: v.id('workspaces'),
+    provider: v.literal('github'),
+    installationId: v.string(),
+    accountLogin: v.string(),
+    accountType: v.union(v.literal('user'), v.literal('organization')),
+    repositorySelection: v.union(v.literal('selected'), v.literal('all')),
+    installedByUserId: v.optional(v.id('users')),
+    installedAt: v.string(),
+    suspendedAt: v.optional(v.string()),
+    lastWebhookAt: v.optional(v.string()),
+    createdAt: v.string(),
+    updatedAt: v.string(),
+  })
+    .index('by_workspace', ['workspaceId'])
+    .index('by_installation_id', ['installationId'])
+    .index('by_workspace_and_installation', ['workspaceId', 'installationId']),
+  githubRepositories: defineTable({
+    installationId: v.id('githubInstallations'),
+    workspaceId: v.id('workspaces'),
+    fullName: v.string(),
+    owner: v.string(),
+    name: v.string(),
+    defaultBranch: v.string(),
+    private: v.boolean(),
+    archived: v.boolean(),
+    pushedAt: v.optional(v.string()),
+    updatedAt: v.string(),
+  })
+    .index('by_installation', ['installationId'])
+    .index('by_workspace', ['workspaceId'])
+    .index('by_workspace_and_full_name', ['workspaceId', 'fullName']),
+  normalizedWebhookDeliveries: defineTable({
+    provider: v.literal('github'),
+    workspaceId: v.optional(v.id('workspaces')),
+    projectId: v.optional(v.id('projects')),
+    deliveryId: v.string(),
+    event: v.string(),
+    repository: v.optional(v.string()),
+    ref: v.optional(v.string()),
+    compareBaseSha: v.optional(v.string()),
+    compareHeadSha: v.optional(v.string()),
+    receivedAt: v.string(),
+    status: v.union(
+      v.literal('received'),
+      v.literal('queued'),
+      v.literal('processed'),
+      v.literal('duplicate'),
+      v.literal('failed'),
+    ),
+    signatureStatus: v.union(
+      v.literal('skipped'),
+      v.literal('verified'),
+      v.literal('invalid'),
+    ),
+    jobIds: v.array(v.string()),
+    note: v.optional(v.string()),
+  })
+    .index('by_provider_and_delivery', ['provider', 'deliveryId'])
+    .index('by_workspace', ['workspaceId'])
+    .index('by_project', ['projectId']),
+  jobs: defineTable({
+    kind: v.union(
+      v.literal('sync-project'),
+      v.literal('generate-draft'),
+      v.literal('publish-draft'),
+      v.literal('deliver-channel'),
+      v.literal('backfill-project'),
+      v.literal('stripe-reconcile'),
+    ),
+    status: v.union(
+      v.literal('queued'),
+      v.literal('running'),
+      v.literal('completed'),
+      v.literal('failed'),
+    ),
+    source: v.union(v.literal('webhook'), v.literal('manual')),
+    workspaceId: v.optional(v.id('workspaces')),
+    projectId: v.optional(v.id('projects')),
+    deliveryId: v.optional(v.string()),
+    attemptCount: v.optional(v.number()),
+    maxAttempts: v.optional(v.number()),
+    claimToken: v.optional(v.string()),
+    leaseExpiresAt: v.optional(v.string()),
+    nextRunAt: v.optional(v.string()),
+    createdAt: v.string(),
+    startedAt: v.optional(v.string()),
+    completedAt: v.optional(v.string()),
+    summary: v.string(),
+    error: v.optional(v.string()),
+  })
+    .index('by_status', ['status'])
+    .index('by_project', ['projectId'])
+    .index('by_delivery_id', ['deliveryId'])
+    .index('by_status_and_next_run_at', ['status', 'nextRunAt']),
+  jobAttempts: defineTable({
+    jobId: v.id('jobs'),
+    workerId: v.optional(v.string()),
+    status: v.union(
+      v.literal('started'),
+      v.literal('completed'),
+      v.literal('failed'),
+    ),
+    startedAt: v.string(),
+    completedAt: v.optional(v.string()),
+    error: v.optional(v.string()),
+  })
+    .index('by_job', ['jobId'])
+    .index('by_status', ['status']),
 
   subscribers: defineTable({
     projectId: v.id('projects'),
@@ -282,4 +417,96 @@ export default defineSchema({
   })
     .index('by_project', ['projectId'])
     .index('by_channel', ['channelId']),
+  billingCustomers: defineTable({
+    workspaceId: v.id('workspaces'),
+    provider: v.literal('stripe'),
+    customerId: v.string(),
+    email: v.optional(v.string()),
+    createdAt: v.string(),
+    updatedAt: v.string(),
+  })
+    .index('by_workspace', ['workspaceId'])
+    .index('by_customer_id', ['customerId']),
+  billingSubscriptions: defineTable({
+    workspaceId: v.id('workspaces'),
+    customerId: v.id('billingCustomers'),
+    provider: v.literal('stripe'),
+    subscriptionId: v.string(),
+    status: v.union(
+      v.literal('trialing'),
+      v.literal('active'),
+      v.literal('past_due'),
+      v.literal('canceled'),
+      v.literal('incomplete'),
+      v.literal('incomplete_expired'),
+      v.literal('unpaid'),
+    ),
+    plan: v.union(
+      v.literal('starter'),
+      v.literal('growth'),
+      v.literal('enterprise'),
+    ),
+    priceId: v.string(),
+    currentPeriodStart: v.optional(v.string()),
+    currentPeriodEnd: v.optional(v.string()),
+    cancelAt: v.optional(v.string()),
+    canceledAt: v.optional(v.string()),
+    updatedAt: v.string(),
+  })
+    .index('by_workspace', ['workspaceId'])
+    .index('by_subscription_id', ['subscriptionId']),
+  billingEvents: defineTable({
+    workspaceId: v.optional(v.id('workspaces')),
+    provider: v.literal('stripe'),
+    externalEventId: v.string(),
+    kind: v.union(
+      v.literal('checkout_completed'),
+      v.literal('customer_updated'),
+      v.literal('subscription_created'),
+      v.literal('subscription_updated'),
+      v.literal('subscription_deleted'),
+      v.literal('invoice_paid'),
+      v.literal('invoice_payment_failed'),
+    ),
+    status: v.union(
+      v.literal('received'),
+      v.literal('processed'),
+      v.literal('failed'),
+      v.literal('duplicate'),
+    ),
+    occurredAt: v.string(),
+    processedAt: v.optional(v.string()),
+    error: v.optional(v.string()),
+  })
+    .index('by_workspace', ['workspaceId'])
+    .index('by_external_event_id', ['externalEventId']),
+  publicArtifacts: defineTable({
+    workspaceId: v.id('workspaces'),
+    projectId: v.id('projects'),
+    kind: v.union(
+      v.literal('hosted-page'),
+      v.literal('feed-json'),
+      v.literal('widget-json'),
+      v.literal('widget-script'),
+    ),
+    path: v.string(),
+    contentType: v.string(),
+    etag: v.optional(v.string()),
+    publishedAt: v.string(),
+    updatedAt: v.string(),
+    host: v.optional(v.string()),
+    customDomain: v.optional(v.string()),
+    domainStatus: v.optional(
+      v.union(
+        v.literal('not-configured'),
+        v.literal('pending-verification'),
+        v.literal('verified'),
+        v.literal('attention'),
+      ),
+    ),
+  })
+    .index('by_project', ['projectId'])
+    .index('by_workspace', ['workspaceId'])
+    .index('by_project_and_kind', ['projectId', 'kind'])
+    .index('by_host', ['host']),
 });

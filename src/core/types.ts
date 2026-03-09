@@ -32,6 +32,11 @@ export type CloudAuthStatus = 'signed-in' | 'signed-out';
 export type CloudAuthMode = 'demo' | 'hosted';
 export type CloudAuthStrategy = 'none' | 'convex';
 export type WebhookProviderKind = 'github';
+export type HostedDomainStatus =
+  | 'not-configured'
+  | 'pending-verification'
+  | 'verified'
+  | 'attention';
 export type WebhookDeliveryStatus =
   | 'received'
   | 'queued'
@@ -39,7 +44,13 @@ export type WebhookDeliveryStatus =
   | 'duplicate'
   | 'failed';
 export type WebhookSignatureStatus = 'skipped' | 'verified' | 'invalid';
-export type CloudJobKind = 'sync-project' | 'generate-draft';
+export type CloudJobKind =
+  | 'sync-project'
+  | 'generate-draft'
+  | 'publish-draft'
+  | 'deliver-channel'
+  | 'backfill-project'
+  | 'stripe-reconcile';
 export type CloudJobStatus = 'queued' | 'running' | 'completed' | 'failed';
 export type GitHubAppInstallStatus =
   | 'not-configured'
@@ -342,6 +353,19 @@ export interface CloudAuthSnapshot {
   subject?: string;
 }
 
+export interface AuthSessionRecord {
+  id: string;
+  userId: string;
+  workspaceId?: string;
+  tokenHash: string;
+  provider: 'github-oauth';
+  status: 'active' | 'expired' | 'revoked';
+  createdAt: string;
+  expiresAt: string;
+  lastSeenAt?: string;
+  invalidatedAt?: string;
+}
+
 export interface WorkspaceMembership {
   id: string;
   workspaceId: string;
@@ -448,6 +472,36 @@ export interface GitHubAppOnboardingUpdate {
   lastCallbackAt?: string;
   lastSyncedAt?: string;
   lastError?: string;
+}
+
+export interface GitHubInstallationRecord {
+  id: string;
+  workspaceId: string;
+  provider: 'github';
+  installationId: string;
+  accountLogin: string;
+  accountType: 'user' | 'organization';
+  repositorySelection: GitHubAppRepositorySelection;
+  installedByUserId?: string;
+  installedAt: string;
+  suspendedAt?: string;
+  lastWebhookAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GitHubInstallationRepositoryRecord {
+  id: string;
+  installationId: string;
+  workspaceId: string;
+  fullName: string;
+  owner: string;
+  name: string;
+  defaultBranch: string;
+  private: boolean;
+  archived: boolean;
+  pushedAt?: string;
+  updatedAt: string;
 }
 
 export interface DraftChangelogBatch {
@@ -623,6 +677,7 @@ export interface ProjectOutputChannel {
   subscriberCount?: number;
   subdomain?: string;
   customDomain?: string;
+  domainStatus?: HostedDomainStatus;
   heroOverrides?: DiscoHostedPageHeroConfig;
   brandingOverrides?: DiscoHostedPageBrandingConfig;
   themeOverrides?: DiscoHostedPageThemeConfig;
@@ -632,6 +687,7 @@ export interface ProjectOutputChannel {
 export interface HostedPageSettingsUpdate {
   customDomain?: string;
   subdomain?: string;
+  domainStatus?: HostedDomainStatus;
   hero?: DiscoHostedPageHeroConfig;
   branding?: DiscoHostedPageBrandingConfig;
   theme?: DiscoHostedPageThemeConfig;
@@ -685,6 +741,8 @@ export interface WebhookDeliveryRecord {
   id: string;
   provider: WebhookProviderKind;
   deliveryId: string;
+  workspaceId?: string;
+  projectId?: string;
   event: string;
   repository?: string;
   ref?: string;
@@ -702,12 +760,102 @@ export interface CloudJobRecord {
   kind: CloudJobKind;
   status: CloudJobStatus;
   source: 'webhook' | 'manual';
+  workspaceId?: string;
+  projectId?: string;
   deliveryId?: string;
+  attemptCount?: number;
+  maxAttempts?: number;
+  claimToken?: string;
+  leaseExpiresAt?: string;
+  nextRunAt?: string;
   createdAt: string;
   startedAt?: string;
   completedAt?: string;
   summary: string;
   error?: string;
+}
+
+export interface CloudJobAttemptRecord {
+  id: string;
+  jobId: string;
+  workerId?: string;
+  status: 'started' | 'completed' | 'failed';
+  startedAt: string;
+  completedAt?: string;
+  error?: string;
+}
+
+export interface BillingCustomerRecord {
+  id: string;
+  workspaceId: string;
+  provider: 'stripe';
+  customerId: string;
+  email?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BillingSubscriptionRecord {
+  id: string;
+  workspaceId: string;
+  customerId: string;
+  provider: 'stripe';
+  subscriptionId: string;
+  status:
+    | 'trialing'
+    | 'active'
+    | 'past_due'
+    | 'canceled'
+    | 'incomplete'
+    | 'incomplete_expired'
+    | 'unpaid';
+  plan: Workspace['plan'];
+  priceId: string;
+  currentPeriodStart?: string;
+  currentPeriodEnd?: string;
+  cancelAt?: string;
+  canceledAt?: string;
+  updatedAt: string;
+}
+
+export interface BillingEventRecord {
+  id: string;
+  workspaceId?: string;
+  provider: 'stripe';
+  externalEventId: string;
+  kind:
+    | 'checkout_completed'
+    | 'customer_updated'
+    | 'subscription_created'
+    | 'subscription_updated'
+    | 'subscription_deleted'
+    | 'invoice_paid'
+    | 'invoice_payment_failed';
+  status: 'received' | 'processed' | 'failed' | 'duplicate';
+  occurredAt: string;
+  processedAt?: string;
+  error?: string;
+}
+
+export type PublicArtifactKind =
+  | 'hosted-page'
+  | 'feed-json'
+  | 'widget-json'
+  | 'widget-script';
+
+export interface PublicArtifactRecord {
+  id: string;
+  workspaceId: string;
+  projectId: string;
+  kind: PublicArtifactKind;
+  path: string;
+  contentType: string;
+  etag?: string;
+  publishedAt: string;
+  updatedAt: string;
+  host?: string;
+  customDomain?: string;
+  domainStatus?: HostedDomainStatus;
 }
 
 export interface CloudProject {

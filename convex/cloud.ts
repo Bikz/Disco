@@ -918,6 +918,653 @@ export const runJobs = mutation({
     ),
 });
 
+export const authSessionByTokenHash = query({
+  args: {
+    tokenHash: v.string(),
+  },
+  handler: async (ctx: GenericQueryCtx<AnyDataModel>, args) =>
+    (await ctx.db.query('authSessions').collect()).find(
+      (session) => session.tokenHash === args.tokenHash,
+    ) ?? null,
+});
+
+export const upsertAuthSession = mutation({
+  args: {
+    userId: v.id('users'),
+    workspaceId: v.optional(v.id('workspaces')),
+    tokenHash: v.string(),
+    expiresAt: v.string(),
+    now: v.optional(v.string()),
+  },
+  handler: async (ctx: GenericMutationCtx<AnyDataModel>, args) => {
+    const now = args.now ?? new Date().toISOString();
+    const existing =
+      (await ctx.db.query('authSessions').collect()).find(
+        (session) => session.tokenHash === args.tokenHash,
+      ) ?? null;
+
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        userId: args.userId,
+        workspaceId: args.workspaceId,
+        status: 'active',
+        expiresAt: args.expiresAt,
+        lastSeenAt: now,
+        invalidatedAt: undefined,
+      });
+      return await ctx.db.get(existing._id);
+    }
+
+    const sessionId = await ctx.db.insert('authSessions', {
+      userId: args.userId,
+      workspaceId: args.workspaceId,
+      tokenHash: args.tokenHash,
+      provider: 'github-oauth',
+      status: 'active',
+      createdAt: now,
+      expiresAt: args.expiresAt,
+      lastSeenAt: now,
+    });
+    return await ctx.db.get(sessionId);
+  },
+});
+
+export const revokeAuthSession = mutation({
+  args: {
+    tokenHash: v.string(),
+    now: v.optional(v.string()),
+  },
+  handler: async (ctx: GenericMutationCtx<AnyDataModel>, args) => {
+    const session =
+      (await ctx.db.query('authSessions').collect()).find(
+        (record) => record.tokenHash === args.tokenHash,
+      ) ?? null;
+    if (!session) {
+      return null;
+    }
+
+    const now = args.now ?? new Date().toISOString();
+    await ctx.db.patch(session._id, {
+      status: 'revoked',
+      invalidatedAt: now,
+      lastSeenAt: now,
+    });
+    return await ctx.db.get(session._id);
+  },
+});
+
+export const upsertGitHubInstallationRecord = mutation({
+  args: {
+    workspaceId: v.id('workspaces'),
+    installationId: v.string(),
+    accountLogin: v.string(),
+    accountType: v.union(v.literal('user'), v.literal('organization')),
+    repositorySelection: v.union(v.literal('selected'), v.literal('all')),
+    installedByUserId: v.optional(v.id('users')),
+    installedAt: v.string(),
+  },
+  handler: async (ctx: GenericMutationCtx<AnyDataModel>, args) => {
+    const now = new Date().toISOString();
+    const existing =
+      (await ctx.db.query('githubInstallations').collect()).find(
+        (record) =>
+          String(record.workspaceId) === String(args.workspaceId) &&
+          record.installationId === args.installationId,
+      ) ?? null;
+
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        accountLogin: args.accountLogin,
+        accountType: args.accountType,
+        repositorySelection: args.repositorySelection,
+        installedByUserId: args.installedByUserId,
+        installedAt: args.installedAt,
+        suspendedAt: undefined,
+        updatedAt: now,
+      });
+      return await ctx.db.get(existing._id);
+    }
+
+    const recordId = await ctx.db.insert('githubInstallations', {
+      workspaceId: args.workspaceId,
+      provider: 'github',
+      installationId: args.installationId,
+      accountLogin: args.accountLogin,
+      accountType: args.accountType,
+      repositorySelection: args.repositorySelection,
+      installedByUserId: args.installedByUserId,
+      installedAt: args.installedAt,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return await ctx.db.get(recordId);
+  },
+});
+
+export const listGitHubInstallations = query({
+  args: {
+    workspaceId: v.id('workspaces'),
+  },
+  handler: async (ctx: GenericQueryCtx<AnyDataModel>, args) =>
+    (await ctx.db.query('githubInstallations').collect()).filter(
+      (record) => String(record.workspaceId) === String(args.workspaceId),
+    ),
+});
+
+export const replaceGitHubInstallationRepositories = mutation({
+  args: {
+    installationRecordId: v.id('githubInstallations'),
+    repositories: v.array(
+      v.object({
+        fullName: v.string(),
+        owner: v.string(),
+        name: v.string(),
+        defaultBranch: v.string(),
+        private: v.boolean(),
+        archived: v.boolean(),
+        pushedAt: v.optional(v.string()),
+      }),
+    ),
+  },
+  handler: async (ctx: GenericMutationCtx<AnyDataModel>, args) => {
+    const installation = await ctx.db.get(args.installationRecordId);
+    if (!installation) {
+      throw new Error('GitHub installation record not found.');
+    }
+
+    const existing = (await ctx.db.query('githubRepositories').collect()).filter(
+      (record) =>
+        String(record.installationId) === String(args.installationRecordId),
+    );
+    await Promise.all(existing.map((record) => ctx.db.delete(record._id)));
+
+    const updatedAt = new Date().toISOString();
+    const insertedIds = await Promise.all(
+      args.repositories.map((repository) =>
+        ctx.db.insert('githubRepositories', {
+          installationId: args.installationRecordId,
+          workspaceId: installation.workspaceId,
+          fullName: repository.fullName,
+          owner: repository.owner,
+          name: repository.name,
+          defaultBranch: repository.defaultBranch,
+          private: repository.private,
+          archived: repository.archived,
+          pushedAt: repository.pushedAt,
+          updatedAt,
+        }),
+      ),
+    );
+    await ctx.db.patch(args.installationRecordId, {
+      updatedAt,
+    });
+    return await Promise.all(insertedIds.map((id) => ctx.db.get(id)));
+  },
+});
+
+export const recordNormalizedWebhookDelivery = mutation({
+  args: {
+    provider: v.literal('github'),
+    workspaceId: v.optional(v.id('workspaces')),
+    projectId: v.optional(v.id('projects')),
+    deliveryId: v.string(),
+    event: v.string(),
+    repository: v.optional(v.string()),
+    ref: v.optional(v.string()),
+    compareBaseSha: v.optional(v.string()),
+    compareHeadSha: v.optional(v.string()),
+    receivedAt: v.string(),
+    status: v.union(
+      v.literal('received'),
+      v.literal('queued'),
+      v.literal('processed'),
+      v.literal('duplicate'),
+      v.literal('failed'),
+    ),
+    signatureStatus: v.union(
+      v.literal('skipped'),
+      v.literal('verified'),
+      v.literal('invalid'),
+    ),
+    jobIds: v.array(v.string()),
+    note: v.optional(v.string()),
+  },
+  handler: async (ctx: GenericMutationCtx<AnyDataModel>, args) => {
+    const existing =
+      (await ctx.db.query('normalizedWebhookDeliveries').collect()).find(
+        (record) =>
+          record.provider === args.provider &&
+          record.deliveryId === args.deliveryId,
+      ) ?? null;
+
+    if (existing) {
+      await ctx.db.patch(existing._id, args);
+      return await ctx.db.get(existing._id);
+    }
+
+    const recordId = await ctx.db.insert('normalizedWebhookDeliveries', args);
+    return await ctx.db.get(recordId);
+  },
+});
+
+export const webhookDeliveryByProviderAndDeliveryId = query({
+  args: {
+    provider: v.literal('github'),
+    deliveryId: v.string(),
+  },
+  handler: async (ctx: GenericQueryCtx<AnyDataModel>, args) =>
+    (await ctx.db.query('normalizedWebhookDeliveries').collect()).find(
+      (record) =>
+        record.provider === args.provider &&
+        record.deliveryId === args.deliveryId,
+    ) ?? null,
+});
+
+export const enqueueJobRecord = mutation({
+  args: {
+    kind: v.union(
+      v.literal('sync-project'),
+      v.literal('generate-draft'),
+      v.literal('publish-draft'),
+      v.literal('deliver-channel'),
+      v.literal('backfill-project'),
+      v.literal('stripe-reconcile'),
+    ),
+    source: v.union(v.literal('webhook'), v.literal('manual')),
+    workspaceId: v.optional(v.id('workspaces')),
+    projectId: v.optional(v.id('projects')),
+    deliveryId: v.optional(v.string()),
+    maxAttempts: v.optional(v.number()),
+    nextRunAt: v.optional(v.string()),
+    summary: v.string(),
+  },
+  handler: async (ctx: GenericMutationCtx<AnyDataModel>, args) => {
+    const recordId = await ctx.db.insert('jobs', {
+      kind: args.kind,
+      status: 'queued',
+      source: args.source,
+      workspaceId: args.workspaceId,
+      projectId: args.projectId,
+      deliveryId: args.deliveryId,
+      attemptCount: 0,
+      maxAttempts: args.maxAttempts ?? 5,
+      nextRunAt: args.nextRunAt ?? new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+      summary: args.summary,
+    });
+    return await ctx.db.get(recordId);
+  },
+});
+
+export const claimJobs = mutation({
+  args: {
+    workerId: v.string(),
+    now: v.optional(v.string()),
+    leaseExpiresAt: v.string(),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx: GenericMutationCtx<AnyDataModel>, args) => {
+    const now = args.now ?? new Date().toISOString();
+    const limit = Math.max(1, Math.min(args.limit ?? 5, 25));
+    const queued = (await ctx.db.query('jobs').collect()).filter(
+      (job) => job.status === 'queued',
+    );
+    const claimable = queued
+      .filter(
+        (job) =>
+          !job.nextRunAt || job.nextRunAt <= now,
+      )
+      .slice(0, limit);
+
+    const claimedIds = await Promise.all(
+      claimable.map(async (job) => {
+        const nextAttempts = (job.attemptCount ?? 0) + 1;
+        await ctx.db.patch(job._id, {
+          status: 'running',
+          startedAt: now,
+          claimToken: `${args.workerId}:${String(job._id)}:${now}`,
+          leaseExpiresAt: args.leaseExpiresAt,
+          attemptCount: nextAttempts,
+        });
+        await ctx.db.insert('jobAttempts', {
+          jobId: job._id,
+          workerId: args.workerId,
+          status: 'started',
+          startedAt: now,
+        });
+        return job._id;
+      }),
+    );
+
+    return await Promise.all(claimedIds.map((id) => ctx.db.get(id)));
+  },
+});
+
+export const heartbeatJob = mutation({
+  args: {
+    jobId: v.id('jobs'),
+    leaseExpiresAt: v.string(),
+  },
+  handler: async (ctx: GenericMutationCtx<AnyDataModel>, args) => {
+    const job = await ctx.db.get(args.jobId);
+    if (!job) {
+      return null;
+    }
+
+    await ctx.db.patch(args.jobId, {
+      leaseExpiresAt: args.leaseExpiresAt,
+    });
+    return await ctx.db.get(args.jobId);
+  },
+});
+
+export const completeJob = mutation({
+  args: {
+    jobId: v.id('jobs'),
+    summary: v.string(),
+    completedAt: v.optional(v.string()),
+  },
+  handler: async (ctx: GenericMutationCtx<AnyDataModel>, args) => {
+    const completedAt = args.completedAt ?? new Date().toISOString();
+    await ctx.db.patch(args.jobId, {
+      status: 'completed',
+      completedAt,
+      summary: args.summary,
+      error: undefined,
+      claimToken: undefined,
+      leaseExpiresAt: undefined,
+    });
+    const attempts = (await ctx.db.query('jobAttempts').collect()).filter(
+      (attempt) => String(attempt.jobId) === String(args.jobId),
+    );
+    const openAttempt = attempts.find((attempt) => attempt.status === 'started');
+    if (openAttempt) {
+      await ctx.db.patch(openAttempt._id, {
+        status: 'completed',
+        completedAt,
+      });
+    }
+    return await ctx.db.get(args.jobId);
+  },
+});
+
+export const failJob = mutation({
+  args: {
+    jobId: v.id('jobs'),
+    error: v.string(),
+    retryAt: v.optional(v.string()),
+    completedAt: v.optional(v.string()),
+  },
+  handler: async (ctx: GenericMutationCtx<AnyDataModel>, args) => {
+    const completedAt = args.completedAt ?? new Date().toISOString();
+    const job = await ctx.db.get(args.jobId);
+    if (!job) {
+      return null;
+    }
+
+    const nextStatus = args.retryAt ? 'queued' : 'failed';
+    await ctx.db.patch(args.jobId, {
+      status: nextStatus,
+      completedAt: nextStatus === 'failed' ? completedAt : undefined,
+      error: args.error,
+      nextRunAt: args.retryAt,
+      claimToken: undefined,
+      leaseExpiresAt: undefined,
+    });
+    const attempts = (await ctx.db.query('jobAttempts').collect()).filter(
+      (attempt) => String(attempt.jobId) === String(args.jobId),
+    );
+    const openAttempt = attempts.find((attempt) => attempt.status === 'started');
+    if (openAttempt) {
+      await ctx.db.patch(openAttempt._id, {
+        status: 'failed',
+        completedAt,
+        error: args.error,
+      });
+    }
+    return await ctx.db.get(args.jobId);
+  },
+});
+
+export const upsertBillingCustomerRecord = mutation({
+  args: {
+    workspaceId: v.id('workspaces'),
+    customerId: v.string(),
+    email: v.optional(v.string()),
+  },
+  handler: async (ctx: GenericMutationCtx<AnyDataModel>, args) => {
+    const now = new Date().toISOString();
+    const existing =
+      (await ctx.db.query('billingCustomers').collect()).find(
+        (record) => record.customerId === args.customerId,
+      ) ?? null;
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        workspaceId: args.workspaceId,
+        email: args.email,
+        updatedAt: now,
+      });
+      return await ctx.db.get(existing._id);
+    }
+
+    const recordId = await ctx.db.insert('billingCustomers', {
+      workspaceId: args.workspaceId,
+      provider: 'stripe',
+      customerId: args.customerId,
+      email: args.email,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return await ctx.db.get(recordId);
+  },
+});
+
+export const upsertBillingSubscriptionRecord = mutation({
+  args: {
+    workspaceId: v.id('workspaces'),
+    customerId: v.id('billingCustomers'),
+    subscriptionId: v.string(),
+    status: v.union(
+      v.literal('trialing'),
+      v.literal('active'),
+      v.literal('past_due'),
+      v.literal('canceled'),
+      v.literal('incomplete'),
+      v.literal('incomplete_expired'),
+      v.literal('unpaid'),
+    ),
+    plan: v.union(
+      v.literal('starter'),
+      v.literal('growth'),
+      v.literal('enterprise'),
+    ),
+    priceId: v.string(),
+    currentPeriodStart: v.optional(v.string()),
+    currentPeriodEnd: v.optional(v.string()),
+    cancelAt: v.optional(v.string()),
+    canceledAt: v.optional(v.string()),
+  },
+  handler: async (ctx: GenericMutationCtx<AnyDataModel>, args) => {
+    const now = new Date().toISOString();
+    const existing =
+      (await ctx.db.query('billingSubscriptions').collect()).find(
+        (record) => record.subscriptionId === args.subscriptionId,
+      ) ?? null;
+
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        workspaceId: args.workspaceId,
+        customerId: args.customerId,
+        status: args.status,
+        plan: args.plan,
+        priceId: args.priceId,
+        currentPeriodStart: args.currentPeriodStart,
+        currentPeriodEnd: args.currentPeriodEnd,
+        cancelAt: args.cancelAt,
+        canceledAt: args.canceledAt,
+        updatedAt: now,
+      });
+      return await ctx.db.get(existing._id);
+    }
+
+    const recordId = await ctx.db.insert('billingSubscriptions', {
+      workspaceId: args.workspaceId,
+      customerId: args.customerId,
+      provider: 'stripe',
+      subscriptionId: args.subscriptionId,
+      status: args.status,
+      plan: args.plan,
+      priceId: args.priceId,
+      currentPeriodStart: args.currentPeriodStart,
+      currentPeriodEnd: args.currentPeriodEnd,
+      cancelAt: args.cancelAt,
+      canceledAt: args.canceledAt,
+      updatedAt: now,
+    });
+    return await ctx.db.get(recordId);
+  },
+});
+
+export const recordBillingEvent = mutation({
+  args: {
+    workspaceId: v.optional(v.id('workspaces')),
+    externalEventId: v.string(),
+    kind: v.union(
+      v.literal('checkout_completed'),
+      v.literal('customer_updated'),
+      v.literal('subscription_created'),
+      v.literal('subscription_updated'),
+      v.literal('subscription_deleted'),
+      v.literal('invoice_paid'),
+      v.literal('invoice_payment_failed'),
+    ),
+    status: v.union(
+      v.literal('received'),
+      v.literal('processed'),
+      v.literal('failed'),
+      v.literal('duplicate'),
+    ),
+    occurredAt: v.string(),
+    processedAt: v.optional(v.string()),
+    error: v.optional(v.string()),
+  },
+  handler: async (ctx: GenericMutationCtx<AnyDataModel>, args) => {
+    const existing =
+      (await ctx.db.query('billingEvents').collect()).find(
+        (record) => record.externalEventId === args.externalEventId,
+      ) ?? null;
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        workspaceId: args.workspaceId,
+        kind: args.kind,
+        status: args.status,
+        occurredAt: args.occurredAt,
+        processedAt: args.processedAt,
+        error: args.error,
+      });
+      return await ctx.db.get(existing._id);
+    }
+
+    const eventId = await ctx.db.insert('billingEvents', {
+      workspaceId: args.workspaceId,
+      provider: 'stripe',
+      externalEventId: args.externalEventId,
+      kind: args.kind,
+      status: args.status,
+      occurredAt: args.occurredAt,
+      processedAt: args.processedAt,
+      error: args.error,
+    });
+    return await ctx.db.get(eventId);
+  },
+});
+
+export const upsertPublicArtifact = mutation({
+  args: {
+    workspaceId: v.id('workspaces'),
+    projectId: v.id('projects'),
+    kind: v.union(
+      v.literal('hosted-page'),
+      v.literal('feed-json'),
+      v.literal('widget-json'),
+      v.literal('widget-script'),
+    ),
+    path: v.string(),
+    contentType: v.string(),
+    etag: v.optional(v.string()),
+    publishedAt: v.string(),
+    updatedAt: v.optional(v.string()),
+    host: v.optional(v.string()),
+    customDomain: v.optional(v.string()),
+    domainStatus: v.optional(
+      v.union(
+        v.literal('not-configured'),
+        v.literal('pending-verification'),
+        v.literal('verified'),
+        v.literal('attention'),
+      ),
+    ),
+  },
+  handler: async (ctx: GenericMutationCtx<AnyDataModel>, args) => {
+    const existing =
+      (await ctx.db.query('publicArtifacts').collect()).find(
+        (record) =>
+          String(record.projectId) === String(args.projectId) &&
+          record.kind === args.kind,
+      ) ?? null;
+    const payload = {
+      workspaceId: args.workspaceId,
+      projectId: args.projectId,
+      kind: args.kind,
+      path: args.path,
+      contentType: args.contentType,
+      etag: args.etag,
+      publishedAt: args.publishedAt,
+      updatedAt: args.updatedAt ?? args.publishedAt,
+      host: args.host,
+      customDomain: args.customDomain,
+      domainStatus: args.domainStatus,
+    };
+
+    if (existing) {
+      await ctx.db.patch(existing._id, payload);
+      return await ctx.db.get(existing._id);
+    }
+
+    const recordId = await ctx.db.insert('publicArtifacts', payload);
+    return await ctx.db.get(recordId);
+  },
+});
+
+export const publicArtifactByPath = query({
+  args: {
+    workspaceId: v.id('workspaces'),
+    projectId: v.id('projects'),
+    kind: v.union(
+      v.literal('hosted-page'),
+      v.literal('feed-json'),
+      v.literal('widget-json'),
+      v.literal('widget-script'),
+    ),
+  },
+  handler: async (ctx: GenericQueryCtx<AnyDataModel>, args) =>
+    (await ctx.db.query('publicArtifacts').collect()).find(
+      (record) =>
+        String(record.projectId) === String(args.projectId) &&
+        record.kind === args.kind,
+    ) ?? null,
+});
+
+export const publicArtifactByHost = query({
+  args: {
+    host: v.string(),
+  },
+  handler: async (ctx: GenericQueryCtx<AnyDataModel>, args) =>
+    (await ctx.db.query('publicArtifacts').collect()).find(
+      (record) => record.host === args.host,
+    ) ?? null,
+});
+
 async function mutateState(
   ctx: CloudWriteCtx,
   scope: {
