@@ -1,5 +1,6 @@
 import { runQueuedJobs } from './cloud-store';
 import {
+  fetchGitHubBranchHeadSha,
   fetchGitHubComparedCommits,
   fetchGitHubRepoCommits,
 } from './server-github';
@@ -25,12 +26,36 @@ export async function runAutomationJobsWithConfig(
     (job) => job.kind === 'sync-project' && job.status === 'queued',
   );
 
-  if (
-    !hasQueuedSync ||
-    state.project.repository.provider !== 'github' ||
-    !options.githubToken
-  ) {
+  if (!hasQueuedSync) {
     return runQueuedJobs(state, options.at);
+  }
+
+  const refreshedState = await refreshCloudStateFromGitHub(
+    state,
+    config,
+    options,
+  );
+
+  const repository = {
+    owner: refreshedState.project.repository.owner,
+    name: refreshedState.project.repository.name,
+    branch: refreshedState.project.repository.branch,
+  };
+  void repository;
+  return runQueuedJobs(refreshedState, options.at);
+}
+
+export async function refreshCloudStateFromGitHub(
+  state: CloudState,
+  config: DiscoConfig,
+  options: {
+    githubToken?: string;
+    fetchImpl?: typeof fetch;
+    now?: Date;
+  } = {},
+) {
+  if (state.project.repository.provider !== 'github' || !options.githubToken) {
+    return state;
   }
 
   const repository = {
@@ -54,10 +79,15 @@ export async function runAutomationJobsWithConfig(
       ),
   );
   const compareRange = coalesceCompareRange(pendingSyncDeliveries);
-  const commits = compareRange
+  const recoveredRange =
+    compareRange === undefined
+      ? await recoverGitHubCompareRange(repository, state, options)
+      : undefined;
+  const effectiveRange = compareRange ?? recoveredRange;
+  const commits = effectiveRange
     ? await fetchGitHubComparedCommits(repository, {
-        baseSha: compareRange.baseSha,
-        headSha: compareRange.headSha,
+        baseSha: effectiveRange.baseSha,
+        headSha: effectiveRange.headSha,
         token: options.githubToken,
         fetchImpl: options.fetchImpl,
       })
@@ -74,6 +104,10 @@ export async function runAutomationJobsWithConfig(
   );
   const entries = bundleCommits(visibleCommits, config);
   const generatedAt = (options.now ?? new Date()).toISOString();
+  const syncedHeadSha =
+    effectiveRange?.headSha ??
+    commits[0]?.hash ??
+    state.metadata.lastGitHubSyncHeadSha;
   const nextFeed: DiscoFeed = {
     project: {
       ...state.feed.project,
@@ -93,13 +127,17 @@ export async function runAutomationJobsWithConfig(
     entries,
   };
 
-  return runQueuedJobs(
-    {
-      ...state,
-      feed: nextFeed,
+  return {
+    ...state,
+    feed: nextFeed,
+    metadata: {
+      ...state.metadata,
+      lastPublishAt:
+        state.metadata.lastPublishAt ?? nextFeed.project.publishedAt,
+      lastGitHubSyncAt: generatedAt,
+      lastGitHubSyncHeadSha: syncedHeadSha,
     },
-    options.at,
-  );
+  } satisfies CloudState;
 }
 
 function getCollectionMaxCount(config: DiscoConfig) {
@@ -132,5 +170,38 @@ function coalesceCompareRange(
   return {
     baseSha: earliestDelivery.compareBaseSha,
     headSha: latestDelivery.compareHeadSha,
+  };
+}
+
+async function recoverGitHubCompareRange(
+  repository: {
+    owner: string;
+    name: string;
+    branch: string;
+  },
+  state: CloudState,
+  options: {
+    githubToken?: string;
+    fetchImpl?: typeof fetch;
+  },
+) {
+  if (!state.metadata.lastGitHubSyncHeadSha || !options.githubToken) {
+    return undefined;
+  }
+
+  const latestHeadSha = await fetchGitHubBranchHeadSha(repository, {
+    token: options.githubToken,
+    fetchImpl: options.fetchImpl,
+  });
+  if (
+    !latestHeadSha ||
+    latestHeadSha === state.metadata.lastGitHubSyncHeadSha
+  ) {
+    return undefined;
+  }
+
+  return {
+    baseSha: state.metadata.lastGitHubSyncHeadSha,
+    headSha: latestHeadSha,
   };
 }

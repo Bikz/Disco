@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { createCloudProject } from './cloud';
-import { runAutomationJobsWithConfig } from './cloud-automation';
+import {
+  refreshCloudStateFromGitHub,
+  runAutomationJobsWithConfig,
+} from './cloud-automation';
 import {
   queueGitHubWebhookDelivery,
   seedCloudStateFromFeed,
@@ -230,5 +233,120 @@ describe('cloud-automation', () => {
       false,
     );
     assert.equal(nextState.feed.entries[0]?.sources[0]?.hash, 'head456');
+  });
+
+  test('recovers missed GitHub events by comparing from the last synced head sha', async () => {
+    const config = mergeConfig({
+      productName: 'Acme',
+      repoPath: '../acme',
+      repo: {
+        provider: 'github',
+      },
+      deploy: {
+        provider: 'none',
+        mode: 'git-only',
+      },
+    });
+    const feed = {
+      project: {
+        name: 'Acme',
+        slug: 'acme',
+        targetRepo: '../acme',
+        generatedAt: '2026-03-08T15:30:00.000Z',
+        publishedAt: '2026-03-08T16:00:00.000Z',
+        sourceOfTruth: 'git' as const,
+        reviewMode: 'app-writeback' as const,
+      },
+      overview: {
+        entries: 1,
+        commitsConsidered: 1,
+        customerVisibleCommits: 1,
+        shippingIntensity: 'quiet' as const,
+        mode: 'deploy' as const,
+        shippedAccuracy: 'git-inferred' as const,
+      },
+      entries: bundleCommits(commits, config),
+    };
+
+    const state = {
+      ...seedCloudStateFromFeed(
+        feed,
+        createCloudProject(feed, undefined, config),
+      ),
+      project: {
+        ...createCloudProject(feed, undefined, config),
+        repository: {
+          ...createCloudProject(feed, undefined, config).repository,
+          provider: 'github' as const,
+          owner: 'acme',
+          name: 'platform',
+          branch: 'main',
+        },
+      },
+      metadata: {
+        stateVersion: 1 as const,
+        lastPublishAt: feed.project.publishedAt,
+        lastGitHubSyncAt: '2026-03-08T16:00:00.000Z',
+        lastGitHubSyncHeadSha: 'head456',
+      },
+    };
+
+    const fetchCalls: string[] = [];
+    const nextState = await refreshCloudStateFromGitHub(state, config, {
+      githubToken: 'github-token',
+      now: new Date('2026-03-08T21:00:00.000Z'),
+      fetchImpl: (async (input) => {
+        const url = String(input);
+        fetchCalls.push(url);
+
+        if (url.includes('/commits?sha=main&per_page=1')) {
+          return new Response(JSON.stringify([{ sha: 'head789' }]), {
+            status: 200,
+          });
+        }
+
+        if (url.includes('/compare/head456...head789')) {
+          return new Response(
+            JSON.stringify({
+              commits: [{ sha: 'head789' }],
+            }),
+            { status: 200 },
+          );
+        }
+
+        return new Response(
+          JSON.stringify({
+            sha: 'head789',
+            commit: {
+              author: {
+                name: 'Bikram',
+                date: '2026-03-08T20:59:00.000Z',
+              },
+              message: 'feat: recover missed webhook sync',
+            },
+            author: {
+              login: 'bikram',
+            },
+            files: [
+              {
+                filename: 'src/core/cloud-automation.ts',
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }) as typeof fetch,
+    });
+
+    assert.equal(
+      fetchCalls.some((url) => url.includes('/commits?sha=main&per_page=1')),
+      true,
+    );
+    assert.equal(
+      fetchCalls.some((url) => url.includes('/compare/head456...head789')),
+      true,
+    );
+    assert.equal(nextState.feed.entries[0]?.sources[0]?.hash, 'head789');
+    assert.equal(nextState.metadata.lastGitHubSyncHeadSha, 'head789');
   });
 });

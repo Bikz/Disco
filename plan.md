@@ -51,6 +51,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - post-install GitHub repository discovery with branch sync
 - installation-token-backed GitHub server auth for discovery, sync, and writeback
 - compare-range aware webhook sync from GitHub push boundaries
+- missed-event recovery via stored GitHub sync head cursor
 
 ### Missing or not production-ready
 
@@ -58,15 +59,15 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - project scoping beyond a singleton state bridge
 - GitHub App webhook-backed automation
 - webhook ingress and idempotent jobs
-- missed-event recovery and deeper historical backfill ingestion
+- deeper historical backfill ingestion beyond the sync cursor
 - billing and operational hardening
 
 ## Prioritization
 
 ### Current phase
 
-GitHub App missed-event recovery and deeper historical ingestion are now the
-highest-ROI ship blockers.
+Deeper historical backfill ingestion beyond the sync cursor is now the
+highest-ROI ship blocker.
 
 Reason:
 
@@ -74,8 +75,8 @@ Reason:
 - The next blocked North Star journey is automated hosted sync: users can now
   complete a callback-safe install, discover repositories, use
   installation-scoped server auth, hydrate onboarding from installation
-  webhooks, and sync from webhook compare ranges, but missed-event recovery and
-  deeper history backfills are still incomplete.
+  webhooks, sync from webhook compare ranges, and recover from missed events via
+  a stored sync cursor, but deeper history backfills are still incomplete.
 - Closing that gap unlocks a real GitHub-native onboarding loop instead of a
   partially simulated install state.
 
@@ -142,7 +143,8 @@ Give Disco Cloud a real hosted identity and installation flow so teams can sign 
 - [x] Installation-token-backed GitHub server auth
 - [x] GitHub installation webhooks update onboarding state and gate push syncs by connected repo
 - [x] Compare-range aware GitHub webhook sync
-- [ ] Missed-event recovery and backfill ingestion depth
+- [x] Missed-event recovery via GitHub sync cursor
+- [ ] Deeper backfill ingestion depth
 - [ ] PR-mode GitHub writeback and conflict handling
 
 ## Next Phase
@@ -177,6 +179,7 @@ Replace seeded viewer state with authenticated hosted users and a real GitHub Ap
 - [x] webhook ingress contract
 - [x] job queue and idempotency model
 - [x] compare-range sync now prefers webhook `before`/`after` boundaries over blind recent-commit windows
+- [x] manual and automated GitHub sync now recover from the last successful synced head sha
 - [x] background automation for draft generation and publish flows
 - [x] API-backed GitHub commit ingestion
 - [x] GitHub commit-mode writeback for approved publishes
@@ -184,4 +187,5 @@ Replace seeded viewer state with authenticated hosted users and a real GitHub Ap
 - [x] real install callback and repo discovery flow
 - [x] GitHub installation tokens for per-install sync and writeback
 - [x] compare-range aware GitHub sync with install-scoped auth
-- [ ] missed-event recovery and deeper history backfill
+- [x] missed-event recovery via stored sync head
+- [ ] deeper history backfill

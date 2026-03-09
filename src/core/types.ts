@@ -708,6 +708,8 @@ export interface CloudProject {
 
 export interface CloudStateMetadata {
   lastPublishAt?: string;
+  lastGitHubSyncAt?: string;
+  lastGitHubSyncHeadSha?: string;
   stateVersion: 1;
 }
 

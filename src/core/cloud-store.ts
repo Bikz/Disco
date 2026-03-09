@@ -1374,6 +1374,8 @@ export function seedCloudStateFromFeed(
     metadata: {
       stateVersion: 1,
       lastPublishAt: feed.project.publishedAt,
+      lastGitHubSyncAt: undefined,
+      lastGitHubSyncHeadSha: undefined,
     },
   };
 }
@@ -1403,6 +1405,8 @@ export function syncCloudState(
       ...state.metadata,
       lastPublishAt:
         state.metadata.lastPublishAt ?? nextFeed.project.publishedAt,
+      lastGitHubSyncAt: state.metadata.lastGitHubSyncAt,
+      lastGitHubSyncHeadSha: state.metadata.lastGitHubSyncHeadSha,
     },
   };
 }

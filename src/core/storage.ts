@@ -119,6 +119,8 @@ function normalizeCloudState(
         state.metadata?.lastPublishAt ??
         state.feed?.project.publishedAt ??
         seedFeed.project.publishedAt,
+      lastGitHubSyncAt: state.metadata?.lastGitHubSyncAt,
+      lastGitHubSyncHeadSha: state.metadata?.lastGitHubSyncHeadSha,
     },
   };
 }

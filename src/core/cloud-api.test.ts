@@ -1030,6 +1030,83 @@ describe('cloud api', () => {
     }
   });
 
+  test('uses GitHub refresh recovery when manually syncing a connected project', async () => {
+    const harness = await createApiHarness();
+    const originalFetch = globalThis.fetch;
+    const originalGitHubToken = process.env.DISCO_GITHUB_TOKEN;
+    process.env.DISCO_GITHUB_TOKEN = 'github-token';
+    globalThis.fetch = (async (input, init) => {
+      const url = String(input);
+      if (url.includes('/commits?sha=main&since=')) {
+        return new Response(JSON.stringify([{ sha: 'seed999' }]), {
+          status: 200,
+        });
+      }
+
+      if (url.endsWith('/commits/seed999')) {
+        return new Response(
+          JSON.stringify({
+            sha: 'seed999',
+            commit: {
+              author: {
+                name: 'Bikram',
+                date: '2026-03-08T22:00:00.000Z',
+              },
+              message: 'feat: recover hosted sync manually',
+            },
+            author: {
+              login: 'bikram',
+            },
+            files: [
+              {
+                filename: 'src/core/cloud-api.ts',
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+
+      return originalFetch(input, init);
+    }) as typeof fetch;
+
+    try {
+      await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/projects/${harness.state.project.id}/repository`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            provider: 'github',
+            owner: 'acme',
+            name: 'platform',
+            branch: 'main',
+          }),
+        },
+      );
+
+      const synced = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/projects/sync`,
+        {
+          method: 'POST',
+        },
+      );
+
+      assert.equal(synced.feed.entries[0]?.sources[0]?.hash, 'seed999');
+      assert.equal(synced.feed.entries[0]?.title.length > 0, true);
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalGitHubToken === undefined) {
+        delete process.env.DISCO_GITHUB_TOKEN;
+      } else {
+        process.env.DISCO_GITHUB_TOKEN = originalGitHubToken;
+      }
+      await closeServer(harness.server);
+    }
+  });
+
   test('enforces role-based permissions for protected control-plane actions', async () => {
     const harness = await createApiHarness({ role: 'viewer' });
 

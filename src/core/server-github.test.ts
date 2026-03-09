@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import {
+  fetchGitHubBranchHeadSha,
   fetchGitHubComparedCommits,
   fetchGitHubRepoCommits,
 } from './server-github';
@@ -133,5 +134,36 @@ describe('server-github', () => {
     assert.equal(commits[0]?.hash, 'head456');
     assert.equal(commits[0]?.subject, 'fix: ship compare-range sync');
     assert.deepEqual(commits[0]?.files, ['src/core/server-github.ts']);
+  });
+
+  test('loads the latest branch head sha without fetching commit details', async () => {
+    const fetchCalls: string[] = [];
+    const fetchImpl: typeof fetch = (async (input) => {
+      const url = String(input);
+      fetchCalls.push(url);
+      return new Response(
+        JSON.stringify([
+          {
+            sha: 'head789',
+          },
+        ]),
+        { status: 200 },
+      );
+    }) as typeof fetch;
+
+    const headSha = await fetchGitHubBranchHeadSha(
+      {
+        owner: 'acme',
+        name: 'platform',
+        branch: 'main',
+      },
+      {
+        token: 'github-token',
+        fetchImpl,
+      },
+    );
+
+    assert.equal(fetchCalls.length, 1);
+    assert.equal(headSha, 'head789');
   });
 });

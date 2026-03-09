@@ -6,7 +6,10 @@ import {
 } from 'node:http';
 import { assertCanPerform } from './authorization';
 import { publishToChannel } from './channel-publishers';
-import { runAutomationJobsWithConfig } from './cloud-automation';
+import {
+  refreshCloudStateFromGitHub,
+  runAutomationJobsWithConfig,
+} from './cloud-automation';
 import { publishApprovedDraft } from './cloud-publish';
 import {
   addDraftChangeRequest,
@@ -247,7 +250,14 @@ export function createDiscoCloudApiServer(
         state,
         'project.sync',
         async () => {
-          state = syncCloudState(state, options.seedFeed);
+          const githubToken = await resolveGitHubServerAccessToken({
+            installationId: state.project.githubApp.installationId,
+          });
+          state = githubToken
+            ? await refreshCloudStateFromGitHub(state, options.config, {
+                githubToken,
+              })
+            : syncCloudState(state, options.seedFeed);
           await persistState(state);
           return createCloudSnapshot(state);
         },

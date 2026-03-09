@@ -37,6 +37,8 @@ export function createCloudState(
     metadata: {
       stateVersion: 1,
       lastPublishAt: feed.project.publishedAt,
+      lastGitHubSyncAt: undefined,
+      lastGitHubSyncHeadSha: undefined,
     },
   };
 }

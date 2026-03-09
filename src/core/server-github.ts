@@ -103,6 +103,26 @@ export async function fetchGitHubComparedCommits(
   );
 }
 
+export async function fetchGitHubBranchHeadSha(
+  repository: GitHubRepositoryLocator,
+  options: {
+    token: string;
+    fetchImpl?: typeof fetch;
+  },
+) {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const commitList = await requestGitHub<Array<GitHubCommitListItem>>(
+    buildGitHubUrl(
+      repository,
+      `/commits?sha=${encodeURIComponent(repository.branch)}&per_page=1`,
+    ),
+    options.token,
+    fetchImpl,
+  );
+
+  return commitList[0]?.sha;
+}
+
 function buildGitHubUrl(repository: GitHubRepositoryLocator, pathname: string) {
   return `https://api.github.com/repos/${repository.owner}/${repository.name}${pathname}`;
 }
