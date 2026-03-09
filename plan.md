@@ -64,16 +64,17 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 
 ### Current phase
 
-GitHub App webhook-backed automation and shipped-boundary depth are now the
-highest-ROI ship blockers.
+GitHub App webhook-backed automation depth and compare-range ingestion are now
+the highest-ROI ship blockers.
 
 Reason:
 
 - Disco now has a real session shell for sign-in, attributable review and publish actions, GitHub onboarding, webhook automation, API-backed sync, and hosted-safe commit-mode writeback.
 - The next blocked North Star journey is automated hosted sync: users can now
-  complete a callback-safe install, discover repositories, and use
-  installation-scoped server auth, but GitHub webhook automation and compare
-  range depth are still incomplete.
+  complete a callback-safe install, discover repositories, use
+  installation-scoped server auth, and hydrate onboarding from installation
+  webhooks, but compare-range depth and full missed-event recovery are still
+  incomplete.
 - Closing that gap unlocks a real GitHub-native onboarding loop instead of a
   partially simulated install state.
 
@@ -138,6 +139,7 @@ Give Disco Cloud a real hosted identity and installation flow so teams can sign 
 - [x] Callback-safe GitHub App install preparation and completion flow
 - [x] Post-install GitHub repository discovery with default-branch sync
 - [x] Installation-token-backed GitHub server auth
+- [x] GitHub installation webhooks update onboarding state and gate push syncs by connected repo
 - [ ] GitHub webhook-backed sync
 - [ ] Compare-range and backfill ingestion depth
 - [ ] PR-mode GitHub writeback and conflict handling
@@ -170,6 +172,7 @@ Replace seeded viewer state with authenticated hosted users and a real GitHub Ap
 - [x] GitHub install sessions now persist callback state, install timing, and install errors
 - [x] repository provider changes now reset GitHub onboarding to sane defaults
 - [x] repository discovery can now hydrate selected repositories and default branch from GitHub
+- [x] installation webhooks now hydrate onboarding state and keep unrelated push events out of the sync queue
 - [x] webhook ingress contract
 - [x] job queue and idempotency model
 - [x] background automation for draft generation and publish flows
@@ -178,4 +181,4 @@ Replace seeded viewer state with authenticated hosted users and a real GitHub Ap
 - [x] hosted session shell and attributed sessions
 - [x] real install callback and repo discovery flow
 - [x] GitHub installation tokens for per-install sync and writeback
-- [ ] GitHub webhook-backed sync with install-scoped auth
+- [ ] compare-range aware GitHub sync with install-scoped auth

@@ -156,13 +156,27 @@ export function createDiscoCloudApiServer(
       const duplicate = state.webhookDeliveries.some(
         (delivery) => delivery.deliveryId === deliveryId,
       );
+      const event = resolveGitHubEvent(request, payload);
+      const repository = resolveGitHubRepository(payload);
+      if (!duplicate) {
+        state = applyGitHubWebhookStateUpdate(state, event, payload, now());
+      }
+      const shouldQueueJobs = shouldQueueGitHubWebhookJobs(
+        state,
+        event,
+        repository,
+      );
       state = queueGitHubWebhookDelivery(state, {
         deliveryId,
-        event: resolveGitHubEvent(request, payload),
-        repository: resolveGitHubRepository(payload),
+        event,
+        repository,
         ref: typeof payload.ref === 'string' ? payload.ref : undefined,
         signatureStatus,
         receivedAt: now(),
+        queueJobs: shouldQueueJobs,
+        note: shouldQueueJobs
+          ? undefined
+          : buildGitHubWebhookDeliveryNote(state, event, repository),
       });
       await persistState(state);
       const delivery = state.webhookDeliveries.find(
@@ -1155,6 +1169,156 @@ function resolveGitHubRepository(payload: Record<string, unknown>) {
 
   return typeof payload.repository === 'string'
     ? payload.repository
+    : undefined;
+}
+
+function applyGitHubWebhookStateUpdate(
+  state: CloudState,
+  event: string,
+  payload: Record<string, unknown>,
+  receivedAt: string,
+) {
+  if (
+    state.project.repository.provider !== 'github' ||
+    (event !== 'installation' && event !== 'installation_repositories')
+  ) {
+    return state;
+  }
+
+  const installation = isRecord(payload.installation)
+    ? payload.installation
+    : undefined;
+  const account =
+    installation && isRecord(installation.account)
+      ? installation.account
+      : undefined;
+  const accountType = normalizeGitHubAccountType(account?.type);
+  const repositorySelection =
+    installation?.repository_selection === 'all' ? 'all' : 'selected';
+  const action =
+    typeof payload.action === 'string' ? payload.action : undefined;
+  const installationId =
+    typeof installation?.id === 'number'
+      ? String(installation.id)
+      : typeof installation?.id === 'string'
+        ? installation.id
+        : undefined;
+
+  if (event === 'installation' && action === 'deleted') {
+    return updateGitHubAppOnboarding(state, {
+      status: 'ready-to-install',
+      installationId: '',
+      selectedRepositories: [],
+      webhookStatus: 'missing',
+      lastSyncedAt: receivedAt,
+      lastError: 'GitHub App installation was removed from this account.',
+    });
+  }
+
+  const repositories =
+    repositorySelection === 'all'
+      ? []
+      : event === 'installation_repositories'
+        ? reconcileGitHubSelectedRepositories(
+            state.project.githubApp.selectedRepositories,
+            payload,
+          )
+        : extractGitHubRepositories(payload);
+
+  return updateGitHubAppOnboarding(state, {
+    status: 'installed',
+    installationId,
+    accountLogin:
+      typeof account?.login === 'string' ? account.login : undefined,
+    accountType,
+    repositorySelection,
+    selectedRepositories: repositories,
+    webhookStatus: 'ready',
+    lastSyncedAt: receivedAt,
+    lastError: '',
+  });
+}
+
+function shouldQueueGitHubWebhookJobs(
+  state: CloudState,
+  event: string,
+  repository: string | undefined,
+) {
+  if (event !== 'push' || state.project.repository.provider !== 'github') {
+    return false;
+  }
+
+  const connectedRepository =
+    `${state.project.repository.owner}/${state.project.repository.name}`.toLowerCase();
+  return repository?.toLowerCase() === connectedRepository;
+}
+
+function buildGitHubWebhookDeliveryNote(
+  state: CloudState,
+  event: string,
+  repository: string | undefined,
+) {
+  if (event === 'installation' || event === 'installation_repositories') {
+    return 'Updated GitHub App onboarding state from the installation webhook.';
+  }
+
+  if (event === 'push' && state.project.repository.provider === 'github') {
+    return repository
+      ? `Ignored push webhook for ${repository} because it does not match the connected Disco project repository.`
+      : 'Ignored push webhook because the payload did not include a repository name.';
+  }
+
+  return 'No automation is configured for this event yet.';
+}
+
+function extractGitHubRepositories(payload: Record<string, unknown>) {
+  if (!Array.isArray(payload.repositories)) {
+    return [];
+  }
+
+  return payload.repositories
+    .filter(isRecord)
+    .map((repository) =>
+      typeof repository.full_name === 'string' ? repository.full_name : '',
+    )
+    .filter(Boolean);
+}
+
+function reconcileGitHubSelectedRepositories(
+  currentRepositories: string[],
+  payload: Record<string, unknown>,
+) {
+  const nextRepositories = new Set(currentRepositories);
+  const repositoriesAdded = Array.isArray(payload.repositories_added)
+    ? payload.repositories_added
+    : [];
+  const repositoriesRemoved = Array.isArray(payload.repositories_removed)
+    ? payload.repositories_removed
+    : [];
+
+  for (const repository of repositoriesAdded) {
+    if (isRecord(repository) && typeof repository.full_name === 'string') {
+      nextRepositories.add(repository.full_name);
+    }
+  }
+
+  for (const repository of repositoriesRemoved) {
+    if (isRecord(repository) && typeof repository.full_name === 'string') {
+      nextRepositories.delete(repository.full_name);
+    }
+  }
+
+  return [...nextRepositories];
+}
+
+function normalizeGitHubAccountType(value: unknown) {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+
+  const normalized = value.toLowerCase();
+  return normalized === 'organization' || normalized === 'user'
+    ? normalized
     : undefined;
 }
 

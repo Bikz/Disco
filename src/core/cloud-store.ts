@@ -1244,6 +1244,8 @@ export function queueGitHubWebhookDelivery(
     ref?: string;
     signatureStatus?: WebhookDeliveryRecord['signatureStatus'];
     receivedAt?: string;
+    queueJobs?: boolean;
+    note?: string;
   },
 ): CloudState {
   if (
@@ -1255,7 +1257,10 @@ export function queueGitHubWebhookDelivery(
   }
 
   const receivedAt = input.receivedAt ?? new Date().toISOString();
-  const jobs = createJobsForWebhook(input.deliveryId, input.event, receivedAt);
+  const jobs =
+    input.queueJobs === false
+      ? []
+      : createJobsForWebhook(input.deliveryId, input.event, receivedAt);
   const delivery: WebhookDeliveryRecord = {
     id: `webhook_${input.deliveryId}`,
     provider: 'github',
@@ -1268,9 +1273,10 @@ export function queueGitHubWebhookDelivery(
     signatureStatus: input.signatureStatus ?? 'skipped',
     jobIds: jobs.map((job) => job.id),
     note:
-      jobs.length === 0
+      input.note ??
+      (jobs.length === 0
         ? 'No automation is configured for this event yet.'
-        : `Queued ${jobs.length} automation job${jobs.length === 1 ? '' : 's'}.`,
+        : `Queued ${jobs.length} automation job${jobs.length === 1 ? '' : 's'}.`),
   };
 
   return {

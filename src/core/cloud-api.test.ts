@@ -538,6 +538,21 @@ describe('cloud api', () => {
     const harness = await createApiHarness();
 
     try {
+      await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/projects/${harness.state.project.id}/repository`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            provider: 'github',
+            owner: 'acme',
+            name: 'platform',
+            branch: 'main',
+          }),
+        },
+      );
       const webhook = await requestJson<{
         accepted: boolean;
         duplicate: boolean;
@@ -592,6 +607,107 @@ describe('cloud api', () => {
       );
       assert.equal(ranJobs.webhookDeliveries[0]?.status, 'processed');
       assert.equal(ranJobs.project.drafts.length >= 1, true);
+    } finally {
+      await closeServer(harness.server);
+    }
+  });
+
+  test('updates GitHub onboarding state from installation webhooks and ignores unrelated push syncs', async () => {
+    const harness = await createApiHarness();
+
+    try {
+      await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/projects/${harness.state.project.id}/repository`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            provider: 'github',
+            owner: 'acme',
+            name: 'platform',
+            branch: 'main',
+          }),
+        },
+      );
+
+      const installation = await requestJson<{
+        accepted: boolean;
+        duplicate: boolean;
+        delivery?: { status: string; note?: string };
+        queuedJobs: Array<{ status: string }>;
+      }>(`${harness.baseUrl}/api/webhooks/github`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-github-delivery': 'delivery_install_1',
+          'x-github-event': 'installation',
+        },
+        body: JSON.stringify({
+          action: 'created',
+          installation: {
+            id: 123456,
+            repository_selection: 'selected',
+            account: {
+              login: 'acme',
+              type: 'Organization',
+            },
+          },
+          repositories: [
+            {
+              full_name: 'acme/platform',
+            },
+            {
+              full_name: 'acme/docs',
+            },
+          ],
+        }),
+      });
+      assert.equal(installation.accepted, true);
+      assert.equal(installation.queuedJobs.length, 0);
+      assert.equal(installation.delivery?.status, 'received');
+
+      const projectAfterInstall = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/project`,
+      );
+      assert.equal(projectAfterInstall.project.githubApp.status, 'installed');
+      assert.equal(
+        projectAfterInstall.project.githubApp.installationId,
+        '123456',
+      );
+      assert.deepEqual(
+        projectAfterInstall.project.githubApp.selectedRepositories,
+        ['acme/platform', 'acme/docs'],
+      );
+
+      const unrelatedPush = await requestJson<{
+        accepted: boolean;
+        duplicate: boolean;
+        delivery?: { status: string; note?: string };
+        queuedJobs: Array<{ status: string }>;
+      }>(`${harness.baseUrl}/api/webhooks/github`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-github-delivery': 'delivery_push_ignored',
+          'x-github-event': 'push',
+        },
+        body: JSON.stringify({
+          repository: {
+            full_name: 'acme/docs',
+          },
+          ref: 'refs/heads/main',
+        }),
+      });
+
+      assert.equal(unrelatedPush.accepted, true);
+      assert.equal(unrelatedPush.queuedJobs.length, 0);
+      assert.equal(unrelatedPush.delivery?.status, 'received');
+      assert.match(
+        unrelatedPush.delivery?.note ?? '',
+        /does not match the connected Disco project repository/i,
+      );
     } finally {
       await closeServer(harness.server);
     }
