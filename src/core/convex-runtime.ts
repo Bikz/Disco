@@ -11,6 +11,7 @@ export interface DiscoCloudRuntime {
   authStrategy: 'convex' | 'none';
   authMode: DiscoCloudAuthMode;
   signInUrl?: string;
+  signOutUrl?: string;
   label: string;
 }
 
@@ -19,6 +20,7 @@ export function resolveDiscoCloudRuntime(
 ): DiscoCloudRuntime {
   const convexUrl = normalizeOptionalString(env.VITE_CONVEX_URL);
   const signInUrl = normalizeOptionalString(env.VITE_DISCO_AUTH_SIGN_IN_URL);
+  const signOutUrl = normalizeOptionalString(env.VITE_DISCO_AUTH_SIGN_OUT_URL);
   const hostedAuthMode = normalizeHostedAuthMode(
     env.VITE_DISCO_AUTH_MODE,
     signInUrl,
@@ -41,6 +43,7 @@ export function resolveDiscoCloudRuntime(
     authStrategy: 'convex',
     authMode: hostedAuthMode,
     signInUrl,
+    signOutUrl,
     label: 'Convex ready',
   };
 }

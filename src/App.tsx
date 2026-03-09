@@ -144,6 +144,7 @@ export default function App() {
       <section className="hero page-header">
         <SessionCard
           error={auth.error}
+          hostedSignOutUrl={auth.hostedSignOutUrl}
           onSignOut={auth.signOut}
           runtimeLabel={auth.runtimeLabel}
           session={auth.session}

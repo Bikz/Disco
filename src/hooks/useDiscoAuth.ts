@@ -32,6 +32,7 @@ export function useDiscoAuth(options: UseDiscoAuthOptions) {
   );
   const hostedAuthRequired = options.runtime.authMode === 'hosted-required';
   const hostedSignInUrl = options.runtime.signInUrl;
+  const hostedSignOutUrl = options.runtime.signOutUrl;
 
   const requiresSignIn = hostedAuthRequired
     ? session.status !== 'signed-in' || session.mode !== 'hosted'
@@ -94,6 +95,7 @@ export function useDiscoAuth(options: UseDiscoAuthOptions) {
     error,
     hostedAuthRequired,
     hostedSignInUrl,
+    hostedSignOutUrl,
     requiresSignIn,
     runtimeLabel,
     signIn,

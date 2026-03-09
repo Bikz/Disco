@@ -30,10 +30,12 @@ describe('convex runtime', () => {
     const runtime = resolveDiscoCloudRuntime({
       VITE_CONVEX_URL: 'https://steady-otter-123.convex.cloud',
       VITE_DISCO_AUTH_SIGN_IN_URL: 'https://auth.disco.test/sign-in',
+      VITE_DISCO_AUTH_SIGN_OUT_URL: 'https://auth.disco.test/sign-out',
     });
 
     assert.equal(runtime.authMode, 'hosted-optional');
     assert.equal(runtime.signInUrl, 'https://auth.disco.test/sign-in');
+    assert.equal(runtime.signOutUrl, 'https://auth.disco.test/sign-out');
   });
 
   test('supports required hosted auth for production runtime gating', () => {

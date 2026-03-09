@@ -5,6 +5,7 @@ interface SessionCardProps {
   session: DiscoAuthSession;
   syncing: boolean;
   error?: string;
+  hostedSignOutUrl?: string;
   onSignOut: () => void;
 }
 
@@ -32,7 +33,16 @@ export function SessionCard(props: SessionCardProps) {
           {props.session.user?.email} · {props.session.role}
         </span>
         {isHostedSession ? (
-          <span className="auth-card__meta">Managed by Convex auth</span>
+          props.hostedSignOutUrl ? (
+            <a
+              className="button button--secondary"
+              href={props.hostedSignOutUrl}
+            >
+              Sign out
+            </a>
+          ) : (
+            <span className="auth-card__meta">Managed by Convex auth</span>
+          )
         ) : (
           <button
             className="button button--secondary"

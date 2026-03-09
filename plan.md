@@ -58,6 +58,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - explicit hosted auth runtime modes for production gating
 - split auth gate and inline session surfaces
 - workspace access roster and role editing
+- hosted sign-out URL support for provider-managed sessions
 
 ### Missing or not production-ready
 
@@ -149,6 +150,7 @@ Replace demo-session identity with server-verified hosted auth and durable works
 - [x] explicit hosted auth runtime modes for production gating
 - [x] split auth gate and inline session surfaces
 - [x] workspace access roster and role editing
+- [x] hosted sign-out URL support for provider-managed sessions
 
 ## Next Phase
 

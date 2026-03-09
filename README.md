@@ -116,6 +116,7 @@ Optional hosted auth mode controls for the dashboard shell:
 ```bash
 export VITE_DISCO_AUTH_MODE="required"
 export VITE_DISCO_AUTH_SIGN_IN_URL="https://auth.disco.test/sign-in"
+export VITE_DISCO_AUTH_SIGN_OUT_URL="https://auth.disco.test/sign-out"
 ```
 
 Supported values for `VITE_DISCO_AUTH_MODE`:
