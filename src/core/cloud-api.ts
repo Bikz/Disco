@@ -6,6 +6,7 @@ import {
 } from 'node:http';
 import { assertCanPerform } from './authorization';
 import { publishToChannel } from './channel-publishers';
+import { runAutomationJobsWithConfig } from './cloud-automation';
 import { publishApprovedDraft } from './cloud-publish';
 import {
   addDraftChangeRequest,
@@ -17,7 +18,6 @@ import {
   publishChannel,
   queueGitHubWebhookDelivery,
   recordAnalyticsEvent,
-  runQueuedJobs,
   submitDraftReview,
   subscribeToProject,
   summarizeAnalytics,
@@ -424,7 +424,10 @@ export function createDiscoCloudApiServer(
         state,
         'project.sync',
         async () => {
-          state = runQueuedJobs(state, now());
+          state = await runAutomationJobsWithConfig(state, options.config, {
+            githubToken: process.env.DISCO_GITHUB_TOKEN,
+            at: now(),
+          });
           await persistState(state);
           return createCloudSnapshot(state);
         },

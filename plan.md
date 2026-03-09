@@ -14,8 +14,8 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 
 - real user identity and authorization
 - real multi-project/workspace scoping
-- GitHub App onboarding
-- API-first GitHub ingestion
+- GitHub App callbacks and install token lifecycle
+- compare-range and backfill ingestion depth
 - production GitHub writeback
 
 ## North Star User Journeys
@@ -59,13 +59,13 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 
 ### Current phase
 
-Automation is now the highest-ROI ship blocker.
+Hosted GitHub ingestion is now the highest-ROI ship blocker.
 
 Reason:
 
-- Disco now has a credible GitHub-first onboarding surface.
-- The next missing step is reliable automation that turns webhook deliveries into visible, replayable work.
-- Once automation is durable, API-first GitHub ingestion and production writeback can plug into a stable backbone instead of ad hoc request flows.
+- Disco now has GitHub onboarding, webhook automation, and a first API-backed sync path.
+- The remaining hosted gap is ingestion depth: compare ranges, backfills, and real shipped-boundary computation.
+- Closing that gap gets us much closer to trustworthy production writeback and monetizable hosted automation.
 
 ## Active Epic
 
@@ -121,32 +121,33 @@ Give Disco Cloud a production-quality automation backbone: verified webhook ingr
 - [x] Project-scoped GitHub App onboarding model and dashboard panel
 - [x] Webhook deliveries and queued jobs in the shared Cloud model
 - [x] Local API and Convex automation health surfaces
+- [x] API-backed GitHub sync path for hosted automation jobs
 - [ ] Hosted auth and user attribution
 - [ ] Real GitHub App install and callback flow
-- [ ] API-first GitHub ingestion
+- [ ] Compare-range and backfill ingestion depth
 - [ ] Production GitHub writeback
 
 ## Next Phase
 
-### Epic 5: API-First GitHub Ingestion and Backfills
+### Epic 6: Approval, Publish, and GitHub Writeback
 
 #### Goal
 
-Replace local-git assumptions in the hosted path with API-first GitHub ingestion so Disco can turn real shipped ranges into drafts without requiring local repo access.
+Replace the remaining local-only writeback path with production GitHub API writeback so hosted Disco can commit approved artifacts back to customer repos safely.
 
 #### Acceptance criteria
 
-- GitHub commits and compare ranges can be fetched through a provider contract instead of local git only.
-- Push and deploy automation can compute meaningful shipped boundaries from API data.
-- Backfill jobs can generate historical drafts without cloning a repo locally.
-- The hosted product clearly distinguishes between API-backed ingestion and local fallback.
+- Approved draft publish can write back to GitHub without local git access.
+- Branch creation and file updates happen through GitHub APIs.
+- Disco can choose direct commit or PR mode through a hosted-safe execution path.
+- The control plane reports GitHub writeback success and failure clearly.
 
 #### First implementation slice
 
-- extend the repo provider contract with API-backed commit loading inputs
-- add a GitHub ingestion service layer behind the hosted runtime
-- thread queued automation jobs into API-first sync behavior
-- expose backfill and ingestion health in the dashboard
+- add a GitHub writeback service for branch and file updates
+- move the hosted publish flow off local git assumptions
+- preserve the current local git writeback path for OSS/CLI mode
+- surface GitHub writeback metadata in the control plane
 
 #### Current status
 
@@ -155,5 +156,6 @@ Replace local-git assumptions in the hosted path with API-first GitHub ingestion
 - [x] webhook ingress contract
 - [x] job queue and idempotency model
 - [x] background automation for draft generation and publish flows
-- [ ] API-first GitHub commit ingestion
-- [ ] historical backfills and shipped-boundary calculation
+- [x] API-backed GitHub commit ingestion
+- [ ] compare-range ingestion for shipped boundaries
+- [ ] historical backfills and range-based draft generation
