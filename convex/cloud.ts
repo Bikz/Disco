@@ -2121,6 +2121,39 @@ export const publicArtifactByHost = query({
     ) ?? null,
 });
 
+export const resolvePublicHost = query({
+  args: {
+    host: v.string(),
+  },
+  handler: async (ctx: GenericQueryCtx<AnyDataModel>, args) => {
+    const record =
+      (await ctx.db.query('publicArtifacts').collect()).find(
+        (candidate) =>
+          candidate.host === args.host && candidate.kind === 'hosted-page',
+      ) ?? null;
+    if (!record) {
+      return null;
+    }
+
+    const workspace = await ctx.db.get(record.workspaceId);
+    const project = await ctx.db.get(record.projectId);
+    if (!workspace || !project) {
+      return null;
+    }
+
+    return {
+      workspaceSlug: workspace.slug,
+      projectSlug: project.slug,
+      artifactKind: 'page' as const,
+      path: record.path,
+      host: record.host,
+      customDomain: record.customDomain,
+      domainStatus: record.domainStatus,
+      updatedAt: record.updatedAt,
+    };
+  },
+});
+
 export const getPublicArtifact = query({
   args: {
     workspaceSlug: v.string(),

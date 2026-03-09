@@ -42,6 +42,21 @@ export interface PublicArtifactRecord {
   updatedAt: string;
 }
 
+export interface ResolvedPublicHostRecord {
+  workspaceSlug: string;
+  projectSlug: string;
+  artifactKind: 'page';
+  path: string;
+  host?: string;
+  customDomain?: string;
+  domainStatus?:
+    | 'not-configured'
+    | 'pending-verification'
+    | 'verified'
+    | 'attention';
+  updatedAt: string;
+}
+
 type QueryRef<Args extends Record<string, unknown>, Result> = FunctionReference<
   'query',
   'public',
@@ -93,6 +108,10 @@ const refs = {
       artifactKind: 'feed' | 'widget' | 'page';
     },
     PublicArtifactRecord | null
+  >,
+  resolvePublicHost: 'cloud:resolvePublicHost' as unknown as QueryRef<
+    { host: string },
+    ResolvedPublicHostRecord | null
   >,
   upsertPublicArtifact: 'cloud:upsertPublicArtifact' as unknown as MutationRef<
     {

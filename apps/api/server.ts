@@ -1042,10 +1042,49 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     return json({ url }, { status: 200 });
   }
 
+  const host = request.headers.get('host')?.split(':')[0];
+  if (request.method === 'GET' && url.pathname === '/' && host) {
+    const resolved = await convexQuery(convex, convexRefs.resolvePublicHost, {
+      host,
+    });
+    if (resolved) {
+      const snapshot = await convexQuery(convex, convexRefs.getScopedSnapshot, {
+        workspaceSlug: resolved.workspaceSlug,
+        projectSlug: resolved.projectSlug,
+      });
+      if (snapshot) {
+        const hostedChannel = snapshot.project.channels.find(
+          (channel) => channel.kind === 'hosted-page',
+        );
+        const hosted = buildHostedSurfaceModel(
+          snapshot.feed,
+          undefined,
+          hostedChannel,
+        );
+        return html(
+          renderHostedHtml(
+            snapshot.feed.project.name,
+            hosted.hero.title,
+            hosted.hero.summary,
+            `/public/${resolved.workspaceSlug}/${resolved.projectSlug}/feed.json`,
+          ),
+        );
+      }
+    }
+  }
+
   const changelogMatch = url.pathname.match(/^\/changelog\/([^/]+)\/([^/]+)$/u);
   if (request.method === 'GET' && changelogMatch) {
     const workspaceSlug = decodeURIComponent(changelogMatch[1] ?? '');
     const projectSlug = decodeURIComponent(changelogMatch[2] ?? '');
+    const artifact = await convexQuery(convex, convexRefs.getPublicArtifact, {
+      workspaceSlug,
+      projectSlug,
+      artifactKind: 'page',
+    });
+    if (!artifact) {
+      return html('<h1>Not found</h1>', { status: 404 });
+    }
     const snapshot = await convexQuery(convex, convexRefs.getScopedSnapshot, {
       workspaceSlug,
       projectSlug,
@@ -1079,6 +1118,14 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
   if (request.method === 'GET' && feedMatch) {
     const workspaceSlug = decodeURIComponent(feedMatch[1] ?? '');
     const projectSlug = decodeURIComponent(feedMatch[2] ?? '');
+    const artifact = await convexQuery(convex, convexRefs.getPublicArtifact, {
+      workspaceSlug,
+      projectSlug,
+      artifactKind: 'feed',
+    });
+    if (!artifact) {
+      return notFound('Feed not found.');
+    }
     const snapshot = await convexQuery(convex, convexRefs.getScopedSnapshot, {
       workspaceSlug,
       projectSlug,
@@ -1097,6 +1144,14 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
   if (request.method === 'GET' && widgetMatch) {
     const workspaceSlug = decodeURIComponent(widgetMatch[1] ?? '');
     const projectSlug = decodeURIComponent(widgetMatch[2] ?? '');
+    const artifact = await convexQuery(convex, convexRefs.getPublicArtifact, {
+      workspaceSlug,
+      projectSlug,
+      artifactKind: 'widget',
+    });
+    if (!artifact) {
+      return notFound('Widget data not found.');
+    }
     const snapshot = await convexQuery(convex, convexRefs.getScopedSnapshot, {
       workspaceSlug,
       projectSlug,
@@ -1242,7 +1297,11 @@ async function syncPublicArtifacts(snapshot: CloudSnapshot) {
   const hostedChannel = snapshot.project.channels.find(
     (channel) => channel.kind === 'hosted-page',
   );
-  const host = hostedChannel?.customDomain || new URL(env.baseUrl).host;
+  const hostedHost =
+    hostedChannel?.customDomain ||
+    (hostedChannel?.subdomain
+      ? `${hostedChannel.subdomain}.disco.page`
+      : undefined);
   const publishedAt =
     snapshot.writeback?.publishedAt ??
     snapshot.feed.project.publishedAt ??
@@ -1260,7 +1319,7 @@ async function syncPublicArtifacts(snapshot: CloudSnapshot) {
     contentType: 'text/html; charset=utf-8',
     publishedAt,
     updatedAt,
-    host,
+    host: hostedHost,
     customDomain: hostedChannel?.customDomain,
     domainStatus: hostedChannel?.domainStatus,
   });
@@ -1272,7 +1331,7 @@ async function syncPublicArtifacts(snapshot: CloudSnapshot) {
     contentType: 'application/json; charset=utf-8',
     publishedAt,
     updatedAt,
-    host,
+    host: undefined,
     customDomain: hostedChannel?.customDomain,
     domainStatus: hostedChannel?.domainStatus,
   });
@@ -1284,7 +1343,7 @@ async function syncPublicArtifacts(snapshot: CloudSnapshot) {
     contentType: 'application/json; charset=utf-8',
     publishedAt,
     updatedAt,
-    host,
+    host: undefined,
     customDomain: hostedChannel?.customDomain,
     domainStatus: hostedChannel?.domainStatus,
   });
@@ -1297,7 +1356,7 @@ async function syncPublicArtifacts(snapshot: CloudSnapshot) {
     etag: widgetScriptEtag,
     publishedAt,
     updatedAt,
-    host,
+    host: undefined,
     customDomain: hostedChannel?.customDomain,
     domainStatus: hostedChannel?.domainStatus,
   });
