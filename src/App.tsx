@@ -1,6 +1,7 @@
 import { AuthPanel } from './components/cloud/AuthPanel';
 import { AutomationHealthPanel } from './components/cloud/AutomationHealthPanel';
 import { ControlPlanePanel } from './components/cloud/ControlPlanePanel';
+import { GitHubInstallCallbackPage } from './components/cloud/GitHubInstallCallbackPage';
 import { GitHubOnboardingPanel } from './components/cloud/GitHubOnboardingPanel';
 import { HostedChangelogPage } from './components/cloud/HostedChangelogPage';
 import { ProductSurfaces } from './components/cloud/ProductSurfaces';
@@ -36,9 +37,11 @@ export default function App() {
     viewer,
     recordAnalytics,
     retryChannel,
+    completeGitHubAppInstall,
     selectProject,
     subscribe,
     submitReview,
+    startGitHubAppInstall,
     syncProject,
     triggerGitHubWebhook,
     unsubscribeSubscriber,
@@ -96,6 +99,15 @@ export default function App() {
         mutating={mutating}
         onRecordAnalytics={recordAnalytics}
         onSubscribe={subscribe}
+      />
+    );
+  }
+
+  if (pathname.startsWith('/github/install/callback')) {
+    return (
+      <GitHubInstallCallbackPage
+        onCompleteInstall={completeGitHubAppInstall}
+        project={project}
       />
     );
   }
@@ -255,6 +267,7 @@ export default function App() {
 
       <GitHubOnboardingPanel
         mutating={mutating}
+        onPrepareGitHubAppInstall={startGitHubAppInstall}
         onUpdateGitHubAppSettings={updateGitHubAppSettings}
         project={project}
         viewer={activeViewer}

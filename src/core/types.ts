@@ -398,14 +398,18 @@ export interface GitHubAppOnboarding {
   appSlug?: string;
   appName?: string;
   installUrl?: string;
+  callbackState?: string;
   installationId?: string;
   accountLogin?: string;
   accountType?: 'user' | 'organization';
   repositorySelection: GitHubAppRepositorySelection;
   selectedRepositories: string[];
   webhookStatus: GitHubAppWebhookStatus;
+  installStartedAt?: string;
   installedAt?: string;
+  lastCallbackAt?: string;
   lastSyncedAt?: string;
+  lastError?: string;
 }
 
 export interface GitHubAppOnboardingUpdate {
@@ -413,14 +417,18 @@ export interface GitHubAppOnboardingUpdate {
   appSlug?: string;
   appName?: string;
   installUrl?: string;
+  callbackState?: string;
   installationId?: string;
   accountLogin?: string;
   accountType?: 'user' | 'organization';
   repositorySelection?: GitHubAppRepositorySelection;
   selectedRepositories?: string[];
   webhookStatus?: GitHubAppWebhookStatus;
+  installStartedAt?: string;
   installedAt?: string;
+  lastCallbackAt?: string;
   lastSyncedAt?: string;
+  lastError?: string;
 }
 
 export interface DraftChangelogBatch {

@@ -460,6 +460,10 @@ select {
   font-size: 0.84rem;
 }
 
+.settings-form__status--attention {
+  color: var(--rose);
+}
+
 .settings-form__stack {
   display: grid;
   gap: 10px;

@@ -5,6 +5,7 @@ import { createCloudViewerContext } from '../core/cloud';
 import {
   addCloudChangeRequest,
   approveCloudDraft,
+  completeCloudGitHubAppInstall,
   configureCloudChannels,
   configureCloudDeploy,
   connectCloudRepository,
@@ -18,6 +19,7 @@ import {
   runCloudJobs,
   sendDeployEvent,
   sendGitHubWebhook,
+  startCloudGitHubAppInstall,
   submitCloudDraftReview,
   subscribeToCloudProject,
   syncCloudProject,
@@ -135,9 +137,11 @@ export function useLocalCloudProject() {
     updateDraft,
     updateChannelSettings,
     updateDeploySettings,
+    completeGitHubAppInstall,
     updateGitHubAppSettings,
     updateHostedSettings,
     updateProjectIdentity,
+    startGitHubAppInstall,
     updateRepositorySettings,
     updateViewerSession,
     runAutomationJobs,
@@ -200,6 +204,33 @@ export function useLocalCloudProject() {
 
   async function updateViewerSession(payload: CloudViewerSessionUpdate) {
     await mutate(() => updateCloudViewerSession(payload));
+  }
+
+  async function startGitHubAppInstall() {
+    assertCanPerform(viewer.membership.role, 'project.setup');
+    setMutating(true);
+
+    try {
+      const result = await startCloudGitHubAppInstall(project.id);
+      applySnapshot(result.snapshot);
+      setApiStatus('connected');
+      return result.installUrl;
+    } catch {
+      setApiStatus('fallback');
+      return undefined;
+    } finally {
+      setMutating(false);
+    }
+  }
+
+  async function completeGitHubAppInstall(payload: {
+    state?: string;
+    installationId?: string;
+    installation_id?: string;
+    accountLogin?: string;
+    accountType?: 'organization' | 'user';
+  }) {
+    await mutate(() => completeCloudGitHubAppInstall(project.id, payload));
   }
 
   async function subscribe(email: string) {

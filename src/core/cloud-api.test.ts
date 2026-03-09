@@ -646,6 +646,61 @@ describe('cloud api', () => {
     }
   });
 
+  test('prepares and completes the GitHub App install flow over HTTP', async () => {
+    const harness = await createApiHarness();
+
+    try {
+      const githubProject = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/projects/${harness.state.project.id}/repository`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            provider: 'github',
+            owner: 'acme',
+            name: 'platform',
+            branch: 'main',
+          }),
+        },
+      );
+      const prepared = await requestJson<{
+        snapshot: CloudSnapshot;
+        installUrl?: string;
+      }>(
+        `${harness.baseUrl}/api/projects/${harness.state.project.id}/github/install/start`,
+        {
+          method: 'POST',
+        },
+      );
+      const callbackState = prepared.snapshot.project.githubApp.callbackState;
+      assert.ok(callbackState);
+      const completed = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/projects/${harness.state.project.id}/github/install/callback`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            state: callbackState,
+            installation_id: '123456',
+          }),
+        },
+      );
+
+      assert.equal(githubProject.project.githubApp.status, 'ready-to-install');
+      assert.equal(prepared.snapshot.project.githubApp.status, 'installing');
+      assert.ok(prepared.installUrl?.includes('state='));
+      assert.equal(completed.project.githubApp.status, 'installed');
+      assert.equal(completed.project.githubApp.installationId, '123456');
+      assert.equal(completed.project.githubApp.webhookStatus, 'ready');
+    } finally {
+      await closeServer(harness.server);
+    }
+  });
+
   test('enforces role-based permissions for protected control-plane actions', async () => {
     const harness = await createApiHarness({ role: 'viewer' });
 

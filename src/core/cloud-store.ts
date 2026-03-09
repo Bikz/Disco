@@ -1021,6 +1021,11 @@ export function updateGitHubAppOnboarding(
         appName: normalizeOptionalString(updates.appName) ?? current.appName,
         installUrl:
           normalizeOptionalString(updates.installUrl) ?? current.installUrl,
+        callbackState:
+          updates.callbackState === ''
+            ? undefined
+            : (normalizeOptionalString(updates.callbackState) ??
+              current.callbackState),
         installationId:
           normalizeOptionalString(updates.installationId) ??
           current.installationId,
@@ -1039,13 +1044,95 @@ export function updateGitHubAppOnboarding(
               ? []
               : [...new Set(normalizedRepositories.filter(Boolean))],
         webhookStatus: nextWebhookStatus,
+        installStartedAt:
+          normalizeOptionalString(updates.installStartedAt) ??
+          current.installStartedAt,
         installedAt:
           normalizeOptionalString(updates.installedAt) ?? current.installedAt,
+        lastCallbackAt:
+          normalizeOptionalString(updates.lastCallbackAt) ??
+          current.lastCallbackAt,
         lastSyncedAt:
           normalizeOptionalString(updates.lastSyncedAt) ?? current.lastSyncedAt,
+        lastError:
+          updates.lastError === ''
+            ? undefined
+            : (normalizeOptionalString(updates.lastError) ?? current.lastError),
       },
     },
   };
+}
+
+export function prepareGitHubAppInstall(
+  state: CloudState,
+  input: {
+    startedAt?: string;
+  } = {},
+): CloudState {
+  if (state.project.repository.provider !== 'github') {
+    return state;
+  }
+
+  const startedAt = input.startedAt ?? new Date().toISOString();
+  const callbackState = crypto.randomUUID();
+  const installUrl = buildGitHubInstallUrl(
+    state.project.githubApp.installUrl,
+    callbackState,
+  );
+
+  return updateGitHubAppOnboarding(state, {
+    status: 'installing',
+    installUrl,
+    callbackState,
+    installStartedAt: startedAt,
+    lastError: '',
+  });
+}
+
+export function completeGitHubAppInstall(
+  state: CloudState,
+  input: {
+    callbackState?: string;
+    installationId?: string;
+    accountLogin?: string;
+    accountType?: 'user' | 'organization';
+    completedAt?: string;
+  },
+): CloudState {
+  if (state.project.repository.provider !== 'github') {
+    return state;
+  }
+
+  const completedAt = input.completedAt ?? new Date().toISOString();
+  const current = state.project.githubApp;
+  const callbackMatches =
+    typeof current.callbackState === 'string' &&
+    typeof input.callbackState === 'string' &&
+    current.callbackState === input.callbackState;
+  const installationId = normalizeOptionalString(input.installationId);
+
+  if (!callbackMatches || !installationId) {
+    return updateGitHubAppOnboarding(state, {
+      status: 'attention',
+      lastCallbackAt: completedAt,
+      lastError: !callbackMatches
+        ? 'GitHub install callback state did not match the prepared install session.'
+        : 'GitHub install callback did not include an installation id.',
+    });
+  }
+
+  return updateGitHubAppOnboarding(state, {
+    status: 'installed',
+    callbackState: '',
+    installationId,
+    accountLogin: normalizeOptionalString(input.accountLogin),
+    accountType: input.accountType,
+    webhookStatus: 'ready',
+    installedAt: completedAt,
+    lastCallbackAt: completedAt,
+    lastSyncedAt: completedAt,
+    lastError: '',
+  });
 }
 
 export function updateProjectEnvironment(
@@ -1340,6 +1427,19 @@ function normalizeOptionalString(value: string | undefined) {
 
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function buildGitHubInstallUrl(
+  currentUrl: string | undefined,
+  callbackState: string,
+) {
+  const baseUrl =
+    currentUrl && currentUrl.trim().length > 0
+      ? currentUrl
+      : 'https://github.com/apps/disco/installations/new';
+  const url = new URL(baseUrl);
+  url.searchParams.set('state', callbackState);
+  return url.toString();
 }
 
 function normalizeUrl(value: string) {

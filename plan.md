@@ -47,6 +47,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - guided onboarding with editable channel destinations
 - production GitHub commit-mode writeback
 - explicit signed-in and signed-out dashboard session shell
+- callback-safe GitHub App install lifecycle in the dashboard
 
 ### Missing or not production-ready
 
@@ -126,6 +127,7 @@ Give Disco Cloud a real hosted identity and installation flow so teams can sign 
 - [x] API-backed GitHub sync path for hosted automation jobs
 - [x] Hosted-safe GitHub commit-mode writeback for approved changelog publishes
 - [x] Hosted session shell and attributable review/publish actions
+- [x] Callback-safe GitHub App install preparation and completion flow
 - [ ] Real GitHub App install and callback flow
 - [ ] Compare-range and backfill ingestion depth
 - [ ] PR-mode GitHub writeback and conflict handling
@@ -155,6 +157,7 @@ Replace seeded viewer state with authenticated hosted users and a real GitHub Ap
 #### Current status
 
 - [x] GitHub onboarding is now a first-class setup surface with durable state
+- [x] GitHub install sessions now persist callback state, install timing, and install errors
 - [x] repository provider changes now reset GitHub onboarding to sane defaults
 - [x] webhook ingress contract
 - [x] job queue and idempotency model

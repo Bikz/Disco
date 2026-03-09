@@ -9,6 +9,7 @@ import type {
 
 export function GitHubOnboardingPanel(props: {
   mutating: boolean;
+  onPrepareGitHubAppInstall: () => Promise<string | undefined>;
   onUpdateGitHubAppSettings: (
     payload: GitHubAppOnboardingUpdate,
   ) => Promise<void>;
@@ -101,6 +102,11 @@ export function GitHubOnboardingPanel(props: {
           <p className="settings-form__status">
             Switch the repository provider to GitHub to activate hosted app
             onboarding.
+          </p>
+        ) : null}
+        {props.project.githubApp.lastError ? (
+          <p className="settings-form__status settings-form__status--attention">
+            {props.project.githubApp.lastError}
           </p>
         ) : null}
         <form
@@ -242,6 +248,20 @@ export function GitHubOnboardingPanel(props: {
             <button
               className="control-bar__button control-bar__button--ghost"
               disabled={!githubEnabled || !canManageSetup || props.mutating}
+              onClick={() => {
+                void props.onPrepareGitHubAppInstall().then((installUrl) => {
+                  if (installUrl) {
+                    window.open(installUrl, '_blank', 'noopener,noreferrer');
+                  }
+                });
+              }}
+              type="button"
+            >
+              Prepare install session
+            </button>
+            <button
+              className="control-bar__button control-bar__button--ghost"
+              disabled={!githubEnabled || !canManageSetup || props.mutating}
               type="submit"
             >
               Save GitHub onboarding
@@ -260,6 +280,11 @@ export function GitHubOnboardingPanel(props: {
               {repositorySelection === 'all'
                 ? 'This installation is configured for all repositories in the selected account.'
                 : `${selectedRepositoryCount} selected repo${selectedRepositoryCount === 1 ? '' : 's'} will be available to Disco.`}
+            </span>
+            <span className="settings-form__status">
+              {props.project.githubApp.callbackState
+                ? `Prepared install callback at ${props.project.githubApp.installStartedAt ?? 'an unknown time'}.`
+                : 'Prepare an install session before opening the GitHub App flow so Disco can verify the callback.'}
             </span>
           </div>
         </form>

@@ -14,6 +14,7 @@
 - Hosted automation can now refresh from GitHub REST data when a GitHub token is configured.
 - Hosted publish can now write approved changelog artifacts back to GitHub through the Git Data API without relying on local git access.
 - Disco Cloud now has an explicit signed-in and signed-out session shell, and review/publish history can be attributed to the active operator instead of the seeded placeholder user.
+- GitHub App onboarding now has a real install-session lifecycle with callback state, install completion, and install error tracking.
 
 ## Partial
 
@@ -21,6 +22,7 @@
 - Hosted project selection is now first-class, and role-aware authorization is in place, but identity is still seeded rather than authenticated.
 - Channel setup can now capture destinations, but secret-backed delivery credentials and auth-bound ownership are still missing.
 - GitHub onboarding is modeled and editable, but real install callbacks, repo discovery, and webhook lifecycle are still missing.
+- GitHub install callbacks are now modeled and persisted, but repository discovery and full backend App integration are still missing.
 - GitHub ingestion exists for recent commits, but shipped-boundary compare ranges and historical backfills are still missing.
 - Hosted authorization is role-aware, but review and publish events are still not bound to an authenticated user session.
 
@@ -38,7 +40,8 @@
 - GitHub commit-mode writeback is now hosted-safe, but PR-mode and conflict-aware review flows are still missing.
 - GitHub ingestion still needs compare-range and backfill depth before Disco can claim full shipped-state confidence in hosted mode.
 - Self-serve onboarding still stalls before value because users cannot yet authenticate or complete a real GitHub App install lifecycle.
+- Repo connection after install is still partially manual because callback completion does not yet hydrate repository discovery from GitHub.
 
 ## Current Recommendation
 
-Move into real GitHub App install and callback flow next. Disco now has a session shell, attributable review and publish actions, onboarding, automation, ingestion, and hosted-safe commit-mode writeback; the biggest remaining ship blocker is that repo connection is still simulated instead of completing a real GitHub-first onboarding loop.
+Move into GitHub repository discovery and post-install sync next. Disco now has a session shell, attributable review and publish actions, onboarding, automation, ingestion, hosted-safe commit-mode writeback, and callback-safe install state; the biggest remaining ship blocker is that repo connection after install is still too manual to feel like a true GitHub-first onboarding loop.

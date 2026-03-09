@@ -11,10 +11,12 @@ import { publishApprovedDraft } from './cloud-publish';
 import {
   addDraftChangeRequest,
   assignDraftReviewers,
+  completeGitHubAppInstall,
   createCloudSnapshot,
   createGeneratedDraft,
   getChannelDeliveryLog,
   ingestDeployEvent,
+  prepareGitHubAppInstall,
   publishChannel,
   queueGitHubWebhookDelivery,
   recordAnalyticsEvent,
@@ -324,6 +326,64 @@ export function createDiscoCloudApiServer(
           return createCloudSnapshot(state);
         },
       );
+    }
+
+    if (
+      request.method === 'POST' &&
+      url.pathname === `/api/projects/${state.project.id}/github/install/start`
+    ) {
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'project.setup',
+        async () => {
+          state = prepareGitHubAppInstall(state, {
+            startedAt: now(),
+          });
+          await persistState(state);
+          return {
+            snapshot: createCloudSnapshot(state),
+            installUrl: state.project.githubApp.installUrl,
+          };
+        },
+      );
+    }
+
+    if (
+      request.method === 'POST' &&
+      url.pathname ===
+        `/api/projects/${state.project.id}/github/install/callback`
+    ) {
+      const payload = await readJson(request);
+      if (!isRecord(payload)) {
+        return sendJson(response, 400, {
+          error: 'A valid GitHub install callback payload is required.',
+        });
+      }
+
+      state = completeGitHubAppInstall(state, {
+        callbackState:
+          typeof payload.state === 'string' ? payload.state : undefined,
+        installationId:
+          typeof payload.installationId === 'string'
+            ? payload.installationId
+            : typeof payload.installation_id === 'string'
+              ? payload.installation_id
+              : undefined,
+        accountLogin:
+          typeof payload.accountLogin === 'string'
+            ? payload.accountLogin
+            : undefined,
+        accountType:
+          payload.accountType === 'organization' ||
+          payload.accountType === 'user'
+            ? payload.accountType
+            : undefined,
+        completedAt:
+          typeof payload.completedAt === 'string' ? payload.completedAt : now(),
+      });
+      await persistState(state);
+      return sendJson(response, 200, createCloudSnapshot(state));
     }
 
     if (
@@ -896,6 +956,10 @@ function coerceGitHubAppPayload(payload: unknown): GitHubAppOnboardingUpdate {
     appName: typeof payload.appName === 'string' ? payload.appName : undefined,
     installUrl:
       typeof payload.installUrl === 'string' ? payload.installUrl : undefined,
+    callbackState:
+      typeof payload.callbackState === 'string'
+        ? payload.callbackState
+        : undefined,
     installationId:
       typeof payload.installationId === 'string'
         ? payload.installationId
@@ -921,12 +985,22 @@ function coerceGitHubAppPayload(payload: unknown): GitHubAppOnboardingUpdate {
     webhookStatus: isGitHubWebhookStatus(payload.webhookStatus)
       ? payload.webhookStatus
       : undefined,
+    installStartedAt:
+      typeof payload.installStartedAt === 'string'
+        ? payload.installStartedAt
+        : undefined,
     installedAt:
       typeof payload.installedAt === 'string' ? payload.installedAt : undefined,
+    lastCallbackAt:
+      typeof payload.lastCallbackAt === 'string'
+        ? payload.lastCallbackAt
+        : undefined,
     lastSyncedAt:
       typeof payload.lastSyncedAt === 'string'
         ? payload.lastSyncedAt
         : undefined,
+    lastError:
+      typeof payload.lastError === 'string' ? payload.lastError : undefined,
   };
 }
 

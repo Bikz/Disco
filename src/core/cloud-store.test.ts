@@ -6,10 +6,12 @@ import {
   addDraftChangeRequest,
   approveDraft,
   assignDraftReviewers,
+  completeGitHubAppInstall,
   createCloudSnapshot,
   createGeneratedDraft,
   getChannelDeliveryLog,
   ingestDeployEvent,
+  prepareGitHubAppInstall,
   publishChannel,
   queueGitHubWebhookDelivery,
   runQueuedJobs,
@@ -764,6 +766,42 @@ describe('cloud-store', () => {
     assert.equal(state.project.githubApp.status, 'not-configured');
     assert.equal(state.project.githubApp.webhookStatus, 'unknown');
     assert.deepEqual(state.project.githubApp.selectedRepositories, []);
+  });
+
+  test('prepares and completes a GitHub App install lifecycle', () => {
+    const { state } = createTestState();
+    const githubState = updateRepositoryConnection(state, {
+      provider: 'github',
+      owner: 'acme',
+      name: 'platform',
+      branch: 'main',
+    });
+    const prepared = prepareGitHubAppInstall(githubState, {
+      startedAt: '2026-03-08T22:30:00.000Z',
+    });
+    const callbackState = prepared.project.githubApp.callbackState;
+    assert.ok(callbackState);
+    assert.equal(prepared.project.githubApp.status, 'installing');
+    assert.ok(
+      prepared.project.githubApp.installUrl?.includes(
+        `state=${encodeURIComponent(callbackState)}`,
+      ),
+    );
+
+    const completed = completeGitHubAppInstall(prepared, {
+      callbackState,
+      installationId: '123456',
+      accountLogin: 'acme',
+      accountType: 'organization',
+      completedAt: '2026-03-08T22:35:00.000Z',
+    });
+
+    assert.equal(completed.project.githubApp.status, 'installed');
+    assert.equal(completed.project.githubApp.installationId, '123456');
+    assert.equal(completed.project.githubApp.accountLogin, 'acme');
+    assert.equal(completed.project.githubApp.webhookStatus, 'ready');
+    assert.equal(completed.project.githubApp.callbackState, undefined);
+    assert.equal(completed.project.githubApp.lastError, undefined);
   });
 
   test('updates channel destinations for onboarding flows', () => {

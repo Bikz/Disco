@@ -198,6 +198,22 @@ const convexFns = {
     },
     CloudSnapshot
   >,
+  startGitHubInstall: 'cloud:startGitHubInstall' as unknown as CloudMutationRef<
+    { workspaceSlug?: string; projectSlug?: string },
+    CloudSnapshot
+  >,
+  completeGitHubInstall:
+    'cloud:completeGitHubInstall' as unknown as CloudMutationRef<
+      {
+        workspaceSlug?: string;
+        projectSlug?: string;
+        state?: string;
+        installationId?: string;
+        accountLogin?: string;
+        accountType?: 'user' | 'organization';
+      },
+      CloudSnapshot
+    >,
   updateChannel: 'cloud:updateChannel' as unknown as CloudMutationRef<
     {
       workspaceSlug?: string;
@@ -303,6 +319,10 @@ export function useConvexCloudProject() {
   const updateRepositoryMutation = useMutation(convexFns.updateRepository);
   const updateDeployMutation = useMutation(convexFns.updateDeploy);
   const updateGitHubAppMutation = useMutation(convexFns.updateGitHubApp);
+  const startGitHubInstallMutation = useMutation(convexFns.startGitHubInstall);
+  const completeGitHubInstallMutation = useMutation(
+    convexFns.completeGitHubInstall,
+  );
   const updateChannelMutation = useMutation(convexFns.updateChannel);
   const markRepositoryConnectedMutation = useMutation(
     convexFns.markRepositoryConnected,
@@ -413,9 +433,11 @@ export function useConvexCloudProject() {
     updateDraft,
     updateHostedSettings,
     updateDeploySettings,
+    completeGitHubAppInstall,
     updateGitHubAppSettings,
     updateChannelSettings,
     updateProjectIdentity,
+    startGitHubAppInstall,
     updateRepositorySettings,
     updateViewerSession,
     runAutomationJobs,
@@ -656,6 +678,34 @@ export function useConvexCloudProject() {
       updateGitHubAppMutation({
         ...scope,
         ...payload,
+      }),
+    );
+  }
+
+  async function startGitHubAppInstall() {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.setup');
+    let installUrl: string | undefined;
+    await mutate(async () => {
+      const snapshot = await startGitHubInstallMutation(scope);
+      installUrl = snapshot.project.githubApp.installUrl;
+    });
+    return installUrl;
+  }
+
+  async function completeGitHubAppInstall(payload: {
+    state?: string;
+    installationId?: string;
+    installation_id?: string;
+    accountLogin?: string;
+    accountType?: 'organization' | 'user';
+  }) {
+    await mutate(() =>
+      completeGitHubInstallMutation({
+        ...scope,
+        state: payload.state,
+        installationId: payload.installationId ?? payload.installation_id,
+        accountLogin: payload.accountLogin,
+        accountType: payload.accountType,
       }),
     );
   }

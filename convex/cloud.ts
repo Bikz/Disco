@@ -15,10 +15,12 @@ import type { CloudSnapshot } from '../src/core/cloud-store';
 import {
   addDraftChangeRequest,
   assignDraftReviewers,
+  completeGitHubAppInstall,
   createCloudSnapshot,
   createGeneratedDraft,
   getChannelDeliveryLog,
   ingestDeployEvent,
+  prepareGitHubAppInstall,
   publishChannel as publishCloudChannelState,
   queueGitHubWebhookDelivery,
   recordAnalyticsEvent,
@@ -526,6 +528,7 @@ export const updateGitHubApp = mutation({
     appSlug: v.optional(v.string()),
     appName: v.optional(v.string()),
     installUrl: v.optional(v.string()),
+    callbackState: v.optional(v.string()),
     installationId: v.optional(v.string()),
     accountLogin: v.optional(v.string()),
     accountType: v.optional(
@@ -538,8 +541,11 @@ export const updateGitHubApp = mutation({
     webhookStatus: v.optional(
       v.union(v.literal('unknown'), v.literal('ready'), v.literal('missing')),
     ),
+    installStartedAt: v.optional(v.string()),
     installedAt: v.optional(v.string()),
+    lastCallbackAt: v.optional(v.string()),
     lastSyncedAt: v.optional(v.string()),
+    lastError: v.optional(v.string()),
   },
   handler: async (
     ctx: GenericMutationCtx<AnyDataModel>,
@@ -550,14 +556,18 @@ export const updateGitHubApp = mutation({
       appSlug?: string;
       appName?: string;
       installUrl?: string;
+      callbackState?: string;
       installationId?: string;
       accountLogin?: string;
       accountType?: 'user' | 'organization';
       repositorySelection?: 'selected' | 'all';
       selectedRepositories?: string[];
       webhookStatus?: GitHubAppOnboardingUpdate['webhookStatus'];
+      installStartedAt?: string;
       installedAt?: string;
+      lastCallbackAt?: string;
       lastSyncedAt?: string;
+      lastError?: string;
     },
   ) =>
     mutateStateWithCapability(ctx, args, 'project.setup', (state) =>
@@ -566,14 +576,60 @@ export const updateGitHubApp = mutation({
         appSlug: args.appSlug,
         appName: args.appName,
         installUrl: args.installUrl,
+        callbackState: args.callbackState,
         installationId: args.installationId,
         accountLogin: args.accountLogin,
         accountType: args.accountType,
         repositorySelection: args.repositorySelection,
         selectedRepositories: args.selectedRepositories,
         webhookStatus: args.webhookStatus,
+        installStartedAt: args.installStartedAt,
         installedAt: args.installedAt,
+        lastCallbackAt: args.lastCallbackAt,
         lastSyncedAt: args.lastSyncedAt,
+        lastError: args.lastError,
+      }),
+    ),
+});
+
+export const startGitHubInstall = mutation({
+  args: scopeArgs,
+  handler: async (
+    ctx: GenericMutationCtx<AnyDataModel>,
+    args: { workspaceSlug?: string; projectSlug?: string },
+  ) =>
+    mutateStateWithCapability(ctx, args, 'project.setup', (state) =>
+      prepareGitHubAppInstall(state),
+    ),
+});
+
+export const completeGitHubInstall = mutation({
+  args: {
+    ...scopeArgs,
+    state: v.optional(v.string()),
+    installationId: v.optional(v.string()),
+    accountLogin: v.optional(v.string()),
+    accountType: v.optional(
+      v.union(v.literal('user'), v.literal('organization')),
+    ),
+  },
+  handler: async (
+    ctx: GenericMutationCtx<AnyDataModel>,
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      state?: string;
+      installationId?: string;
+      accountLogin?: string;
+      accountType?: 'user' | 'organization';
+    },
+  ) =>
+    mutateState(ctx, args, (currentState) =>
+      completeGitHubAppInstall(currentState, {
+        callbackState: args.state,
+        installationId: args.installationId,
+        accountLogin: args.accountLogin,
+        accountType: args.accountType,
       }),
     ),
 });

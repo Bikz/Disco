@@ -280,6 +280,34 @@ export async function updateCloudGitHubApp(
   });
 }
 
+export async function startCloudGitHubAppInstall(projectId: string) {
+  return request<{
+    snapshot: CloudSnapshot;
+    installUrl?: string;
+  }>(`/api/projects/${projectId}/github/install/start`, {
+    method: 'POST',
+  });
+}
+
+export async function completeCloudGitHubAppInstall(
+  projectId: string,
+  payload: {
+    state?: string;
+    installationId?: string;
+    installation_id?: string;
+    accountLogin?: string;
+    accountType?: 'organization' | 'user';
+  },
+) {
+  return request<CloudSnapshot>(
+    `/api/projects/${projectId}/github/install/callback`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
 export async function configureCloudChannels(projectId: string) {
   return request<CloudSnapshot>(`/api/projects/${projectId}/channels`, {
     method: 'POST',

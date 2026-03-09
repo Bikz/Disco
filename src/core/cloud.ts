@@ -113,9 +113,13 @@ export function createGitHubAppOnboarding(
       appSlug,
       appName: 'Disco GitHub App',
       installUrl,
+      callbackState: undefined,
       repositorySelection: 'selected',
       selectedRepositories: [],
       webhookStatus: 'unknown',
+      installStartedAt: undefined,
+      lastCallbackAt: undefined,
+      lastError: undefined,
     };
   }
 
@@ -124,9 +128,13 @@ export function createGitHubAppOnboarding(
     appSlug,
     appName: 'Disco GitHub App',
     installUrl,
+    callbackState: undefined,
     repositorySelection: 'selected',
     selectedRepositories: [],
     webhookStatus: 'missing',
+    installStartedAt: undefined,
+    lastCallbackAt: undefined,
+    lastError: undefined,
   };
 }
 
