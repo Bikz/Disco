@@ -308,6 +308,15 @@ export async function completeCloudGitHubAppInstall(
   );
 }
 
+export async function discoverCloudGitHubRepositories(projectId: string) {
+  return request<CloudSnapshot>(
+    `/api/projects/${projectId}/github/repositories/discover`,
+    {
+      method: 'POST',
+    },
+  );
+}
+
 export async function configureCloudChannels(projectId: string) {
   return request<CloudSnapshot>(`/api/projects/${projectId}/channels`, {
     method: 'POST',

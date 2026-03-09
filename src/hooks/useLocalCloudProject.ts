@@ -10,6 +10,7 @@ import {
   configureCloudDeploy,
   connectCloudRepository,
   createCloudProject,
+  discoverCloudGitHubRepositories,
   fetchCloudAutomation,
   fetchCloudSnapshot,
   generateCloudDraft,
@@ -138,6 +139,7 @@ export function useLocalCloudProject() {
     updateChannelSettings,
     updateDeploySettings,
     completeGitHubAppInstall,
+    discoverGitHubRepositories,
     updateGitHubAppSettings,
     updateHostedSettings,
     updateProjectIdentity,
@@ -231,6 +233,11 @@ export function useLocalCloudProject() {
     accountType?: 'organization' | 'user';
   }) {
     await mutate(() => completeCloudGitHubAppInstall(project.id, payload));
+  }
+
+  async function discoverGitHubRepositories() {
+    assertCanPerform(viewer.membership.role, 'project.setup');
+    await mutate(() => discoverCloudGitHubRepositories(project.id));
   }
 
   async function subscribe(email: string) {

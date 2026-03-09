@@ -12,6 +12,7 @@ import { assertCanPerform } from '../core/authorization';
 import { createCloudViewerContext } from '../core/cloud';
 import {
   approveCloudDraft,
+  discoverCloudGitHubRepositories,
   fetchCloudSnapshot,
   updateCloudHostedPageSettings,
 } from '../core/cloud-client';
@@ -434,6 +435,7 @@ export function useConvexCloudProject() {
     updateHostedSettings,
     updateDeploySettings,
     completeGitHubAppInstall,
+    discoverGitHubRepositories,
     updateGitHubAppSettings,
     updateChannelSettings,
     updateProjectIdentity,
@@ -707,6 +709,13 @@ export function useConvexCloudProject() {
         accountLogin: payload.accountLogin,
         accountType: payload.accountType,
       }),
+    );
+  }
+
+  async function discoverGitHubRepositories() {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.setup');
+    await mutateWithLocalSideEffect(() =>
+      discoverCloudGitHubRepositories(currentSnapshot.project.id),
     );
   }
 

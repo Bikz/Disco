@@ -162,6 +162,16 @@ Optional deploy webhook secret:
 export DISCO_DEPLOY_WEBHOOK_SECRET="..."
 ```
 
+Optional GitHub onboarding and hosted sync token for local development:
+
+```bash
+export DISCO_GITHUB_TOKEN="ghp_..."
+```
+
+`DISCO_GITHUB_TOKEN` is currently used by the local Cloud API for GitHub
+repository discovery, API-backed sync, and hosted writeback flows while the full
+installation-token lifecycle is still being wired.
+
 ## CLI
 
 Stable commands:

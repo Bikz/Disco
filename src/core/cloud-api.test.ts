@@ -701,6 +701,97 @@ describe('cloud api', () => {
     }
   });
 
+  test('discovers installed GitHub repositories and syncs the default branch', async () => {
+    const harness = await createApiHarness();
+    const originalFetch = globalThis.fetch;
+    const originalGitHubToken = process.env.DISCO_GITHUB_TOKEN;
+    process.env.DISCO_GITHUB_TOKEN = 'github-token';
+    globalThis.fetch = (async (input, init) => {
+      const url = String(input);
+      if (
+        url ===
+        'https://api.github.com/orgs/acme/repos?per_page=100&sort=updated'
+      ) {
+        assert.equal(
+          init?.headers ? new Headers(init.headers).get('authorization') : null,
+          'Bearer github-token',
+        );
+        return new Response(
+          JSON.stringify([
+            {
+              full_name: 'acme/platform',
+              default_branch: 'trunk',
+            },
+            {
+              full_name: 'acme/docs',
+              default_branch: 'main',
+            },
+          ]),
+          { status: 200 },
+        );
+      }
+
+      return originalFetch(input, init);
+    }) as typeof fetch;
+
+    try {
+      await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/projects/${harness.state.project.id}/repository`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            provider: 'github',
+            owner: 'acme',
+            name: 'platform',
+            branch: 'main',
+          }),
+        },
+      );
+      await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/projects/${harness.state.project.id}/github`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            status: 'installed',
+            accountLogin: 'acme',
+            accountType: 'organization',
+            repositorySelection: 'selected',
+            webhookStatus: 'ready',
+          }),
+        },
+      );
+
+      const discovered = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/projects/${harness.state.project.id}/github/repositories/discover`,
+        {
+          method: 'POST',
+        },
+      );
+
+      assert.deepEqual(discovered.project.githubApp.selectedRepositories, [
+        'acme/platform',
+        'acme/docs',
+      ]);
+      assert.equal(discovered.project.githubApp.lastError, undefined);
+      assert.equal(discovered.project.repository.branch, 'trunk');
+      assert.ok(discovered.project.githubApp.lastSyncedAt);
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalGitHubToken === undefined) {
+        delete process.env.DISCO_GITHUB_TOKEN;
+      } else {
+        process.env.DISCO_GITHUB_TOKEN = originalGitHubToken;
+      }
+      await closeServer(harness.server);
+    }
+  });
+
   test('enforces role-based permissions for protected control-plane actions', async () => {
     const harness = await createApiHarness({ role: 'viewer' });
 

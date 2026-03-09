@@ -38,6 +38,7 @@ export default function App() {
     recordAnalytics,
     retryChannel,
     completeGitHubAppInstall,
+    discoverGitHubRepositories,
     selectProject,
     subscribe,
     submitReview,
@@ -267,6 +268,7 @@ export default function App() {
 
       <GitHubOnboardingPanel
         mutating={mutating}
+        onDiscoverGitHubRepositories={discoverGitHubRepositories}
         onPrepareGitHubAppInstall={startGitHubAppInstall}
         onUpdateGitHubAppSettings={updateGitHubAppSettings}
         project={project}

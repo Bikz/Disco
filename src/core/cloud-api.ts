@@ -39,6 +39,7 @@ import {
   detectDeployProviderFromUrl,
   resolveDeployProvider,
 } from './providers';
+import { fetchGitHubRepositories } from './server-github-repositories';
 import { verifyGitHubWebhookSignature } from './server-webhooks';
 import { persistCloudState } from './storage';
 import type {
@@ -384,6 +385,68 @@ export function createDiscoCloudApiServer(
       });
       await persistState(state);
       return sendJson(response, 200, createCloudSnapshot(state));
+    }
+
+    if (
+      request.method === 'POST' &&
+      url.pathname ===
+        `/api/projects/${state.project.id}/github/repositories/discover`
+    ) {
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'project.setup',
+        async () => {
+          const githubToken = process.env.DISCO_GITHUB_TOKEN;
+          if (!githubToken) {
+            throw new Error(
+              'DISCO_GITHUB_TOKEN is required to discover installed GitHub repositories.',
+            );
+          }
+
+          const accountLogin = state.project.githubApp.accountLogin?.trim();
+          const accountType = state.project.githubApp.accountType;
+          if (!accountLogin || !accountType) {
+            throw new Error(
+              'GitHub App onboarding must include an account login and account type before discovery can run.',
+            );
+          }
+
+          const repositories = await fetchGitHubRepositories({
+            accountLogin,
+            accountType,
+            token: githubToken,
+          });
+          const discoveredRepositoryNames = repositories.map(
+            (repository) => repository.fullName,
+          );
+          const connectedRepository = repositories.find(
+            (repository) =>
+              repository.fullName.toLowerCase() ===
+              `${state.project.repository.owner}/${state.project.repository.name}`.toLowerCase(),
+          );
+          state = updateGitHubAppOnboarding(state, {
+            selectedRepositories:
+              state.project.githubApp.repositorySelection === 'all'
+                ? []
+                : discoveredRepositoryNames,
+            lastSyncedAt: now(),
+            lastError:
+              discoveredRepositoryNames.length === 0
+                ? 'No repositories were returned for this GitHub App installation.'
+                : '',
+          });
+
+          if (connectedRepository) {
+            state = updateRepositoryConnection(state, {
+              branch: connectedRepository.defaultBranch,
+            });
+          }
+
+          await persistState(state);
+          return createCloudSnapshot(state);
+        },
+      );
     }
 
     if (

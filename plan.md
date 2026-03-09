@@ -14,7 +14,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 
 - real hosted auth provider and server-verified sessions
 - real multi-project/workspace scoping
-- GitHub App callbacks and install token lifecycle
+- GitHub App installation token lifecycle and repository discovery-backed onboarding
 - compare-range and backfill ingestion depth
 - hosted auth-backed reviewer attribution
 
@@ -48,12 +48,13 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - production GitHub commit-mode writeback
 - explicit signed-in and signed-out dashboard session shell
 - callback-safe GitHub App install lifecycle in the dashboard
+- post-install GitHub repository discovery with branch sync
 
 ### Missing or not production-ready
 
 - auth and workspace membership
 - project scoping beyond a singleton state bridge
-- GitHub App install flow
+- GitHub App installation token lifecycle
 - webhook ingress and idempotent jobs
 - compare-range and backfill ingestion depth
 - billing and operational hardening
@@ -62,13 +63,17 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 
 ### Current phase
 
-GitHub App install and callback flow are now the highest-ROI ship blockers.
+GitHub App onboarding depth and install-token-backed sync are now the highest-ROI
+ship blockers.
 
 Reason:
 
 - Disco now has a real session shell for sign-in, attributable review and publish actions, GitHub onboarding, webhook automation, API-backed sync, and hosted-safe commit-mode writeback.
-- The next blocked North Star journey is self-serve GitHub onboarding: users still cannot complete a real GitHub App install callback and repository discovery lifecycle.
-- Closing that gap unlocks actual repo connection instead of simulated install state.
+- The next blocked North Star journey is self-serve GitHub onboarding: users can
+  now complete a callback-safe install and discover repositories, but hosted
+  sync still depends on a static GitHub token rather than installation tokens.
+- Closing that gap unlocks a real GitHub-native onboarding loop instead of a
+  partially simulated install state.
 
 ## Active Epic
 
@@ -87,10 +92,10 @@ Give Disco Cloud a real hosted identity and installation flow so teams can sign 
 
 ### Scope for this implementation slice
 
-- add hosted auth session plumbing and route-level gating
-- add install-state transitions and callback-safe persistence for GitHub App onboarding
-- thread authenticated user identity through review, approval, and publish events
+- finish GitHub onboarding from install initiation through repository discovery
+- keep review and publish attribution tied to the active session shell
 - preserve current local development flows behind explicit fallback behavior
+- stage the codebase for installation-token-backed sync next
 
 ### Out of scope for this slice
 
@@ -100,9 +105,10 @@ Give Disco Cloud a real hosted identity and installation flow so teams can sign 
 ## Next Epics
 
 1. Epic 7: Hosted Auth and GitHub App Install Flow
-2. Epic 8: Compare-Range Ingestion and Historical Backfills
-3. Epic 9: GitHub PR Writeback and Conflict Handling
-4. Epic 10: Billing, Entitlements, and Operational Hardening
+2. Epic 8: GitHub Installation Tokens, Webhooks, and Sync Hardening
+3. Epic 9: Compare-Range Ingestion and Historical Backfills
+4. Epic 10: GitHub PR Writeback and Conflict Handling
+5. Epic 11: Billing, Entitlements, and Operational Hardening
 
 ## Definition of Done for the current slice
 
@@ -128,7 +134,8 @@ Give Disco Cloud a real hosted identity and installation flow so teams can sign 
 - [x] Hosted-safe GitHub commit-mode writeback for approved changelog publishes
 - [x] Hosted session shell and attributable review/publish actions
 - [x] Callback-safe GitHub App install preparation and completion flow
-- [ ] Real GitHub App install and callback flow
+- [x] Post-install GitHub repository discovery with default-branch sync
+- [ ] GitHub installation token lifecycle and webhook-backed sync
 - [ ] Compare-range and backfill ingestion depth
 - [ ] PR-mode GitHub writeback and conflict handling
 
@@ -150,7 +157,7 @@ Replace seeded viewer state with authenticated hosted users and a real GitHub Ap
 #### First implementation slice
 
 - add GitHub App callback and install persistence in the project model
-- connect onboarding state to real callback parameters and repository selection updates
+- connect onboarding state to real callback parameters and repository discovery updates
 - surface install lifecycle blockers and next actions in the dashboard
 - preserve the new attributable session shell while a real hosted auth provider lands later
 
@@ -159,10 +166,12 @@ Replace seeded viewer state with authenticated hosted users and a real GitHub Ap
 - [x] GitHub onboarding is now a first-class setup surface with durable state
 - [x] GitHub install sessions now persist callback state, install timing, and install errors
 - [x] repository provider changes now reset GitHub onboarding to sane defaults
+- [x] repository discovery can now hydrate selected repositories and default branch from GitHub
 - [x] webhook ingress contract
 - [x] job queue and idempotency model
 - [x] background automation for draft generation and publish flows
 - [x] API-backed GitHub commit ingestion
 - [x] GitHub commit-mode writeback for approved publishes
 - [x] hosted session shell and attributed sessions
-- [ ] real install callback and repo discovery flow
+- [x] real install callback and repo discovery flow
+- [ ] GitHub installation tokens for per-install sync and writeback

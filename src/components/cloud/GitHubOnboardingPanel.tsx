@@ -8,6 +8,7 @@ import type {
 } from '../../lib/types';
 
 export function GitHubOnboardingPanel(props: {
+  onDiscoverGitHubRepositories: () => Promise<void>;
   mutating: boolean;
   onPrepareGitHubAppInstall: () => Promise<string | undefined>;
   onUpdateGitHubAppSettings: (
@@ -261,6 +262,22 @@ export function GitHubOnboardingPanel(props: {
             </button>
             <button
               className="control-bar__button control-bar__button--ghost"
+              disabled={
+                !githubEnabled ||
+                !canManageSetup ||
+                props.mutating ||
+                status !== 'installed' ||
+                accountLogin.trim().length === 0
+              }
+              onClick={() => {
+                void props.onDiscoverGitHubRepositories();
+              }}
+              type="button"
+            >
+              Discover repositories
+            </button>
+            <button
+              className="control-bar__button control-bar__button--ghost"
               disabled={!githubEnabled || !canManageSetup || props.mutating}
               type="submit"
             >
@@ -285,6 +302,11 @@ export function GitHubOnboardingPanel(props: {
               {props.project.githubApp.callbackState
                 ? `Prepared install callback at ${props.project.githubApp.installStartedAt ?? 'an unknown time'}.`
                 : 'Prepare an install session before opening the GitHub App flow so Disco can verify the callback.'}
+            </span>
+            <span className="settings-form__status">
+              {props.project.githubApp.lastSyncedAt
+                ? `Repository discovery last synced at ${props.project.githubApp.lastSyncedAt}.`
+                : 'Run repository discovery after install to prefill the repositories this GitHub App can access.'}
             </span>
           </div>
         </form>
