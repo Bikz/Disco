@@ -7,6 +7,8 @@ interface AuthPanelProps {
   session: DiscoAuthSession;
   syncing: boolean;
   error?: string;
+  hostedAuthRequired: boolean;
+  hostedSignInUrl?: string;
   defaultName: string;
   defaultEmail: string;
   onSignIn: (input: { name: string; email: string; role: CloudRole }) => void;
@@ -75,7 +77,7 @@ export function AuthPanel(props: AuthPanelProps) {
     );
   }
 
-  if (props.session.mode === 'hosted') {
+  if (props.hostedAuthRequired || props.session.mode === 'hosted') {
     return (
       <main className="shell shell--auth">
         <div className="background-orbit background-orbit--left" />
@@ -87,9 +89,9 @@ export function AuthPanel(props: AuthPanelProps) {
               <p className="hero__kicker">Hosted authentication detected.</p>
               <h1>Finalizing your Disco workspace access.</h1>
               <p className="hero__body">
-                Convex auth is connected for this runtime. Disco is checking
-                your workspace membership and syncing your hosted identity
-                before the dashboard loads.
+                {props.hostedAuthRequired
+                  ? 'This Disco Cloud environment requires hosted sign-in before the dashboard can load.'
+                  : 'Convex auth is connected for this runtime. Disco is checking your workspace membership and syncing your hosted identity before the dashboard loads.'}
               </p>
             </div>
 
@@ -101,8 +103,15 @@ export function AuthPanel(props: AuthPanelProps) {
               <p className="auth-card__hint">
                 {props.syncing
                   ? 'Syncing your hosted identity now.'
-                  : 'Waiting for hosted workspace access to finish hydrating.'}
+                  : props.hostedAuthRequired
+                    ? 'Demo access is disabled here. Continue with hosted sign-in to access Disco Cloud.'
+                    : 'Waiting for hosted workspace access to finish hydrating.'}
               </p>
+              {props.hostedSignInUrl ? (
+                <a className="button" href={props.hostedSignInUrl}>
+                  Continue with hosted sign-in
+                </a>
+              ) : null}
               {props.error ? (
                 <p className="auth-card__error" role="alert">
                   {props.error}

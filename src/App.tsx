@@ -122,6 +122,8 @@ export default function App() {
         defaultEmail={activeViewer.user.email}
         defaultName={activeViewer.user.name}
         error={auth.error}
+        hostedAuthRequired={auth.hostedAuthRequired}
+        hostedSignInUrl={auth.hostedSignInUrl}
         onSignIn={auth.signIn}
         onSignOut={auth.signOut}
         runtimeLabel={auth.runtimeLabel}
@@ -141,6 +143,8 @@ export default function App() {
           defaultEmail={activeViewer.user.email}
           defaultName={activeViewer.user.name}
           error={auth.error}
+          hostedAuthRequired={auth.hostedAuthRequired}
+          hostedSignInUrl={auth.hostedSignInUrl}
           onSignIn={auth.signIn}
           onSignOut={auth.signOut}
           runtimeLabel={auth.runtimeLabel}

@@ -111,6 +111,22 @@ Optional frontend runtime binding:
 export VITE_CONVEX_URL="https://<your-deployment>.convex.cloud"
 ```
 
+Optional hosted auth mode controls for the dashboard shell:
+
+```bash
+export VITE_DISCO_AUTH_MODE="required"
+export VITE_DISCO_AUTH_SIGN_IN_URL="https://auth.disco.test/sign-in"
+```
+
+Supported values for `VITE_DISCO_AUTH_MODE`:
+
+- `required`
+  Demo access is disabled and Disco requires hosted sign-in.
+- `optional`
+  Hosted sign-in is available, but local/demo fallback still works.
+- unset
+  Disco keeps the current demo-fallback behavior.
+
 Optional OIDC auth wiring for `convex/auth.config.ts`:
 
 ```bash
@@ -125,6 +141,7 @@ What ships in this slice:
 - `convex/auth.config.ts` gives Disco a Convex auth-provider entry point
 - the React app now mounts a Convex provider when `VITE_CONVEX_URL` is configured
 - the app reads and mutates Disco Cloud state through Convex when `VITE_CONVEX_URL` is configured
+- the dashboard can now require hosted sign-in in Convex-backed deployments instead of silently falling back to demo access
 - the local Disco API is still used for Git/writeback side effects like draft approval and hosted settings commits, so the Git-backed source of truth remains intact while the Cloud state moves to Convex
 
 ## Configuration

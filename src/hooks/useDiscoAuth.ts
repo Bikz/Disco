@@ -30,11 +30,12 @@ export function useDiscoAuth(options: UseDiscoAuthOptions) {
     () => buildDiscoAuthSession(viewer, options.auth, demoSession),
     [demoSession, options.auth, viewer],
   );
+  const hostedAuthRequired = options.runtime.authMode === 'hosted-required';
+  const hostedSignInUrl = options.runtime.signInUrl;
 
-  const requiresSignIn =
-    session.mode === 'hosted'
-      ? session.status !== 'signed-in'
-      : session.status !== 'signed-in';
+  const requiresSignIn = hostedAuthRequired
+    ? session.status !== 'signed-in' || session.mode !== 'hosted'
+    : session.status !== 'signed-in';
   const runtimeLabel = useMemo(
     () =>
       options.runtime.mode === 'convex-ready'
@@ -91,6 +92,8 @@ export function useDiscoAuth(options: UseDiscoAuthOptions) {
     session,
     syncing,
     error,
+    hostedAuthRequired,
+    hostedSignInUrl,
     requiresSignIn,
     runtimeLabel,
     signIn,
@@ -103,6 +106,15 @@ export function useDiscoAuth(options: UseDiscoAuthOptions) {
     role: CloudRole;
     imageUrl?: string;
   }) {
+    if (hostedAuthRequired) {
+      setError(
+        hostedSignInUrl
+          ? 'Hosted sign-in is required in this environment.'
+          : 'Hosted sign-in is required, but no sign-in URL is configured yet.',
+      );
+      return;
+    }
+
     const trimmedName = input.name.trim();
     const trimmedEmail = input.email.trim();
     if (!trimmedName || !trimmedEmail) {

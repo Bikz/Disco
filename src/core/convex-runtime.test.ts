@@ -10,6 +10,7 @@ describe('convex runtime', () => {
     assert.equal(runtime.mode, 'local-api');
     assert.equal(runtime.configured, false);
     assert.equal(runtime.authStrategy, 'none');
+    assert.equal(runtime.authMode, 'demo-fallback');
     assert.equal(runtime.label, 'Local API');
   });
 
@@ -21,6 +22,28 @@ describe('convex runtime', () => {
     assert.equal(runtime.mode, 'convex-ready');
     assert.equal(runtime.configured, true);
     assert.equal(runtime.authStrategy, 'convex');
+    assert.equal(runtime.authMode, 'demo-fallback');
     assert.equal(runtime.convexUrl, 'https://steady-otter-123.convex.cloud');
+  });
+
+  test('supports optional hosted auth when a sign-in url is configured', () => {
+    const runtime = resolveDiscoCloudRuntime({
+      VITE_CONVEX_URL: 'https://steady-otter-123.convex.cloud',
+      VITE_DISCO_AUTH_SIGN_IN_URL: 'https://auth.disco.test/sign-in',
+    });
+
+    assert.equal(runtime.authMode, 'hosted-optional');
+    assert.equal(runtime.signInUrl, 'https://auth.disco.test/sign-in');
+  });
+
+  test('supports required hosted auth for production runtime gating', () => {
+    const runtime = resolveDiscoCloudRuntime({
+      VITE_CONVEX_URL: 'https://steady-otter-123.convex.cloud',
+      VITE_DISCO_AUTH_MODE: 'required',
+      VITE_DISCO_AUTH_SIGN_IN_URL: 'https://auth.disco.test/sign-in',
+    });
+
+    assert.equal(runtime.authMode, 'hosted-required');
+    assert.equal(runtime.signInUrl, 'https://auth.disco.test/sign-in');
   });
 });

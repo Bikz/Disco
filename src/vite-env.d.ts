@@ -2,6 +2,8 @@
 
 interface ImportMetaEnv {
   readonly VITE_CONVEX_URL?: string;
+  readonly VITE_DISCO_AUTH_MODE?: string;
+  readonly VITE_DISCO_AUTH_SIGN_IN_URL?: string;
 }
 
 interface ImportMeta {

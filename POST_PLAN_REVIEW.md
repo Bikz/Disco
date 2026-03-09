@@ -23,10 +23,12 @@
 - Disco can now run an explicit deeper GitHub history backfill from the control plane, using paginated commit ingestion to recover older changelog coverage after install.
 - Disco now supports GitHub PR-mode writeback, and hosted branch updates fail safely instead of force-updating a remote ref when the managed branch changes.
 - Convex snapshots now carry auth metadata, and hosted authenticated users can hydrate and claim demo-owned workspace membership.
+- Convex-backed deployments can now explicitly require hosted sign-in instead of silently falling back to demo access.
 
 ## Partial
 
 - User identity now has a real session shell, backend viewer sync, Convex auth metadata, and hosted workspace hydration, but it is still missing a true provider-backed sign-in UX.
+- Hosted runtime gating is now explicit, but the real provider sign-in and sign-out flow still needs to be wired to production credentials.
 - Hosted project selection is now first-class, role-aware authorization is in place, and workspace hydration can now bind hosted identities, but unauthenticated hosted access still falls back to demo mode.
 - Channel setup can now capture destinations, but secret-backed delivery credentials and auth-bound ownership are still missing.
 - GitHub onboarding is now durable through callback, repository discovery, installation-token-backed server auth, webhook state hydration, missed-event recovery, explicit deeper history backfill, and PR-mode writeback, but hosted multi-user auth is still missing.
@@ -44,6 +46,7 @@
 
 - Continuing to build on singleton state would create migration pain later.
 - Demo-session auth is now clearly separated from hosted auth hydration, but Disco still needs a real provider-backed sign-in path before hosted access is fully trustworthy.
+- Hosted auth can now be required at runtime, but without the final provider flow Disco still depends on environment correctness instead of a fully exercised sign-in path.
 - GitHub publish is now substantially safer, and durable hosted workspace hydration exists, but Disco Cloud still needs provider-backed sign-in and stricter hosted gating before teams can trust multi-user access.
 - Self-serve onboarding is much closer, and hosted automation can now recover from missed events and older history gaps, but authenticated team operation still limits reliability.
 - Repo connection after install is now largely automatic for discovered repos, installation-scoped auth is in place, webhook state hydration works, compare-range sync is live, missed-event recovery exists, explicit backfill is available, and PR-mode writeback works, but authenticated Cloud access is still missing.

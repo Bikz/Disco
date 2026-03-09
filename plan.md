@@ -55,6 +55,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - explicit GitHub history backfill with paginated commit ingestion
 - GitHub PR-mode writeback with fast-forward-safe branch updates
 - Convex auth snapshots and hosted identity hydration
+- explicit hosted auth runtime modes for production gating
 
 ### Missing or not production-ready
 
@@ -143,6 +144,7 @@ Replace demo-session identity with server-verified hosted auth and durable works
 - [x] Deeper backfill ingestion depth
 - [x] PR-mode GitHub writeback and conflict handling
 - [x] Convex auth snapshots and hosted identity hydration
+- [x] explicit hosted auth runtime modes for production gating
 
 ## Next Phase
 
@@ -174,7 +176,8 @@ Add server-verified hosted auth and workspace membership so Disco Cloud can move
 - [x] hosted branch updates now fail safely instead of force-updating remote refs
 - [x] Convex snapshots now carry auth metadata and can hydrate hosted identity
 - [x] demo-owned workspaces can now be claimed by a hosted authenticated user
+- [x] hosted deployments can now require provider-backed sign-in instead of silently allowing demo access
 - [ ] server-verified hosted auth provider
 - [x] durable workspace membership and authenticated session hydration
 - [ ] provider-backed hosted sign-in and sign-out UX
-- [ ] stricter hosted access gating for unauthenticated Convex sessions
+- [x] stricter hosted access gating for unauthenticated Convex sessions
