@@ -39,13 +39,14 @@
 - Disco now ships alert policies as code, deploy-time alert sync, and explicit API/worker/webhook runbooks for hosted incidents.
 - Disco deployments now run hosted smoke validation after Cloud Run rollout, covering API health, GitHub auth redirect, widget loader, and optional public project surfaces.
 - The Vite production build no longer emits the oversized main-bundle warning; hosted dashboard surfaces now load through route and panel-level code-splitting.
+- Slack, Discord, and email delivery setup now use secure credential metadata instead of plain destination strings alone, and the production worker can execute queued publish and delivery jobs with stored credentials.
 
 ## Partial
 
 - User identity now has a real hosted GitHub OAuth session path, backend viewer sync, Convex auth metadata, and hosted workspace hydration, but it still depends on real production credentials and environment setup to be fully exercised.
 - Hosted runtime gating is now explicit and the Bun API returns proper auth failures, but production confidence still depends on staging validation with real provider credentials.
 - Hosted project selection is now first-class, role-aware authorization is in place, and workspace hydration can now bind hosted identities, but unauthenticated hosted access still falls back to demo mode.
-- Channel setup can now capture destinations, but secret-backed delivery credentials and auth-bound ownership are still missing.
+- Channel setup now captures secure credential state and ownership metadata, but live provider-backed delivery validation still depends on real workspace credentials.
 - GitHub onboarding is now durable through callback, repository discovery, installation-token-backed server auth, webhook state hydration, missed-event recovery, explicit deeper history backfill, and PR-mode writeback, but full custom-domain lifecycle management is still incomplete.
 - GitHub webhook ingress is now product-aware and compare-range aware, and the hosted runtime now has observability hooks, alert policies, and runbooks, but live provider-backed validation is still partial.
 - Billing is now structurally in place with server-side entitlement enforcement, but richer upgrade-driven UX and limits communication still need polish.

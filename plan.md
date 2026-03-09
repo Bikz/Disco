@@ -178,6 +178,8 @@ durable hosted artifact metadata instead of dashboard-era assumptions.
 - [x] deployable Cloud Monitoring alert policies and operator runbooks
 - [x] deploy-time hosted smoke validation for API, auth, widget, and public surfaces
 - [x] frontend route and panel code-splitting to remove the production bundle warning
+- [x] secure per-channel credential storage for Slack, Discord, and email delivery setup
+- [x] worker-backed publish and delivery execution using stored channel credentials
 
 ## Next Phase
 

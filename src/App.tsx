@@ -94,6 +94,7 @@ export default function App() {
     triggerGitHubWebhook,
     unsubscribeSubscriber,
     updateDraft,
+    updateChannelCredentials,
     updateChannelSettings,
     updateDeploySettings,
     updateGitHubAppSettings,
@@ -379,6 +380,7 @@ export default function App() {
           onMarkChannelsConfigured={markChannelsConfigured}
           onMarkDeployConfigured={markDeployConfigured}
           onMarkRepositoryConnected={markRepositoryConnected}
+          onUpdateChannelCredentials={updateChannelCredentials}
           onUpdateChannelSettings={updateChannelSettings}
           onUpdateDeploySettings={updateDeploySettings}
           onUpdateRepositorySettings={updateRepositorySettings}

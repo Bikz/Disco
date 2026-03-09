@@ -18,6 +18,7 @@ import {
   createBillingPortalSession,
   discoverCloudGitHubRepositories,
   fetchCloudSnapshot,
+  updateCloudChannelCredentials,
   updateCloudHostedPageSettings,
   verifyCloudHostedDomain,
 } from '../core/cloud-client';
@@ -36,6 +37,7 @@ import type {
   DraftBatchUpdate,
   GitHubAppOnboardingUpdate,
   HostedPageSettingsUpdate,
+  ProjectChannelCredentialUpdate,
   ProjectChannelUpdate,
   ProjectEnvironmentUpdate,
   RepositoryConnectionUpdate,
@@ -517,6 +519,7 @@ export function useConvexCloudProject() {
     discoverGitHubRepositories,
     updateGitHubAppSettings,
     updateChannelSettings,
+    updateChannelCredentials,
     updateProjectIdentity,
     startGitHubAppInstall,
     updateRepositorySettings,
@@ -835,6 +838,18 @@ export function useConvexCloudProject() {
         channelId: payload.id,
         destinationLabel: payload.destinationLabel,
         publishedUrl: payload.publishedUrl,
+      }),
+    );
+  }
+
+  async function updateChannelCredentials(
+    payload: ProjectChannelCredentialUpdate,
+  ) {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.setup');
+    await mutateWithLocalSideEffect(() =>
+      updateCloudChannelCredentials(payload.id, {
+        secretValue: payload.secretValue,
+        clear: payload.clear,
       }),
     );
   }

@@ -1,4 +1,6 @@
+import { resolveWebhookFormat } from './output';
 import type {
+  ChannelCredentialStatus,
   CloudProject,
   CloudUser,
   CloudViewerContext,
@@ -257,6 +259,7 @@ function createDefaultChannels(
   const publishedAt = feed.project.publishedAt ?? feed.project.generatedAt;
   const hostedPage = config?.outputs?.hostedPage;
   const hostedUrl = resolveHostedUrl(feed, config);
+  const configuredWebhookFormat = config ? resolveWebhookFormat(config) : null;
   const channels: ProjectOutputChannel[] = [
     {
       id: 'channel_hosted',
@@ -344,13 +347,24 @@ function createDefaultChannels(
     },
   ];
 
-  const notificationChannels = [
+  const notificationChannels: Array<{
+    id: string;
+    kind: 'slack' | 'discord' | 'email-digest';
+    label: string;
+    enabled: boolean;
+    destinationLabel: string;
+    credentialStatus: ChannelCredentialStatus;
+  }> = [
     {
       id: 'channel_slack',
       kind: 'slack' as const,
       label: 'Slack digest',
       enabled: config?.outputs?.notifications?.slack ?? false,
       destinationLabel: 'Slack release digest',
+      credentialStatus:
+        configuredWebhookFormat === 'slack'
+          ? ('configured' as const)
+          : ('missing' as const),
     },
     {
       id: 'channel_discord',
@@ -358,6 +372,10 @@ function createDefaultChannels(
       label: 'Discord digest',
       enabled: config?.outputs?.notifications?.discord ?? false,
       destinationLabel: 'Discord release digest',
+      credentialStatus:
+        configuredWebhookFormat === 'discord'
+          ? ('configured' as const)
+          : ('missing' as const),
     },
     {
       id: 'channel_email',
@@ -365,24 +383,32 @@ function createDefaultChannels(
       label: 'Email digest',
       enabled: config?.outputs?.notifications?.emailDigest ?? false,
       destinationLabel: 'Email release digest',
+      credentialStatus: 'missing' as const,
     },
   ];
 
   for (const channel of notificationChannels) {
+    const configured = channel.credentialStatus === 'configured';
     channels.push({
       id: channel.id,
       kind: channel.kind,
       label: channel.label,
-      status: channel.enabled ? 'live' : 'draft',
-      publishStatus: channel.enabled ? 'published' : 'draft',
-      deliveryState: channel.enabled ? 'delivered' : 'idle',
+      status: configured ? (channel.enabled ? 'live' : 'draft') : 'attention',
+      publishStatus: configured && channel.enabled ? 'published' : 'draft',
+      deliveryState: configured && channel.enabled ? 'delivered' : 'idle',
       destinationLabel: channel.destinationLabel,
-      lastPublishedAt: channel.enabled ? publishedAt : undefined,
+      lastPublishedAt: configured && channel.enabled ? publishedAt : undefined,
       deliveryLog: [],
-      deliverySummary: channel.enabled
-        ? `Latest approved changelog has been delivered to ${channel.label.toLowerCase()}.`
-        : `${channel.label} is configured but not published yet.`,
+      deliverySummary:
+        configured && channel.enabled
+          ? `Latest approved changelog has been delivered to ${channel.label.toLowerCase()}.`
+          : `${channel.label} is waiting for a secure delivery credential.`,
       subscriberCount: channel.kind === 'email-digest' ? 0 : undefined,
+      credentialStatus: channel.credentialStatus,
+      credentialLabel:
+        configured && channel.kind !== 'email-digest'
+          ? 'Migrated from disco.config webhook'
+          : undefined,
     });
   }
 

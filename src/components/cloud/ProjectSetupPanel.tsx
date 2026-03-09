@@ -12,6 +12,11 @@ import type {
 export function ProjectSetupPanel(props: {
   mutating: boolean;
   onMarkChannelsConfigured: () => Promise<void>;
+  onUpdateChannelCredentials: (payload: {
+    id: string;
+    secretValue?: string;
+    clear?: boolean;
+  }) => Promise<void>;
   onMarkDeployConfigured: () => Promise<void>;
   onMarkRepositoryConnected: () => Promise<void>;
   onUpdateChannelSettings: (payload: ProjectChannelUpdate) => Promise<void>;
@@ -37,6 +42,9 @@ export function ProjectSetupPanel(props: {
   const [channelDestinations, setChannelDestinations] = useState(() =>
     createChannelDestinations(props.project),
   );
+  const [channelSecrets, setChannelSecrets] = useState<Record<string, string>>(
+    {},
+  );
   const canManageSetup = canPerform(
     props.viewer.membership.role,
     'project.setup',
@@ -55,6 +63,7 @@ export function ProjectSetupPanel(props: {
     setDeployProvider(props.project.environments[0]?.provider ?? 'none');
     setEnvironmentName(props.project.environments[0]?.name ?? 'Production');
     setChannelDestinations(createChannelDestinations(props.project));
+    setChannelSecrets({});
   }, [props.project]);
   const configurableChannels = props.project.channels.filter(
     (channel) =>
@@ -236,35 +245,106 @@ export function ProjectSetupPanel(props: {
         </p>
         <div className="settings-form__stack">
           {configurableChannels.map((channel) => (
-            <div className="settings-form__pair" key={channel.id}>
-              <label className="settings-form__field">
-                <span>{channel.label}</span>
-                <input
-                  disabled={!canManageSetup || props.mutating}
-                  onChange={(event) =>
-                    setChannelDestinations((current) => ({
-                      ...current,
-                      [channel.id]: event.target.value,
-                    }))
+            <div className="settings-form__stack" key={channel.id}>
+              <div className="settings-form__pair">
+                <label className="settings-form__field">
+                  <span>{channel.label}</span>
+                  <input
+                    disabled={!canManageSetup || props.mutating}
+                    onChange={(event) =>
+                      setChannelDestinations((current) => ({
+                        ...current,
+                        [channel.id]: event.target.value,
+                      }))
+                    }
+                    placeholder={resolveChannelPlaceholder(channel.kind)}
+                    type="text"
+                    value={channelDestinations[channel.id] ?? ''}
+                  />
+                </label>
+                <button
+                  className="control-bar__button control-bar__button--ghost"
+                  disabled={props.mutating || !canManageSetup}
+                  onClick={() =>
+                    void props.onUpdateChannelSettings({
+                      id: channel.id,
+                      destinationLabel: channelDestinations[channel.id] ?? '',
+                    })
                   }
-                  placeholder={resolveChannelPlaceholder(channel.kind)}
-                  type="text"
-                  value={channelDestinations[channel.id] ?? ''}
-                />
-              </label>
-              <button
-                className="control-bar__button control-bar__button--ghost"
-                disabled={props.mutating || !canManageSetup}
-                onClick={() =>
-                  void props.onUpdateChannelSettings({
-                    id: channel.id,
-                    destinationLabel: channelDestinations[channel.id] ?? '',
-                  })
-                }
-                type="button"
-              >
-                Save {channel.label}
-              </button>
+                  type="button"
+                >
+                  Save {channel.label}
+                </button>
+              </div>
+              {channel.kind === 'slack' ||
+              channel.kind === 'discord' ||
+              channel.kind === 'email-digest' ? (
+                <div className="settings-form__pair">
+                  <label className="settings-form__field">
+                    <span>
+                      {channel.kind === 'email-digest'
+                        ? 'Provider token'
+                        : 'Secure webhook'}
+                    </span>
+                    <input
+                      disabled={!canManageSetup || props.mutating}
+                      onChange={(event) =>
+                        setChannelSecrets((current) => ({
+                          ...current,
+                          [channel.id]: event.target.value,
+                        }))
+                      }
+                      placeholder={resolveChannelSecretPlaceholder(
+                        channel.kind,
+                      )}
+                      type="password"
+                      value={channelSecrets[channel.id] ?? ''}
+                    />
+                  </label>
+                  <button
+                    className="control-bar__button control-bar__button--ghost"
+                    disabled={
+                      props.mutating ||
+                      !canManageSetup ||
+                      !(channelSecrets[channel.id]?.trim().length ?? 0)
+                    }
+                    onClick={() =>
+                      void props
+                        .onUpdateChannelCredentials({
+                          id: channel.id,
+                          secretValue: channelSecrets[channel.id] ?? '',
+                        })
+                        .then(() =>
+                          setChannelSecrets((current) => ({
+                            ...current,
+                            [channel.id]: '',
+                          })),
+                        )
+                    }
+                    type="button"
+                  >
+                    Save credential
+                  </button>
+                  {channel.credentialStatus === 'configured' ? (
+                    <button
+                      className="control-bar__button control-bar__button--ghost"
+                      disabled={props.mutating || !canManageSetup}
+                      onClick={() =>
+                        void props.onUpdateChannelCredentials({
+                          id: channel.id,
+                          clear: true,
+                        })
+                      }
+                      type="button"
+                    >
+                      Clear credential
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              <span className="settings-form__status">
+                {resolveCredentialStatus(channel)}
+              </span>
             </div>
           ))}
         </div>
@@ -367,4 +447,40 @@ function resolveChannelPlaceholder(
   }
 
   return 'Digest audience or internal mailing list';
+}
+
+function resolveChannelSecretPlaceholder(
+  kind: CloudProject['channels'][number]['kind'],
+) {
+  if (kind === 'email-digest') {
+    return 'Email delivery provider token';
+  }
+
+  return kind === 'slack'
+    ? 'https://hooks.slack.com/services/...'
+    : 'https://discord.com/api/webhooks/...';
+}
+
+function resolveCredentialStatus(channel: CloudProject['channels'][number]) {
+  if (
+    channel.kind !== 'slack' &&
+    channel.kind !== 'discord' &&
+    channel.kind !== 'email-digest'
+  ) {
+    return 'No secure credential required for this surface.';
+  }
+
+  if (channel.credentialStatus === 'configured') {
+    const endpoint = channel.credentialEndpointHint ?? 'stored credential';
+    const owner = channel.credentialUpdatedBy
+      ? ` by ${channel.credentialUpdatedBy}`
+      : '';
+    return `Secure credential configured${owner} (${endpoint}).`;
+  }
+
+  if (channel.credentialStatus === 'invalid') {
+    return 'The last secure credential failed validation and needs attention.';
+  }
+
+  return 'A secure credential is required before Disco can deliver this channel.';
 }

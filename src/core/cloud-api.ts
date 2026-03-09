@@ -32,6 +32,7 @@ import {
   updateDraftBatch,
   updateGitHubAppOnboarding,
   updateHostedPageSettings,
+  updateProjectChannelCredential,
   updateProjectChannelSettings,
   updateProjectEnvironment,
   updateProjectSetup,
@@ -889,6 +890,45 @@ export function createDiscoCloudApiServer(
               'string'
                 ? ((payload as Record<string, unknown>).publishedUrl as string)
                 : undefined,
+          });
+          await persistState(state);
+          return createCloudSnapshot(state);
+        },
+      );
+    }
+
+    if (
+      request.method === 'POST' &&
+      url.pathname.startsWith('/api/channels/') &&
+      url.pathname.endsWith('/credentials')
+    ) {
+      const [, , , channelId] = url.pathname.split('/');
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'project.setup',
+        async () => {
+          const payload = await readJson(request);
+          const clear =
+            typeof (payload as Record<string, unknown>)?.clear === 'boolean'
+              ? ((payload as Record<string, unknown>).clear as boolean)
+              : false;
+          const secretValue =
+            typeof (payload as Record<string, unknown>)?.secretValue ===
+            'string'
+              ? ((payload as Record<string, unknown>).secretValue as string)
+              : undefined;
+          state = updateProjectChannelCredential(state, {
+            id: channelId,
+            clear,
+            secretValue,
+            endpointHint: clear
+              ? undefined
+              : secretValue
+                ? 'secure credential configured'
+                : undefined,
+            updatedAt: now(),
+            updatedBy: state.viewer.user.name,
           });
           await persistState(state);
           return createCloudSnapshot(state);

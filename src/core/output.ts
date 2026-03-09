@@ -67,7 +67,7 @@ export interface HostedSurfaceModel {
 export function resolveWebhookFormat(
   config: DiscoConfig,
 ): WebhookFormat | null {
-  if (config.webhookFormat) {
+  if (config.webhookFormat && config.webhookUrl) {
     return config.webhookFormat;
   }
 

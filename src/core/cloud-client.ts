@@ -6,6 +6,7 @@ import type {
   DraftBatchUpdate,
   GitHubAppOnboardingUpdate,
   HostedPageSettingsUpdate,
+  ProjectChannelCredentialUpdate,
   ProjectChannelUpdate,
   ProjectEnvironmentUpdate,
   RepositoryConnectionUpdate,
@@ -265,6 +266,16 @@ export async function updateCloudChannel(
   payload: Omit<ProjectChannelUpdate, 'id'>,
 ) {
   return request<CloudSnapshot>(`/api/channels/${channelId}/settings`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateCloudChannelCredentials(
+  channelId: string,
+  payload: Omit<ProjectChannelCredentialUpdate, 'id'>,
+) {
+  return request<CloudSnapshot>(`/api/channels/${channelId}/credentials`, {
     method: 'POST',
     body: JSON.stringify(payload),
   });

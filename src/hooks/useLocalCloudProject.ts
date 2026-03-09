@@ -31,6 +31,7 @@ import {
   syncCloudProject,
   unsubscribeCloudSubscriber,
   updateCloudChannel,
+  updateCloudChannelCredentials,
   updateCloudDeploy,
   updateCloudDraft,
   updateCloudDraftReviewers,
@@ -50,6 +51,7 @@ import type {
   DraftBatchUpdate,
   GitHubAppOnboardingUpdate,
   HostedPageSettingsUpdate,
+  ProjectChannelCredentialUpdate,
   ProjectChannelUpdate,
   ProjectEnvironmentUpdate,
   RepositoryConnectionUpdate,
@@ -149,6 +151,7 @@ export function useLocalCloudProject() {
     unsubscribeSubscriber,
     updateDraft,
     updateChannelSettings,
+    updateChannelCredentials,
     updateDeploySettings,
     completeGitHubAppInstall,
     discoverGitHubRepositories,
@@ -411,6 +414,18 @@ export function useLocalCloudProject() {
       updateCloudChannel(payload.id, {
         destinationLabel: payload.destinationLabel,
         publishedUrl: payload.publishedUrl,
+      }),
+    );
+  }
+
+  async function updateChannelCredentials(
+    payload: ProjectChannelCredentialUpdate,
+  ) {
+    assertCanPerform(viewer.membership.role, 'project.setup');
+    await mutate(() =>
+      updateCloudChannelCredentials(payload.id, {
+        secretValue: payload.secretValue,
+        clear: payload.clear,
       }),
     );
   }

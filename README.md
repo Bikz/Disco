@@ -206,6 +206,7 @@ Use [`.env.example`](/Users/bikram/Developer/Disco/.env.example) as the source
 of truth for local and hosted setup. The most important groups are:
 
 - runtime: `DISCO_BASE_URL`, `DISCO_CONVEX_URL`, `DISCO_SESSION_SECRET`
+- secure channel delivery: `DISCO_CHANNEL_CREDENTIALS_SECRET`
 - frontend: `VITE_DISCO_API_URL`, `VITE_CONVEX_URL`, `VITE_DISCO_AUTH_*`
 - GitHub OAuth: `GITHUB_OAUTH_CLIENT_ID`,
   `GITHUB_OAUTH_CLIENT_SECRET`, `GITHUB_OAUTH_CALLBACK_URL`
@@ -257,6 +258,7 @@ Hosted auth and runtime server requirements:
 export DISCO_BASE_URL="http://localhost:8787"
 export DISCO_CONVEX_URL="https://<your-deployment>.convex.cloud"
 export DISCO_SESSION_SECRET="replace-with-a-long-random-secret"
+export DISCO_CHANNEL_CREDENTIALS_SECRET="replace-with-a-second-long-random-secret"
 export GITHUB_OAUTH_CLIENT_ID="..."
 export GITHUB_OAUTH_CLIENT_SECRET="..."
 export GITHUB_OAUTH_CALLBACK_URL="http://localhost:8787/api/auth/github/callback"

@@ -41,6 +41,7 @@ import {
   unsubscribeSubscriber,
   updateDraftBatch,
   updateGitHubAppOnboarding,
+  updateProjectChannelCredential,
   updateProjectChannelSettings,
   updateProjectEnvironment,
   updateProjectSetup,
@@ -756,6 +757,188 @@ export const updateChannel = mutation({
         publishedUrl: args.publishedUrl,
       } satisfies ProjectChannelUpdate),
     ),
+});
+
+export const getChannelCredential = query({
+  args: {
+    ...scopeArgs,
+    channelId: v.string(),
+  },
+  handler: async (
+    ctx: GenericQueryCtx<AnyDataModel>,
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      channelId: string;
+    },
+  ) => {
+    const document = await getSnapshotDocument(ctx, args);
+    if (!document) {
+      return null;
+    }
+
+    const state = document.state as CloudState;
+    const record =
+      (await ctx.db.query('channelCredentials').collect()).find(
+        (candidate) =>
+          String(candidate.workspaceId) ===
+            String(state.project.workspace.id) &&
+          String(candidate.projectId) === String(state.project.id) &&
+          candidate.channelId === args.channelId,
+      ) ?? null;
+
+    if (!record) {
+      return null;
+    }
+
+    return {
+      id: String(record._id),
+      workspaceId: String(record.workspaceId),
+      projectId: String(record.projectId),
+      channelId: record.channelId,
+      channelKind: record.channelKind,
+      credentialKind: record.credentialKind,
+      encryptedValue: record.encryptedValue,
+      endpointHint: record.endpointHint,
+      status: record.status,
+      configuredAt: record.configuredAt,
+      updatedAt: record.updatedAt,
+      configuredByUserId: record.configuredByUserId
+        ? String(record.configuredByUserId)
+        : undefined,
+      updatedByLabel: record.updatedByLabel,
+    };
+  },
+});
+
+export const upsertChannelCredential = mutation({
+  args: {
+    ...scopeArgs,
+    channelId: v.string(),
+    channelKind: v.union(
+      v.literal('slack'),
+      v.literal('discord'),
+      v.literal('email-digest'),
+    ),
+    credentialKind: v.union(
+      v.literal('webhook-url'),
+      v.literal('provider-token'),
+    ),
+    encryptedValue: v.optional(v.string()),
+    endpointHint: v.optional(v.string()),
+    credentialLabel: v.optional(v.string()),
+    status: v.optional(
+      v.union(
+        v.literal('missing'),
+        v.literal('configured'),
+        v.literal('invalid'),
+      ),
+    ),
+    updatedByLabel: v.string(),
+    updatedAt: v.string(),
+    clear: v.optional(v.boolean()),
+  },
+  handler: async (
+    ctx: GenericMutationCtx<AnyDataModel>,
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      channelId: string;
+      channelKind: 'slack' | 'discord' | 'email-digest';
+      credentialKind: 'webhook-url' | 'provider-token';
+      encryptedValue?: string;
+      endpointHint?: string;
+      status?: 'missing' | 'configured' | 'invalid';
+      updatedByLabel: string;
+      updatedAt: string;
+      clear?: boolean;
+    },
+  ) => {
+    const document = await requireSnapshotDocument(ctx, args);
+    const state = document.state as CloudState;
+    assertCanPerform(state.viewer.membership.role, 'project.setup');
+    const workspace = await findWorkspaceBySlug(
+      ctx,
+      state.project.workspace.slug,
+    );
+    const project = workspace
+      ? await findProjectBySlug(ctx, workspace._id, state.project.slug)
+      : null;
+    if (!workspace || !project) {
+      throw new Error('Unable to resolve the Disco project for credentials.');
+    }
+
+    const channel = state.project.channels.find(
+      (candidate) => candidate.id === args.channelId,
+    );
+    if (!channel || channel.kind !== args.channelKind) {
+      throw new Error(`Channel ${args.channelId} is not configurable.`);
+    }
+
+    const existing =
+      (await ctx.db.query('channelCredentials').collect()).find(
+        (candidate) =>
+          String(candidate.workspaceId) === String(workspace._id) &&
+          String(candidate.projectId) === String(project._id) &&
+          candidate.channelId === args.channelId,
+      ) ?? null;
+    const viewerUser =
+      (await ctx.db.query('users').collect()).find(
+        (candidate) =>
+          (state.viewer.user.authSubject &&
+            candidate.authSubject === state.viewer.user.authSubject) ||
+          candidate.email.toLowerCase() ===
+            state.viewer.user.email.trim().toLowerCase(),
+      ) ?? null;
+
+    if (args.clear) {
+      if (existing) {
+        await ctx.db.delete(existing._id);
+      }
+    } else if (args.encryptedValue && args.endpointHint) {
+      const payload = {
+        workspaceId: workspace._id,
+        projectId: project._id,
+        channelId: args.channelId,
+        channelKind: args.channelKind,
+        credentialKind: args.credentialKind,
+        encryptedValue: args.encryptedValue,
+        endpointHint: args.endpointHint,
+        status: args.status ?? 'configured',
+        updatedAt: args.updatedAt,
+        updatedByLabel: args.updatedByLabel,
+        updatedByUserId: viewerUser?._id,
+        lastValidatedAt: undefined,
+        lastError: undefined,
+      };
+
+      if (existing) {
+        await ctx.db.patch(existing._id, payload);
+      } else {
+        await ctx.db.insert('channelCredentials', payload);
+      }
+    } else {
+      throw new Error('Channel credentials require an encrypted value.');
+    }
+
+    const nextState = updateProjectChannelCredential(state, {
+      id: args.channelId,
+      clear: args.clear,
+      secretValue: args.clear ? undefined : args.encryptedValue,
+      endpointHint: args.clear ? undefined : args.endpointHint,
+      credentialLabel: args.clear ? undefined : args.endpointHint,
+      status: args.clear ? 'missing' : args.status,
+      updatedAt: args.updatedAt,
+      updatedBy: args.updatedByLabel,
+      kind: args.credentialKind,
+    });
+    await ctx.db.patch(document._id, {
+      state: nextState,
+      updatedAt: args.updatedAt,
+    });
+
+    return await createScopedSnapshot(ctx, nextState);
+  },
 });
 
 export const markRepositoryConnected = mutation({

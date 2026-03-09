@@ -451,6 +451,17 @@ describe('cloud api', () => {
           }),
         },
       );
+      const credentialed = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/channels/channel_slack/credentials`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            secretValue:
+              'https://hooks.slack.com/services/T000/B000/secret-token',
+          }),
+        },
+      );
       const setup = await requestJson<CloudSnapshot>(
         `${harness.baseUrl}/api/projects/${harness.state.project.id}/channels`,
         { method: 'POST' },
@@ -474,6 +485,17 @@ describe('cloud api', () => {
           ?.destinationLabel,
         '#product-updates',
       );
+      assert.equal(
+        setup.project.channels.find((channel) => channel.id === 'channel_slack')
+          ?.credentialStatus,
+        'configured',
+      );
+      assert.ok(
+        credentialed.project.channels.find(
+          (channel) => channel.id === 'channel_slack',
+        )?.credentialEndpointHint,
+      );
+      assert.doesNotMatch(JSON.stringify(credentialed), /secret-token/);
       assert.deepEqual(setup.project.projectSetup, {
         repoConnected: true,
         deployConfigured: true,

@@ -1,18 +1,5 @@
 import {
-  refreshCloudStateFromGitHub,
-  runAutomationJobsWithConfig,
-} from '../src/core/cloud-automation';
-import {
-  type CloudSnapshot,
-  createCloudSnapshot,
-  createGeneratedDraft,
-} from '../src/core/cloud-store';
-import { loadDiscoConfig } from '../src/core/config';
-import { resolveGitHubServerAccessToken } from '../src/core/server-github-app-auth';
-import type { CloudState } from '../src/core/types';
-import {
   convexMutation,
-  convexQuery,
   convexRefs,
   createServerConvexClient,
 } from '../src/server/convex';
@@ -24,6 +11,7 @@ import {
   initializeObservability,
   withObservedOperation,
 } from '../src/server/observability';
+import { processWorkerJob } from '../src/server/worker-jobs';
 
 const env = readDiscoServerEnv();
 const convex = createServerConvexClient(env.convexUrl);
@@ -61,7 +49,17 @@ async function runWorkerLoop() {
           workspace_slug: claimed.workspaceSlug,
           project_slug: claimed.projectSlug,
         },
-        () => processJob(claimed),
+        async () => {
+          await convexMutation(convex, convexRefs.heartbeatJob, {
+            jobId: claimed.jobId,
+            workerId,
+          });
+          await processWorkerJob(convex, env, claimed, {
+            fetchImpl: fetch,
+            repoRoot: process.cwd(),
+            now: () => new Date().toISOString(),
+          });
+        },
       );
       await convexMutation(convex, convexRefs.completeJob, {
         jobId: claimed.jobId,
@@ -120,73 +118,4 @@ async function runWorkerLoop() {
       }
     }
   }
-}
-
-async function processJob(job: {
-  jobId: string;
-  kind: string;
-  workspaceSlug?: string;
-  projectSlug?: string;
-}) {
-  if (!job.workspaceSlug || !job.projectSlug) {
-    return;
-  }
-
-  await convexMutation(convex, convexRefs.heartbeatJob, {
-    jobId: job.jobId,
-    workerId,
-  });
-
-  const snapshot = await convexQuery(convex, convexRefs.getScopedSnapshot, {
-    workspaceSlug: job.workspaceSlug,
-    projectSlug: job.projectSlug,
-  });
-  if (!snapshot) {
-    return;
-  }
-
-  const config = await loadDiscoConfig(process.cwd());
-  const currentState = snapshotToState(snapshot);
-
-  let nextState = currentState;
-  if (job.kind === 'sync-project' || job.kind === 'backfill-project') {
-    const installationId = currentState.project.githubApp.installationId;
-    const githubToken = await resolveGitHubServerAccessToken({
-      installationId,
-    });
-    nextState = await refreshCloudStateFromGitHub(currentState, config, {
-      githubToken,
-      mode: job.kind === 'backfill-project' ? 'backfill' : 'auto',
-    });
-  }
-
-  if (job.kind === 'generate-draft') {
-    nextState = createGeneratedDraft(nextState);
-  }
-
-  if (job.kind === 'publish-draft' || job.kind === 'deliver-channel') {
-    nextState = await runAutomationJobsWithConfig(nextState, config, {});
-  }
-
-  await convexMutation(convex, convexRefs.replaceSnapshot, {
-    snapshot: createCloudSnapshot(nextState, snapshot.auth),
-  });
-}
-
-function snapshotToState(snapshot: CloudSnapshot): CloudState {
-  return {
-    feed: snapshot.feed,
-    project: snapshot.project,
-    viewer: snapshot.viewer,
-    approvedEntries: snapshot.approvedEntries,
-    webhookDeliveries: snapshot.webhookDeliveries,
-    jobs: snapshot.jobs,
-    analyticsEvents: [],
-    lastWriteback: snapshot.writeback,
-    metadata: {
-      stateVersion: 1,
-      lastPublishAt:
-        snapshot.writeback?.publishedAt ?? snapshot.feed.project.publishedAt,
-    },
-  };
 }

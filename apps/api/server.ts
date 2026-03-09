@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto';
 import {
   createServer,
   type IncomingMessage,
   type ServerResponse,
 } from 'node:http';
 import path from 'node:path';
+import { assertCanPerform } from '../../src/core/authorization';
 import { publishApprovedDraft } from '../../src/core/cloud-publish';
 import {
   type CloudSnapshot,
@@ -13,7 +13,6 @@ import {
 } from '../../src/core/cloud-store';
 import {
   DEFAULT_CONFIG,
-  mergeConfig,
   resolveProjectSettingsPath,
 } from '../../src/core/config';
 import {
@@ -32,7 +31,6 @@ import { commitGitHubWriteback } from '../../src/core/server-github-writeback';
 import { verifyGitHubWebhookSignature } from '../../src/core/server-webhooks';
 import type {
   CloudState,
-  DiscoConfig,
   DraftBatchUpdate,
   HostedPageSettingsUpdate,
 } from '../../src/core/types';
@@ -50,6 +48,14 @@ import {
   resolvePlanFromPriceId,
   verifyStripeWebhookSignature,
 } from '../../src/server/billing/stripe';
+import {
+  buildChannelCredentialLabel,
+  encryptChannelCredential,
+  requiresSecureChannelCredential,
+  resolveChannelCredentialKind,
+  summarizeChannelCredentialEndpoint,
+  validateChannelCredential,
+} from '../../src/server/channel-credentials';
 import {
   convexMutation,
   convexQuery,
@@ -73,6 +79,11 @@ import {
   initializeObservability,
   withObservedOperation,
 } from '../../src/server/observability';
+import {
+  buildWidgetLoaderScript,
+  syncPublicArtifacts,
+} from '../../src/server/public-artifacts';
+import { buildRuntimeDiscoConfig } from '../../src/server/runtime-config';
 
 const env = readDiscoServerEnv();
 const convex = createServerConvexClient(env.convexUrl);
@@ -709,7 +720,9 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
         );
       }
 
-      const config = buildRuntimeDiscoConfig(nextSnapshot);
+      const config = buildRuntimeDiscoConfig(nextSnapshot, {
+        baseUrl: env.baseUrl,
+      });
       const settingsDocument = createProjectSettingsDocument(
         nextSnapshot.feed,
         nextSnapshot.project,
@@ -750,7 +763,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     await convexMutation(convex, convexRefs.replaceSnapshot, {
       snapshot: nextSnapshot,
     });
-    await syncPublicArtifacts(nextSnapshot);
+    await syncPublicArtifacts(convex, nextSnapshot, env.baseUrl);
     return json(nextSnapshot);
   }
 
@@ -793,7 +806,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     await convexMutation(convex, convexRefs.replaceSnapshot, {
       snapshot: nextSnapshot,
     });
-    await syncPublicArtifacts(nextSnapshot);
+    await syncPublicArtifacts(convex, nextSnapshot, env.baseUrl);
     emitMetric('hosted.domain_verification', 1, {
       request_id: requestId,
       workspace_slug: snapshot.viewer.workspace.slug,
@@ -968,7 +981,9 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     const publishedAt = new Date().toISOString();
     const result = await publishApprovedDraft(
       snapshotToState(snapshot),
-      buildRuntimeDiscoConfig(snapshot),
+      buildRuntimeDiscoConfig(snapshot, {
+        baseUrl: env.baseUrl,
+      }),
       draftId,
       process.cwd(),
       publishedAt,
@@ -981,7 +996,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     await convexMutation(convex, convexRefs.replaceSnapshot, {
       snapshot: nextSnapshot,
     });
-    await syncPublicArtifacts(nextSnapshot);
+    await syncPublicArtifacts(convex, nextSnapshot, env.baseUrl);
     return json(nextSnapshot);
   }
 
@@ -1007,6 +1022,87 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
       },
     });
     return json({ queued: true, job }, { status: 202 });
+  }
+
+  const channelCredentialMatch = url.pathname.match(
+    /^\/api\/channels\/([^/]+)\/credentials$/u,
+  );
+  if (request.method === 'POST' && channelCredentialMatch) {
+    const session = await requireSession(request);
+    assertCanPerform(session.role, 'project.setup');
+    const payload = (await request.json().catch(() => ({}))) as {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      secretValue?: string;
+      clear?: boolean;
+    };
+    const workspaceSlug = payload.workspaceSlug ?? session.workspaceSlug;
+    const projectSlug = payload.projectSlug ?? session.projectSlug;
+    if (!workspaceSlug || !projectSlug) {
+      return badRequest('Channel credentials require a scoped project.');
+    }
+
+    const snapshot = await convexQuery(convex, convexRefs.getScopedSnapshot, {
+      workspaceSlug,
+      projectSlug,
+    });
+    const channelId = decodeURIComponent(channelCredentialMatch[1] ?? '');
+    const channel = snapshot?.project.channels.find(
+      (candidate) => candidate.id === channelId,
+    );
+    if (!snapshot || !channel) {
+      throw new RouteError(404, 'Channel not found.');
+    }
+    if (!requiresSecureChannelCredential(channel.kind)) {
+      throw new RouteError(
+        400,
+        `${channel.label} does not use a secure credential in this runtime.`,
+      );
+    }
+
+    const updatedAt = new Date().toISOString();
+    if (payload.clear) {
+      return json(
+        await convexMutation(convex, convexRefs.upsertChannelCredential, {
+          workspaceSlug,
+          projectSlug,
+          channelId,
+          channelKind: channel.kind,
+          credentialKind: resolveChannelCredentialKind(channel.kind),
+          clear: true,
+          updatedAt,
+          updatedByLabel: session.user.name,
+          status: 'missing',
+        }),
+      );
+    }
+
+    const validatedSecret = validateChannelCredential(
+      channel.kind,
+      payload.secretValue ?? '',
+    );
+    const endpointHint = summarizeChannelCredentialEndpoint(
+      channel.kind,
+      validatedSecret,
+    );
+    return json(
+      await convexMutation(convex, convexRefs.upsertChannelCredential, {
+        workspaceSlug,
+        projectSlug,
+        channelId,
+        channelKind: channel.kind,
+        credentialKind: resolveChannelCredentialKind(channel.kind),
+        encryptedValue: encryptChannelCredential(
+          validatedSecret,
+          env.channelCredentialsSecret ?? env.sessionSecret,
+        ),
+        endpointHint,
+        credentialLabel: buildChannelCredentialLabel(channel.kind),
+        updatedAt,
+        updatedByLabel: session.user.name,
+        status: 'configured',
+      }),
+    );
   }
 
   const channelPublishMatch = url.pathname.match(
@@ -1339,132 +1435,6 @@ function snapshotToState(snapshot: CloudSnapshot): CloudState {
   };
 }
 
-function buildRuntimeDiscoConfig(snapshot: CloudSnapshot): DiscoConfig {
-  const hostedChannel = snapshot.project.channels.find(
-    (channel) => channel.kind === 'hosted-page',
-  );
-  const feedProject = snapshot.feed.project;
-  const repositoryUrl =
-    snapshot.project.repository.provider === 'github'
-      ? `https://github.com/${snapshot.project.repository.owner}/${snapshot.project.repository.name}`
-      : undefined;
-
-  return mergeConfig({
-    ...DEFAULT_CONFIG,
-    productName: feedProject.name,
-    repoPath: process.cwd(),
-    siteUrl: env.baseUrl,
-    repo: {
-      provider: snapshot.project.repository.provider,
-      defaultBranch: snapshot.project.repository.branch,
-      repositoryUrl,
-    },
-    outputs: {
-      ...DEFAULT_CONFIG.outputs,
-      hostedPage: {
-        ...DEFAULT_CONFIG.outputs?.hostedPage,
-        subdomain: hostedChannel?.subdomain,
-        customDomain: hostedChannel?.customDomain,
-        hero: hostedChannel?.heroOverrides,
-        branding: hostedChannel?.brandingOverrides,
-        theme: hostedChannel?.themeOverrides,
-        content: hostedChannel?.contentOverrides,
-      },
-      notifications: {
-        slack: snapshot.project.channels.some(
-          (channel) => channel.kind === 'slack',
-        ),
-        discord: snapshot.project.channels.some(
-          (channel) => channel.kind === 'discord',
-        ),
-        emailDigest: snapshot.project.channels.some(
-          (channel) => channel.kind === 'email-digest',
-        ),
-      },
-    },
-    review: {
-      ...DEFAULT_CONFIG.review,
-      mode: feedProject.reviewMode,
-      writebackBranch:
-        snapshot.writeback?.branch ?? DEFAULT_CONFIG.review?.writebackBranch,
-      writebackStrategy:
-        snapshot.writeback?.strategy ??
-        DEFAULT_CONFIG.review?.writebackStrategy,
-    },
-  });
-}
-
-async function syncPublicArtifacts(snapshot: CloudSnapshot) {
-  const workspaceSlug = snapshot.viewer.workspace.slug;
-  const projectSlug = snapshot.project.slug;
-  const hostedChannel = snapshot.project.channels.find(
-    (channel) => channel.kind === 'hosted-page',
-  );
-  const hostedHost =
-    hostedChannel?.customDomain ||
-    (hostedChannel?.subdomain
-      ? `${hostedChannel.subdomain}.disco.page`
-      : undefined);
-  const publishedAt =
-    snapshot.writeback?.publishedAt ??
-    snapshot.feed.project.publishedAt ??
-    new Date().toISOString();
-  const updatedAt = new Date().toISOString();
-  const widgetScriptEtag = createHash('sha256')
-    .update(buildWidgetLoaderScript(env.baseUrl))
-    .digest('hex');
-
-  await convexMutation(convex, convexRefs.upsertPublicArtifact, {
-    workspaceId: snapshot.project.workspace.id,
-    projectId: snapshot.project.id,
-    kind: 'hosted-page',
-    path: `/changelog/${workspaceSlug}/${projectSlug}`,
-    contentType: 'text/html; charset=utf-8',
-    publishedAt,
-    updatedAt,
-    host: hostedHost,
-    customDomain: hostedChannel?.customDomain,
-    domainStatus: hostedChannel?.domainStatus,
-  });
-  await convexMutation(convex, convexRefs.upsertPublicArtifact, {
-    workspaceId: snapshot.project.workspace.id,
-    projectId: snapshot.project.id,
-    kind: 'feed-json',
-    path: `/public/${workspaceSlug}/${projectSlug}/feed.json`,
-    contentType: 'application/json; charset=utf-8',
-    publishedAt,
-    updatedAt,
-    host: undefined,
-    customDomain: hostedChannel?.customDomain,
-    domainStatus: hostedChannel?.domainStatus,
-  });
-  await convexMutation(convex, convexRefs.upsertPublicArtifact, {
-    workspaceId: snapshot.project.workspace.id,
-    projectId: snapshot.project.id,
-    kind: 'widget-json',
-    path: `/public/${workspaceSlug}/${projectSlug}/widget.json`,
-    contentType: 'application/json; charset=utf-8',
-    publishedAt,
-    updatedAt,
-    host: undefined,
-    customDomain: hostedChannel?.customDomain,
-    domainStatus: hostedChannel?.domainStatus,
-  });
-  await convexMutation(convex, convexRefs.upsertPublicArtifact, {
-    workspaceId: snapshot.project.workspace.id,
-    projectId: snapshot.project.id,
-    kind: 'widget-script',
-    path: '/widget.js',
-    contentType: 'application/javascript; charset=utf-8',
-    etag: widgetScriptEtag,
-    publishedAt,
-    updatedAt,
-    host: undefined,
-    customDomain: hostedChannel?.customDomain,
-    domainStatus: hostedChannel?.domainStatus,
-  });
-}
-
 class RouteError extends Error {
   constructor(
     readonly status: number,
@@ -1596,10 +1566,6 @@ function extractGitHubInstallationDetails(payload: unknown) {
         : ('user' as const),
     repositorySelection: installation?.repository_selection ?? 'selected',
   };
-}
-
-function buildWidgetLoaderScript(baseUrl: string) {
-  return `(function(){const script=document.currentScript;const workspace=script?.dataset?.discoWorkspace;const project=script?.dataset?.discoProject;const combined=project&&!workspace?project.split('/'):null;const workspaceSlug=workspace||combined?.[0];const projectSlug=workspace?project:combined?.[1];if(!workspaceSlug||!projectSlug)return;const target=document.createElement('div');target.className='disco-widget';script.parentNode?.insertBefore(target,script);fetch('${baseUrl}/public/'+workspaceSlug+'/'+projectSlug+'/widget.json').then(function(r){return r.json()}).then(function(payload){target.innerHTML='<div style="font-family:ui-sans-serif,system-ui;padding:16px;border:1px solid #dce7ef;border-radius:16px;background:#fff;color:#0b1b24"><strong>'+payload.title+'</strong><p style="margin:8px 0 0">'+payload.subtitle+'</p></div>'}).catch(function(){target.innerHTML='<div style="font-family:ui-sans-serif,system-ui;padding:16px;border:1px solid #dce7ef;border-radius:16px;background:#fff;color:#0b1b24">Unable to load Disco widget.</div>'})})();`;
 }
 
 function resolvePlanPriceId(plan: 'starter' | 'growth' | 'enterprise') {
