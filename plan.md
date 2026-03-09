@@ -15,7 +15,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - real user identity and authorization
 - real multi-project/workspace scoping
 - GitHub App onboarding
-- webhook-driven automation
+- API-first GitHub ingestion
 - production GitHub writeback
 
 ## North Star User Journeys
@@ -59,41 +59,39 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 
 ### Current phase
 
-GitHub-first onboarding is now the highest-ROI ship blocker.
+Automation is now the highest-ROI ship blocker.
 
 Reason:
 
-- Disco already has role-aware authorization and project-scoped setup surfaces.
-- The next missing step is a credible GitHub installation journey teams can understand and trust.
-- Once onboarding is modeled clearly, webhook automation and production GitHub writeback can land on a stable product contract.
+- Disco now has a credible GitHub-first onboarding surface.
+- The next missing step is reliable automation that turns webhook deliveries into visible, replayable work.
+- Once automation is durable, API-first GitHub ingestion and production writeback can plug into a stable backbone instead of ad hoc request flows.
 
 ## Active Epic
 
-## Epic 3: GitHub Identity and GitHub App Onboarding
+## Epic 4: Webhook Ingress, Security, and Job Backbone
 
 ### Goal
 
-Make GitHub the first-class hosted onboarding path for Disco Cloud, with a durable project-scoped installation model that can evolve into real App install, repo discovery, and webhook health.
+Give Disco Cloud a production-quality automation backbone: verified webhook ingress, idempotent event handling, and a durable job model that can drive draft generation and publish actions.
 
 ### Acceptance criteria
 
-- Projects persist GitHub App install state, account selection, repository selection mode, and webhook readiness.
-- The dashboard exposes GitHub onboarding as a dedicated setup surface instead of burying it inside generic readiness flags.
-- Switching the repository provider to GitHub initializes Disco into a ready-to-install state.
-- The state is available in both the local API path and the Convex path.
-- Local fallback remains intact while real App auth/install callbacks are still unimplemented.
+- webhook payloads have a first-class domain model and are persisted durably
+- GitHub webhook verification and idempotency are designed and scaffolded
+- Disco can enqueue background work instead of coupling product flows to request lifetimes
+- local development retains a simple harness for replaying webhook events
 
 ### Scope for this implementation slice
 
-- add a shared GitHub App onboarding domain model
-- persist that model through local API and Convex mutations
-- expose a dedicated GitHub onboarding panel in the dashboard
-- connect launch-readiness UX to GitHub installation health
+- add webhook delivery and job records to the shared Cloud model
+- create a verified ingress contract for GitHub webhook payloads
+- add local/job harness primitives that can replay and inspect queued work
+- surface webhook/job health in the dashboard
 
 ### Out of scope for this slice
 
-- real GitHub App installation callbacks
-- webhook ingestion
+- API-first GitHub commit ingestion
 - production GitHub writeback
 
 ## Next Epics
@@ -121,37 +119,41 @@ Make GitHub the first-class hosted onboarding path for Disco Cloud, with a durab
 - [x] Role-aware authorization across local API, Convex, and dashboard
 - [x] Guided repository, deploy, and channel setup onboarding
 - [x] Project-scoped GitHub App onboarding model and dashboard panel
+- [x] Webhook deliveries and queued jobs in the shared Cloud model
+- [x] Local API and Convex automation health surfaces
 - [ ] Hosted auth and user attribution
 - [ ] Real GitHub App install and callback flow
-- [ ] Webhook-driven automation
+- [ ] API-first GitHub ingestion
 - [ ] Production GitHub writeback
 
 ## Next Phase
 
-### Epic 4: Webhook Ingress, Security, and Job Backbone
+### Epic 5: API-First GitHub Ingestion and Backfills
 
 #### Goal
 
-Give Disco Cloud a production-quality automation backbone: verified webhook ingress, idempotent event handling, and a durable job model that can drive draft generation and publish actions.
+Replace local-git assumptions in the hosted path with API-first GitHub ingestion so Disco can turn real shipped ranges into drafts without requiring local repo access.
 
 #### Acceptance criteria
 
-- webhook payloads have a first-class domain model and are persisted durably
-- GitHub webhook verification and idempotency are designed and scaffolded
-- Disco can enqueue background work instead of coupling product flows to request lifetimes
-- local development retains a simple harness for replaying webhook events
+- GitHub commits and compare ranges can be fetched through a provider contract instead of local git only.
+- Push and deploy automation can compute meaningful shipped boundaries from API data.
+- Backfill jobs can generate historical drafts without cloning a repo locally.
+- The hosted product clearly distinguishes between API-backed ingestion and local fallback.
 
 #### First implementation slice
 
-- add webhook delivery and job records to the shared Cloud model
-- create a verified ingress contract for GitHub webhook payloads
-- add local/job harness primitives that can replay and inspect queued work
-- surface webhook/job health in the dashboard
+- extend the repo provider contract with API-backed commit loading inputs
+- add a GitHub ingestion service layer behind the hosted runtime
+- thread queued automation jobs into API-first sync behavior
+- expose backfill and ingestion health in the dashboard
 
 #### Current status
 
 - [x] GitHub onboarding is now a first-class setup surface with durable state
 - [x] repository provider changes now reset GitHub onboarding to sane defaults
-- [ ] webhook ingress contract
-- [ ] job queue and idempotency model
-- [ ] background automation for draft generation and publish flows
+- [x] webhook ingress contract
+- [x] job queue and idempotency model
+- [x] background automation for draft generation and publish flows
+- [ ] API-first GitHub commit ingestion
+- [ ] historical backfills and shipped-boundary calculation

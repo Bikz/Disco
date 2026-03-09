@@ -11,6 +11,8 @@ import {
   getChannelDeliveryLog,
   ingestDeployEvent,
   publishChannel,
+  queueGitHubWebhookDelivery,
+  runQueuedJobs,
   seedCloudStateFromFeed,
   submitDraftReview,
   subscribeToProject,
@@ -775,5 +777,38 @@ describe('cloud-store', () => {
     assert.equal(analytics.subscriptions, 1);
     assert.equal(analytics.channelPublishes, 1);
     assert.equal(analytics.deliverySuccesses, 1);
+  });
+
+  test('queues and processes GitHub webhook jobs idempotently', () => {
+    let { state } = createTestState();
+
+    state = queueGitHubWebhookDelivery(state, {
+      deliveryId: 'delivery_1',
+      event: 'push',
+      repository: 'acme/platform',
+      ref: 'refs/heads/main',
+      signatureStatus: 'verified',
+      receivedAt: '2026-03-08T17:00:00.000Z',
+    });
+
+    assert.equal(state.webhookDeliveries.length, 1);
+    assert.equal(state.jobs.length, 2);
+    assert.equal(state.webhookDeliveries[0]?.status, 'queued');
+
+    const duplicateState = queueGitHubWebhookDelivery(state, {
+      deliveryId: 'delivery_1',
+      event: 'push',
+    });
+    assert.equal(duplicateState.webhookDeliveries.length, 1);
+    assert.equal(duplicateState.jobs.length, 2);
+
+    state = runQueuedJobs(state, '2026-03-08T17:05:00.000Z');
+
+    assert.equal(state.webhookDeliveries[0]?.status, 'processed');
+    assert.equal(
+      state.jobs.every((job) => job.status === 'completed'),
+      true,
+    );
+    assert.equal(state.project.drafts.length >= 1, true);
   });
 });

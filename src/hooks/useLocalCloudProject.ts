@@ -9,12 +9,15 @@ import {
   configureCloudDeploy,
   connectCloudRepository,
   createCloudProject,
+  fetchCloudAutomation,
   fetchCloudSnapshot,
   generateCloudDraft,
   publishCloudChannel,
   recordCloudAnalyticsEvent,
   retryCloudChannel,
+  runCloudJobs,
   sendDeployEvent,
+  sendGitHubWebhook,
   submitCloudDraftReview,
   subscribeToCloudProject,
   syncCloudProject,
@@ -61,11 +64,17 @@ export function useLocalCloudProject() {
     deliveryFailures: 0,
   });
   const [writeback, setWriteback] = useState<CloudSnapshot['writeback']>();
+  const [jobs, setJobs] = useState<CloudSnapshot['jobs']>([]);
+  const [webhookDeliveries, setWebhookDeliveries] = useState<
+    CloudSnapshot['webhookDeliveries']
+  >([]);
   const applySnapshot = useEffectEvent((snapshot: CloudSnapshot) => {
     setFeed(snapshot.feed);
     setProject(snapshot.project);
     setViewer(snapshot.viewer);
     setAnalytics(snapshot.analytics);
+    setJobs(snapshot.jobs);
+    setWebhookDeliveries(snapshot.webhookDeliveries);
     setWriteback(snapshot.writeback);
   });
 
@@ -97,11 +106,13 @@ export function useLocalCloudProject() {
   return {
     apiStatus,
     analytics,
+    jobs,
     feed,
     latestDraft: project.drafts[0],
     mutating,
     project,
     viewer,
+    webhookDeliveries,
     addChangeRequest,
     writeback,
     approveLatestDraft,
@@ -117,6 +128,7 @@ export function useLocalCloudProject() {
     submitReview,
     subscribe,
     syncProject,
+    triggerGitHubWebhook,
     unsubscribeSubscriber,
     updateDraft,
     updateChannelSettings,
@@ -125,6 +137,7 @@ export function useLocalCloudProject() {
     updateHostedSettings,
     updateProjectIdentity,
     updateRepositorySettings,
+    runAutomationJobs,
     selectProject,
   };
 
@@ -135,6 +148,30 @@ export function useLocalCloudProject() {
   async function syncProject() {
     assertCanPerform(viewer.membership.role, 'project.sync');
     await mutate(() => syncCloudProject());
+  }
+
+  async function triggerGitHubWebhook() {
+    assertCanPerform(viewer.membership.role, 'project.sync');
+    const deliveryId = `local-${Date.now()}`;
+    try {
+      await sendGitHubWebhook({
+        deliveryId,
+        event: 'push',
+        repository: `${project.repository.owner}/${project.repository.name}`,
+        ref: `refs/heads/${project.repository.branch}`,
+      });
+      const automation = await fetchCloudAutomation();
+      setJobs(automation.jobs);
+      setWebhookDeliveries(automation.webhookDeliveries);
+      setApiStatus('connected');
+    } catch {
+      setApiStatus('fallback');
+    }
+  }
+
+  async function runAutomationJobs() {
+    assertCanPerform(viewer.membership.role, 'project.sync');
+    await mutate(() => runCloudJobs());
   }
 
   async function ingestDeploy() {

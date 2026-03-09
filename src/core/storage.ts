@@ -109,6 +109,8 @@ function normalizeCloudState(
     approvedEntries:
       state.approvedEntries ??
       createApprovedEntriesDocument(state.feed ?? seedFeed),
+    webhookDeliveries: state.webhookDeliveries ?? [],
+    jobs: state.jobs ?? [],
     analyticsEvents: state.analyticsEvents ?? [],
     lastWriteback: state.lastWriteback,
     metadata: {

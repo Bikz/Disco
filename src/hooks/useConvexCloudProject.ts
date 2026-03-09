@@ -232,6 +232,23 @@ const convexFns = {
     },
     CloudSnapshot
   >,
+  ingestGitHubWebhook:
+    'cloud:ingestGitHubWebhook' as unknown as CloudMutationRef<
+      {
+        workspaceSlug?: string;
+        projectSlug?: string;
+        deliveryId: string;
+        event: string;
+        repository?: string;
+        ref?: string;
+        signatureStatus?: 'skipped' | 'verified' | 'invalid';
+      },
+      CloudSnapshot
+    >,
+  runJobs: 'cloud:runJobs' as unknown as CloudMutationRef<
+    { workspaceSlug?: string; projectSlug?: string },
+    CloudSnapshot
+  >,
 };
 
 const zeroAnalytics: AnalyticsSummary = {
@@ -281,6 +298,10 @@ export function useConvexCloudProject() {
   );
   const ingestDeployMutation = useMutation(convexFns.ingestDeploy);
   const publishChannelMutation = useMutation(convexFns.publishChannel);
+  const ingestGitHubWebhookMutation = useMutation(
+    convexFns.ingestGitHubWebhook,
+  );
+  const runJobsMutation = useMutation(convexFns.runJobs);
   useEffect(() => {
     if (
       snapshot === undefined ||
@@ -348,11 +369,13 @@ export function useConvexCloudProject() {
     apiStatus:
       snapshot === undefined && apiStatus === 'loading' ? 'loading' : apiStatus,
     analytics: currentSnapshot.analytics,
+    jobs: currentSnapshot.jobs,
     feed: currentSnapshot.feed,
     latestDraft: currentSnapshot.project.drafts[0],
     mutating,
     project: currentSnapshot.project,
     viewer: currentSnapshot.viewer,
+    webhookDeliveries: currentSnapshot.webhookDeliveries,
     addChangeRequest,
     writeback: currentSnapshot.writeback,
     approveLatestDraft,
@@ -368,6 +391,7 @@ export function useConvexCloudProject() {
     submitReview,
     subscribe,
     syncProject,
+    triggerGitHubWebhook,
     unsubscribeSubscriber,
     updateDraft,
     updateHostedSettings,
@@ -376,12 +400,32 @@ export function useConvexCloudProject() {
     updateChannelSettings,
     updateProjectIdentity,
     updateRepositorySettings,
+    runAutomationJobs,
     selectProject,
   };
 
   async function syncProject() {
     assertCanPerform(currentSnapshot.viewer.membership.role, 'project.sync');
     await mutate(() => syncProjectMutation({ ...scope, feed: discoFeed }));
+  }
+
+  async function triggerGitHubWebhook() {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.sync');
+    await mutate(() =>
+      ingestGitHubWebhookMutation({
+        ...scope,
+        deliveryId: `convex-${Date.now()}`,
+        event: 'push',
+        repository: `${currentSnapshot.project.repository.owner}/${currentSnapshot.project.repository.name}`,
+        ref: `refs/heads/${currentSnapshot.project.repository.branch}`,
+        signatureStatus: 'skipped',
+      }),
+    );
+  }
+
+  async function runAutomationJobs() {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.sync');
+    await mutate(() => runJobsMutation(scope));
   }
 
   async function ingestDeploy() {
@@ -661,6 +705,8 @@ function createSeedSnapshot(): CloudSnapshot {
     viewer: createCloudViewerContext(discoCloudProject) as CloudViewerContext,
     approvedEntries: createSeedApprovedEntries(),
     analytics: zeroAnalytics,
+    webhookDeliveries: [],
+    jobs: [],
     writeback: undefined,
     hosted: buildHostedSurfaceModel(discoFeed),
     widget: buildWidgetSurfaceModel(discoFeed),

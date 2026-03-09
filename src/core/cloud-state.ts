@@ -31,6 +31,8 @@ export function createCloudState(
     project,
     viewer: createCloudViewerContext(project),
     approvedEntries,
+    webhookDeliveries: [],
+    jobs: [],
     analyticsEvents: [],
     metadata: {
       stateVersion: 1,

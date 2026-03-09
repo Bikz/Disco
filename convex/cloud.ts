@@ -20,7 +20,9 @@ import {
   getChannelDeliveryLog,
   ingestDeployEvent,
   publishChannel as publishCloudChannelState,
+  queueGitHubWebhookDelivery,
   recordAnalyticsEvent,
+  runQueuedJobs,
   submitDraftReview,
   subscribeToProject,
   summarizeAnalytics,
@@ -675,6 +677,55 @@ export const publishChannel = mutation({
     }),
 });
 
+export const ingestGitHubWebhook = mutation({
+  args: {
+    ...scopeArgs,
+    deliveryId: v.string(),
+    event: v.string(),
+    repository: v.optional(v.string()),
+    ref: v.optional(v.string()),
+    signatureStatus: v.optional(
+      v.union(
+        v.literal('skipped'),
+        v.literal('verified'),
+        v.literal('invalid'),
+      ),
+    ),
+  },
+  handler: async (
+    ctx: GenericMutationCtx<AnyDataModel>,
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      deliveryId: string;
+      event: string;
+      repository?: string;
+      ref?: string;
+      signatureStatus?: 'skipped' | 'verified' | 'invalid';
+    },
+  ) =>
+    mutateState(ctx, args, (state) =>
+      queueGitHubWebhookDelivery(state, {
+        deliveryId: args.deliveryId,
+        event: args.event,
+        repository: args.repository,
+        ref: args.ref,
+        signatureStatus: args.signatureStatus,
+      }),
+    ),
+});
+
+export const runJobs = mutation({
+  args: scopeArgs,
+  handler: async (
+    ctx: GenericMutationCtx<AnyDataModel>,
+    args: { workspaceSlug?: string; projectSlug?: string },
+  ) =>
+    mutateStateWithCapability(ctx, args, 'project.sync', (state) =>
+      runQueuedJobs(state),
+    ),
+});
+
 async function mutateState(
   ctx: CloudWriteCtx,
   scope: {
@@ -762,6 +813,8 @@ function snapshotToState(snapshot: CloudSnapshot): CloudState {
     project: snapshot.project,
     viewer: snapshot.viewer,
     approvedEntries: snapshot.approvedEntries,
+    webhookDeliveries: snapshot.webhookDeliveries,
+    jobs: snapshot.jobs,
     analyticsEvents: [],
     lastWriteback: snapshot.writeback,
     metadata: {
@@ -782,6 +835,8 @@ function replaceStateFromSnapshot(
     project: snapshot.project,
     viewer: snapshot.viewer,
     approvedEntries: snapshot.approvedEntries,
+    webhookDeliveries: snapshot.webhookDeliveries,
+    jobs: snapshot.jobs,
     lastWriteback: snapshot.writeback,
     metadata: {
       ...previousState.metadata,

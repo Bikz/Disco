@@ -1,3 +1,4 @@
+import { AutomationHealthPanel } from './components/cloud/AutomationHealthPanel';
 import { ControlPlanePanel } from './components/cloud/ControlPlanePanel';
 import { GitHubOnboardingPanel } from './components/cloud/GitHubOnboardingPanel';
 import { HostedChangelogPage } from './components/cloud/HostedChangelogPage';
@@ -20,6 +21,7 @@ export default function App() {
     approveLatestDraft,
     assignDraftReviewers,
     feed,
+    jobs,
     generateDraft,
     ingestDeploy,
     latestDraft,
@@ -36,6 +38,7 @@ export default function App() {
     subscribe,
     submitReview,
     syncProject,
+    triggerGitHubWebhook,
     unsubscribeSubscriber,
     updateDraft,
     updateChannelSettings,
@@ -44,6 +47,8 @@ export default function App() {
     updateHostedSettings,
     updateProjectIdentity,
     updateRepositorySettings,
+    runAutomationJobs,
+    webhookDeliveries,
     writeback,
   } = useCloudProject();
   const pathname =
@@ -202,6 +207,16 @@ export default function App() {
         onUpdateGitHubAppSettings={updateGitHubAppSettings}
         project={project}
         viewer={viewer}
+      />
+
+      <AutomationHealthPanel
+        jobs={jobs}
+        mutating={mutating}
+        onRunAutomationJobs={runAutomationJobs}
+        onTriggerGitHubWebhook={triggerGitHubWebhook}
+        project={project}
+        viewer={viewer}
+        webhookDeliveries={webhookDeliveries}
       />
 
       <section className="timeline">

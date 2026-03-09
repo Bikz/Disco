@@ -23,6 +23,15 @@ export async function syncCloudProject() {
   });
 }
 
+export async function fetchCloudAutomation() {
+  return request<{
+    jobs: CloudSnapshot['jobs'];
+    webhookDeliveries: CloudSnapshot['webhookDeliveries'];
+  }>('/api/jobs', {
+    method: 'GET',
+  });
+}
+
 export async function generateCloudDraft() {
   return request<CloudSnapshot>('/api/drafts/generate', {
     method: 'POST',
@@ -56,6 +65,38 @@ export async function sendDeployEvent(
   return request<CloudSnapshot>('/api/deploy-events', {
     method: 'POST',
     body: JSON.stringify(payload),
+  });
+}
+
+export async function sendGitHubWebhook(payload: {
+  deliveryId: string;
+  event?: string;
+  repository?: string;
+  ref?: string;
+}) {
+  return request<{
+    accepted: boolean;
+    duplicate: boolean;
+    delivery?: CloudSnapshot['webhookDeliveries'][number];
+    queuedJobs: CloudSnapshot['jobs'];
+  }>('/api/webhooks/github', {
+    method: 'POST',
+    headers: {
+      'x-github-delivery': payload.deliveryId,
+      'x-github-event': payload.event ?? 'push',
+    },
+    body: JSON.stringify({
+      deliveryId: payload.deliveryId,
+      event: payload.event ?? 'push',
+      repository: payload.repository,
+      ref: payload.ref,
+    }),
+  });
+}
+
+export async function runCloudJobs() {
+  return request<CloudSnapshot>('/api/jobs/run', {
+    method: 'POST',
   });
 }
 

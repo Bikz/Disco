@@ -28,6 +28,16 @@ export type ChannelDeliveryState =
   | 'delivered'
   | 'failed';
 export type CloudRole = 'viewer' | 'editor' | 'publisher' | 'admin';
+export type WebhookProviderKind = 'github';
+export type WebhookDeliveryStatus =
+  | 'received'
+  | 'queued'
+  | 'processed'
+  | 'duplicate'
+  | 'failed';
+export type WebhookSignatureStatus = 'skipped' | 'verified' | 'invalid';
+export type CloudJobKind = 'sync-project' | 'generate-draft';
+export type CloudJobStatus = 'queued' | 'running' | 'completed' | 'failed';
 export type GitHubAppInstallStatus =
   | 'not-configured'
   | 'ready-to-install'
@@ -625,6 +635,33 @@ export interface AnalyticsSummary {
   deliveryFailures: number;
 }
 
+export interface WebhookDeliveryRecord {
+  id: string;
+  provider: WebhookProviderKind;
+  deliveryId: string;
+  event: string;
+  repository?: string;
+  ref?: string;
+  receivedAt: string;
+  status: WebhookDeliveryStatus;
+  signatureStatus: WebhookSignatureStatus;
+  jobIds: string[];
+  note?: string;
+}
+
+export interface CloudJobRecord {
+  id: string;
+  kind: CloudJobKind;
+  status: CloudJobStatus;
+  source: 'webhook' | 'manual';
+  deliveryId?: string;
+  createdAt: string;
+  startedAt?: string;
+  completedAt?: string;
+  summary: string;
+  error?: string;
+}
+
 export interface CloudProject {
   id: string;
   name: string;
@@ -652,6 +689,8 @@ export interface CloudState {
   project: CloudProject;
   viewer: CloudViewerContext;
   approvedEntries: ApprovedEntriesDocument;
+  webhookDeliveries: WebhookDeliveryRecord[];
+  jobs: CloudJobRecord[];
   analyticsEvents: AnalyticsEvent[];
   lastWriteback?: WritebackResult;
   metadata: CloudStateMetadata;

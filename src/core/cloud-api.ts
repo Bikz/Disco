@@ -15,7 +15,9 @@ import {
   getChannelDeliveryLog,
   ingestDeployEvent,
   publishChannel,
+  queueGitHubWebhookDelivery,
   recordAnalyticsEvent,
+  runQueuedJobs,
   submitDraftReview,
   subscribeToProject,
   summarizeAnalytics,
@@ -34,6 +36,7 @@ import {
   detectDeployProviderFromUrl,
   resolveDeployProvider,
 } from './providers';
+import { verifyGitHubWebhookSignature } from './server-webhooks';
 import { persistCloudState } from './storage';
 import type {
   CloudState,
@@ -72,6 +75,7 @@ export function createDiscoCloudApiServer(
 
   return createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
+    const githubWebhookSecret = process.env.DISCO_GITHUB_WEBHOOK_SECRET;
 
     if (request.method === 'OPTIONS') {
       response.statusCode = 204;
@@ -82,6 +86,65 @@ export function createDiscoCloudApiServer(
 
     if (request.method === 'GET' && url.pathname === '/api/project') {
       return sendJson(response, 200, createCloudSnapshot(state));
+    }
+
+    if (request.method === 'GET' && url.pathname === '/api/jobs') {
+      return sendJson(response, 200, {
+        jobs: state.jobs,
+        webhookDeliveries: state.webhookDeliveries,
+      });
+    }
+
+    if (request.method === 'POST' && url.pathname === '/api/webhooks/github') {
+      const rawBody = await readBody(request);
+      const payload = parseJsonBody(rawBody);
+      if (!isRecord(payload)) {
+        return sendJson(response, 400, {
+          error: 'A valid GitHub webhook payload is required.',
+        });
+      }
+
+      const signatureStatus = verifyGitHubWebhookSignature(
+        rawBody,
+        readHeaderValue(request.headers['x-hub-signature-256']),
+        githubWebhookSecret,
+      );
+      if (signatureStatus === 'invalid') {
+        return sendJson(response, 401, {
+          error: 'Invalid GitHub webhook signature.',
+        });
+      }
+
+      const deliveryId = resolveGitHubDeliveryId(request, payload);
+      if (!deliveryId) {
+        return sendJson(response, 400, {
+          error: 'A GitHub delivery id is required.',
+        });
+      }
+
+      const duplicate = state.webhookDeliveries.some(
+        (delivery) => delivery.deliveryId === deliveryId,
+      );
+      state = queueGitHubWebhookDelivery(state, {
+        deliveryId,
+        event: resolveGitHubEvent(request, payload),
+        repository: resolveGitHubRepository(payload),
+        ref: typeof payload.ref === 'string' ? payload.ref : undefined,
+        signatureStatus,
+        receivedAt: now(),
+      });
+      await persistState(state);
+      const delivery = state.webhookDeliveries.find(
+        (candidate) => candidate.deliveryId === deliveryId,
+      );
+      return sendJson(response, 202, {
+        accepted: !duplicate,
+        duplicate,
+        delivery,
+        queuedJobs: state.jobs.filter((job) =>
+          delivery?.jobIds.includes(job.id),
+        ),
+      });
     }
 
     if (
@@ -349,6 +412,19 @@ export function createDiscoCloudApiServer(
         'subscriber.manage',
         async () => {
           state = unsubscribeSubscriber(state, subscriberId);
+          await persistState(state);
+          return createCloudSnapshot(state);
+        },
+      );
+    }
+
+    if (request.method === 'POST' && url.pathname === '/api/jobs/run') {
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'project.sync',
+        async () => {
+          state = runQueuedJobs(state, now());
           await persistState(state);
           return createCloudSnapshot(state);
         },
@@ -650,17 +726,22 @@ export function createDiscoCloudApiServer(
   });
 }
 
-async function readJson(request: IncomingMessage) {
+async function readBody(request: IncomingMessage) {
   const chunks: Buffer[] = [];
   for await (const chunk of request) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
   }
 
   if (chunks.length === 0) {
-    return {};
+    return '';
   }
 
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+async function readJson(request: IncomingMessage) {
+  const rawBody = await readBody(request);
+  return parseJsonBody(rawBody);
 }
 
 function sendJson(response: ServerResponse, status: number, payload: unknown) {
@@ -696,7 +777,18 @@ async function handleAuthorizedMutation(
 function applyCorsHeaders(response: ServerResponse) {
   response.setHeader('access-control-allow-origin', '*');
   response.setHeader('access-control-allow-methods', 'GET,POST,OPTIONS');
-  response.setHeader('access-control-allow-headers', 'content-type');
+  response.setHeader(
+    'access-control-allow-headers',
+    'content-type,x-github-delivery,x-github-event,x-hub-signature-256',
+  );
+}
+
+function parseJsonBody(rawBody: string) {
+  if (!rawBody.trim()) {
+    return {};
+  }
+
+  return JSON.parse(rawBody);
 }
 
 function inferDeployProviderKind(
@@ -835,6 +927,49 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function looksLikeEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+function resolveGitHubDeliveryId(
+  request: IncomingMessage,
+  payload: Record<string, unknown>,
+) {
+  const headerValue = readHeaderValue(request.headers['x-github-delivery']);
+  if (typeof headerValue === 'string' && headerValue.trim()) {
+    return headerValue;
+  }
+
+  return typeof payload.deliveryId === 'string'
+    ? payload.deliveryId
+    : undefined;
+}
+
+function resolveGitHubEvent(
+  request: IncomingMessage,
+  payload: Record<string, unknown>,
+) {
+  const headerValue = readHeaderValue(request.headers['x-github-event']);
+  if (typeof headerValue === 'string' && headerValue.trim()) {
+    return headerValue;
+  }
+
+  return typeof payload.event === 'string' ? payload.event : 'push';
+}
+
+function resolveGitHubRepository(payload: Record<string, unknown>) {
+  if (
+    isRecord(payload.repository) &&
+    typeof payload.repository.full_name === 'string'
+  ) {
+    return payload.repository.full_name;
+  }
+
+  return typeof payload.repository === 'string'
+    ? payload.repository
+    : undefined;
+}
+
+function readHeaderValue(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
 }
 
 function isRepoProvider(

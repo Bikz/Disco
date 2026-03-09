@@ -10,6 +10,7 @@ import type {
   AnalyticsSummary,
   ApprovedEntriesDocument,
   ChannelDeliveryRecord,
+  CloudJobRecord,
   CloudProject,
   CloudState,
   DiscoFeed,
@@ -27,6 +28,7 @@ import type {
   ProjectEnvironmentUpdate,
   ProjectOutputChannel,
   RepositoryConnectionUpdate,
+  WebhookDeliveryRecord,
   WritebackResult,
 } from './types';
 
@@ -36,6 +38,8 @@ export interface CloudSnapshot {
   viewer: CloudState['viewer'];
   approvedEntries: ApprovedEntriesDocument;
   analytics: AnalyticsSummary;
+  webhookDeliveries: WebhookDeliveryRecord[];
+  jobs: CloudJobRecord[];
   writeback?: WritebackResult;
   hosted: ReturnType<typeof buildHostedSurfaceModel>;
   widget: ReturnType<typeof buildWidgetSurfaceModel>;
@@ -51,6 +55,8 @@ export function createCloudSnapshot(state: CloudState): CloudSnapshot {
     viewer: state.viewer,
     approvedEntries: state.approvedEntries,
     analytics: summarizeAnalytics(state),
+    webhookDeliveries: state.webhookDeliveries,
+    jobs: state.jobs,
     writeback: state.lastWriteback,
     hosted: buildHostedSurfaceModel(state.feed, undefined, hostedChannel),
     widget: buildWidgetSurfaceModel(state.feed),
@@ -1107,6 +1113,120 @@ export function recordAnalyticsEvent(
   };
 }
 
+export function queueGitHubWebhookDelivery(
+  state: CloudState,
+  input: {
+    deliveryId: string;
+    event: string;
+    repository?: string;
+    ref?: string;
+    signatureStatus?: WebhookDeliveryRecord['signatureStatus'];
+    receivedAt?: string;
+  },
+): CloudState {
+  if (
+    state.webhookDeliveries.some(
+      (delivery) => delivery.deliveryId === input.deliveryId,
+    )
+  ) {
+    return state;
+  }
+
+  const receivedAt = input.receivedAt ?? new Date().toISOString();
+  const jobs = createJobsForWebhook(input.deliveryId, input.event, receivedAt);
+  const delivery: WebhookDeliveryRecord = {
+    id: `webhook_${input.deliveryId}`,
+    provider: 'github',
+    deliveryId: input.deliveryId,
+    event: input.event,
+    repository: input.repository,
+    ref: input.ref,
+    receivedAt,
+    status: jobs.length === 0 ? 'received' : 'queued',
+    signatureStatus: input.signatureStatus ?? 'skipped',
+    jobIds: jobs.map((job) => job.id),
+    note:
+      jobs.length === 0
+        ? 'No automation is configured for this event yet.'
+        : `Queued ${jobs.length} automation job${jobs.length === 1 ? '' : 's'}.`,
+  };
+
+  return {
+    ...state,
+    webhookDeliveries: [delivery, ...state.webhookDeliveries].slice(0, 20),
+    jobs: [...jobs, ...state.jobs].slice(0, 40),
+  };
+}
+
+export function runQueuedJobs(
+  state: CloudState,
+  at = new Date().toISOString(),
+): CloudState {
+  let nextState = state;
+  const queuedJobs = nextState.jobs.filter((job) => job.status === 'queued');
+
+  for (const job of queuedJobs) {
+    nextState = transitionJob(nextState, job.id, {
+      status: 'running',
+      startedAt: at,
+    });
+
+    try {
+      if (job.kind === 'sync-project') {
+        nextState = syncCloudState(nextState, nextState.feed);
+      }
+
+      if (job.kind === 'generate-draft') {
+        nextState = createGeneratedDraft(nextState);
+      }
+
+      nextState = transitionJob(nextState, job.id, {
+        status: 'completed',
+        completedAt: at,
+        summary:
+          job.kind === 'sync-project'
+            ? 'Synchronized the current project feed from a webhook trigger.'
+            : 'Generated a draft from the queued webhook trigger.',
+      });
+    } catch (error) {
+      nextState = transitionJob(nextState, job.id, {
+        status: 'failed',
+        completedAt: at,
+        error: error instanceof Error ? error.message : 'Unknown job failure.',
+      });
+    }
+  }
+
+  return {
+    ...nextState,
+    webhookDeliveries: nextState.webhookDeliveries.map((delivery) => {
+      if (
+        !delivery.jobIds.some((jobId) =>
+          queuedJobs.some((queuedJob) => queuedJob.id === jobId),
+        )
+      ) {
+        return delivery;
+      }
+
+      const deliveryJobs = nextState.jobs.filter((job) =>
+        delivery.jobIds.includes(job.id),
+      );
+      const failedJob = deliveryJobs.find((job) => job.status === 'failed');
+      return {
+        ...delivery,
+        status: failedJob
+          ? 'failed'
+          : deliveryJobs.every((job) => job.status === 'completed')
+            ? 'processed'
+            : 'queued',
+        note: failedJob
+          ? failedJob.error
+          : `Processed ${deliveryJobs.length} queued job${deliveryJobs.length === 1 ? '' : 's'}.`,
+      };
+    }),
+  };
+}
+
 export function seedCloudStateFromFeed(
   feed: DiscoFeed,
   project: CloudProject,
@@ -1116,6 +1236,8 @@ export function seedCloudStateFromFeed(
     project,
     viewer: createCloudViewerContext(project),
     approvedEntries: createApprovedEntriesDocument(feed),
+    webhookDeliveries: [],
+    jobs: [],
     analyticsEvents: [],
     metadata: {
       stateVersion: 1,
@@ -1141,6 +1263,8 @@ export function syncCloudState(
     project,
     viewer: createCloudViewerContext(project, state.viewer),
     approvedEntries: state.approvedEntries,
+    webhookDeliveries: state.webhookDeliveries,
+    jobs: state.jobs,
     analyticsEvents: state.analyticsEvents,
     lastWriteback: state.lastWriteback,
     metadata: {
@@ -1427,6 +1551,58 @@ function createDeliveryRecord(
       describeChannelPublish(kind, entryCount, subscriberCount),
     at,
     error: options?.error,
+  };
+}
+
+function createJobsForWebhook(
+  deliveryId: string,
+  event: string,
+  createdAt: string,
+): CloudJobRecord[] {
+  if (event !== 'push') {
+    return [];
+  }
+
+  return [
+    createJob('sync-project', deliveryId, createdAt),
+    createJob('generate-draft', deliveryId, createdAt),
+  ];
+}
+
+function createJob(
+  kind: CloudJobRecord['kind'],
+  deliveryId: string,
+  createdAt: string,
+): CloudJobRecord {
+  return {
+    id: `job_${kind}_${deliveryId}_${Date.now()}`,
+    kind,
+    status: 'queued',
+    source: 'webhook',
+    deliveryId,
+    createdAt,
+    summary:
+      kind === 'sync-project'
+        ? 'Queued project sync from GitHub webhook.'
+        : 'Queued draft generation from GitHub webhook.',
+  };
+}
+
+function transitionJob(
+  state: CloudState,
+  jobId: string,
+  updates: Partial<CloudJobRecord>,
+): CloudState {
+  return {
+    ...state,
+    jobs: state.jobs.map((job) =>
+      job.id === jobId
+        ? {
+            ...job,
+            ...updates,
+          }
+        : job,
+    ),
   };
 }
 

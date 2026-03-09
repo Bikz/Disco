@@ -533,6 +533,69 @@ describe('cloud api', () => {
     }
   });
 
+  test('queues GitHub webhook jobs and runs them through the local automation endpoint', async () => {
+    const harness = await createApiHarness();
+
+    try {
+      const webhook = await requestJson<{
+        accepted: boolean;
+        duplicate: boolean;
+        queuedJobs: Array<{ status: string }>;
+      }>(`${harness.baseUrl}/api/webhooks/github`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-github-delivery': 'delivery_123',
+          'x-github-event': 'push',
+        },
+        body: JSON.stringify({
+          repository: {
+            full_name: 'acme/platform',
+          },
+          ref: 'refs/heads/main',
+        }),
+      });
+      assert.equal(webhook.accepted, true);
+      assert.equal(webhook.duplicate, false);
+      assert.equal(webhook.queuedJobs.length, 2);
+
+      const duplicate = await requestJson<{
+        accepted: boolean;
+        duplicate: boolean;
+      }>(`${harness.baseUrl}/api/webhooks/github`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-github-delivery': 'delivery_123',
+          'x-github-event': 'push',
+        },
+        body: JSON.stringify({
+          repository: {
+            full_name: 'acme/platform',
+          },
+          ref: 'refs/heads/main',
+        }),
+      });
+      assert.equal(duplicate.accepted, false);
+      assert.equal(duplicate.duplicate, true);
+
+      const ranJobs = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/jobs/run`,
+        {
+          method: 'POST',
+        },
+      );
+      assert.equal(
+        ranJobs.jobs.every((job) => job.status === 'completed'),
+        true,
+      );
+      assert.equal(ranJobs.webhookDeliveries[0]?.status, 'processed');
+      assert.equal(ranJobs.project.drafts.length >= 1, true);
+    } finally {
+      await closeServer(harness.server);
+    }
+  });
+
   test('enforces role-based permissions for protected control-plane actions', async () => {
     const harness = await createApiHarness({ role: 'viewer' });
 

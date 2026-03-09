@@ -10,6 +10,7 @@
 - Repository and deploy setup are now editable onboarding surfaces instead of status-only placeholders.
 - Channel destinations are now editable onboarding surfaces instead of milestone-only confirmation.
 - GitHub App onboarding now exists as a durable project-scoped setup surface.
+- Webhook deliveries and queued jobs are now durable, visible parts of the Cloud model.
 
 ## Partial
 
@@ -18,6 +19,7 @@
 - Hosted project selection is now first-class, and role-aware authorization is in place, but identity is still seeded rather than authenticated.
 - Channel setup can now capture destinations, but secret-backed delivery credentials and auth-bound ownership are still missing.
 - GitHub onboarding is modeled and editable, but real install callbacks, repo discovery, and webhook lifecycle are still missing.
+- Automation exists, but the sync job still reuses the current local feed instead of fetching fresh GitHub data.
 
 ## Missing
 
@@ -30,9 +32,9 @@
 
 - Continuing to build on singleton state would create migration pain later.
 - Auth without real hosted sessions will eventually limit reviewer attribution and auditability.
-- GitHub onboarding without verified webhook ingestion still leaves Disco dependent on manual control-plane actions.
+- API-first GitHub ingestion is still missing, so webhook automation currently proves the backbone more than the final production data flow.
 - Writeback cannot become production-ready until GitHub API execution replaces the remaining local-only path.
 
 ## Current Recommendation
 
-Move into webhook ingress and job orchestration next. GitHub onboarding now has a stable product contract, so the highest-value gap is reliable automation behind that setup experience.
+Move into API-first GitHub ingestion next. Disco now has both onboarding and automation scaffolding, so the highest-value gap is replacing local feed reuse with real GitHub compare/commit data.
