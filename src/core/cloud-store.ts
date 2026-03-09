@@ -13,6 +13,7 @@ import type {
   CloudJobRecord,
   CloudProject,
   CloudState,
+  CloudViewerSessionUpdate,
   DiscoFeed,
   DiscoSubscriber,
   DraftBatchUpdate,
@@ -408,7 +409,11 @@ export function addDraftChangeRequest(
   };
 }
 
-export function approveDraft(state: CloudState, draftId: string): CloudState {
+export function approveDraft(
+  state: CloudState,
+  draftId: string,
+  actor = state.viewer.user.name,
+): CloudState {
   const draft = state.project.drafts.find(
     (candidate) => candidate.id === draftId,
   );
@@ -463,7 +468,7 @@ export function approveDraft(state: CloudState, draftId: string): CloudState {
                 {
                   id: `event_approved_${Date.now()}`,
                   kind: 'approved',
-                  actor: 'Disco Cloud',
+                  actor,
                   at: publishedAt,
                   summary: `Approved and published across ${channelKinds.length} channels.`,
                 },
@@ -897,6 +902,36 @@ export function updateProjectSetup(
     project: {
       ...state.project,
       projectSetup,
+    },
+  };
+}
+
+export function updateViewerSession(
+  state: CloudState,
+  updates: CloudViewerSessionUpdate,
+): CloudState {
+  const now = new Date().toISOString();
+  const nextName = normalizeOptionalString(updates.name);
+  const nextEmail = normalizeOptionalString(updates.email);
+  const nextImageUrl = normalizeOptionalString(updates.imageUrl);
+  const nextAuthSubject = normalizeOptionalString(updates.authSubject);
+
+  return {
+    ...state,
+    viewer: {
+      ...state.viewer,
+      user: {
+        ...state.viewer.user,
+        name: nextName ?? state.viewer.user.name,
+        email: nextEmail ?? state.viewer.user.email,
+        imageUrl: nextImageUrl ?? state.viewer.user.imageUrl,
+        authSubject: nextAuthSubject ?? state.viewer.user.authSubject,
+        lastSeenAt: now,
+      },
+      membership: {
+        ...state.viewer.membership,
+        role: updates.role ?? state.viewer.membership.role,
+      },
     },
   };
 }

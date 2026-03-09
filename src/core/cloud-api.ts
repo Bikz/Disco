@@ -30,6 +30,7 @@ import {
   updateProjectEnvironment,
   updateProjectSetup,
   updateRepositoryConnection,
+  updateViewerSession,
 } from './cloud-store';
 import { resolveProjectSettingsPath } from './config';
 import {
@@ -93,6 +94,32 @@ export function createDiscoCloudApiServer(
         jobs: state.jobs,
         webhookDeliveries: state.webhookDeliveries,
       });
+    }
+
+    if (request.method === 'POST' && url.pathname === '/api/viewer/session') {
+      const payload = await readJson(request);
+      if (!isRecord(payload)) {
+        return sendJson(response, 400, {
+          error: 'A valid viewer session payload is required.',
+        });
+      }
+
+      state = updateViewerSession(state, {
+        name: typeof payload.name === 'string' ? payload.name : undefined,
+        email: typeof payload.email === 'string' ? payload.email : undefined,
+        imageUrl:
+          typeof payload.imageUrl === 'string' ? payload.imageUrl : undefined,
+        authSubject:
+          typeof payload.authSubject === 'string'
+            ? payload.authSubject
+            : undefined,
+        role:
+          typeof payload.role === 'string' && isCloudRole(payload.role)
+            ? payload.role
+            : undefined,
+      });
+      await persistState(state);
+      return sendJson(response, 200, createCloudSnapshot(state));
     }
 
     if (request.method === 'POST' && url.pathname === '/api/webhooks/github') {
@@ -915,6 +942,17 @@ function isAnalyticsKind(
     'delivery_success',
     'delivery_failure',
   ].includes(value);
+}
+
+function isCloudRole(
+  value: unknown,
+): value is CloudState['viewer']['membership']['role'] {
+  return (
+    value === 'viewer' ||
+    value === 'editor' ||
+    value === 'publisher' ||
+    value === 'admin'
+  );
 }
 
 function coerceAnalyticsMetadata(

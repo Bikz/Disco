@@ -143,6 +143,7 @@ export async function publishApprovedDraft(
         approvedEntries: nextDocument,
       },
       draftId,
+      state.viewer.user.name,
     ),
     feed: {
       ...nextFeed,

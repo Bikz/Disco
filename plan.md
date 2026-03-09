@@ -12,7 +12,7 @@ Disco has moved beyond a prototype engine and now has:
 
 The product is not ship-ready yet because the core hosted journeys are still missing:
 
-- real user identity and authorization
+- real hosted auth provider and server-verified sessions
 - real multi-project/workspace scoping
 - GitHub App callbacks and install token lifecycle
 - compare-range and backfill ingestion depth
@@ -46,6 +46,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - guided onboarding with editable repository and deploy settings
 - guided onboarding with editable channel destinations
 - production GitHub commit-mode writeback
+- explicit signed-in and signed-out dashboard session shell
 
 ### Missing or not production-ready
 
@@ -60,13 +61,13 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 
 ### Current phase
 
-Hosted auth and GitHub App install are now the highest-ROI ship blockers.
+GitHub App install and callback flow are now the highest-ROI ship blockers.
 
 Reason:
 
-- Disco now has GitHub onboarding, webhook automation, API-backed sync, and hosted-safe commit-mode writeback.
-- The next blocked North Star journey is self-serve onboarding: a user still cannot authenticate into Disco Cloud or complete a real GitHub App install flow.
-- Closing that gap unlocks attributable review, durable workspace membership, and real repo connection instead of seeded demo state.
+- Disco now has a real session shell for sign-in, attributable review and publish actions, GitHub onboarding, webhook automation, API-backed sync, and hosted-safe commit-mode writeback.
+- The next blocked North Star journey is self-serve GitHub onboarding: users still cannot complete a real GitHub App install callback and repository discovery lifecycle.
+- Closing that gap unlocks actual repo connection instead of simulated install state.
 
 ## Active Epic
 
@@ -124,7 +125,7 @@ Give Disco Cloud a real hosted identity and installation flow so teams can sign 
 - [x] Local API and Convex automation health surfaces
 - [x] API-backed GitHub sync path for hosted automation jobs
 - [x] Hosted-safe GitHub commit-mode writeback for approved changelog publishes
-- [ ] Hosted auth and user attribution
+- [x] Hosted session shell and attributable review/publish actions
 - [ ] Real GitHub App install and callback flow
 - [ ] Compare-range and backfill ingestion depth
 - [ ] PR-mode GitHub writeback and conflict handling
@@ -146,10 +147,10 @@ Replace seeded viewer state with authenticated hosted users and a real GitHub Ap
 
 #### First implementation slice
 
-- add hosted auth session abstractions and route guards
-- thread authenticated users through Cloud actions and history
-- scaffold GitHub App callback/install persistence in the project model
-- surface real onboarding progress and blockers in the dashboard
+- add GitHub App callback and install persistence in the project model
+- connect onboarding state to real callback parameters and repository selection updates
+- surface install lifecycle blockers and next actions in the dashboard
+- preserve the new attributable session shell while a real hosted auth provider lands later
 
 #### Current status
 
@@ -160,5 +161,5 @@ Replace seeded viewer state with authenticated hosted users and a real GitHub Ap
 - [x] background automation for draft generation and publish flows
 - [x] API-backed GitHub commit ingestion
 - [x] GitHub commit-mode writeback for approved publishes
-- [ ] hosted auth and attributed sessions
+- [x] hosted session shell and attributed sessions
 - [ ] real install callback and repo discovery flow

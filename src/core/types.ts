@@ -28,6 +28,8 @@ export type ChannelDeliveryState =
   | 'delivered'
   | 'failed';
 export type CloudRole = 'viewer' | 'editor' | 'publisher' | 'admin';
+export type CloudAuthStatus = 'signed-in' | 'signed-out';
+export type CloudAuthMode = 'demo' | 'hosted';
 export type WebhookProviderKind = 'github';
 export type WebhookDeliveryStatus =
   | 'received'
@@ -315,6 +317,21 @@ export interface CloudUser {
   authSubject?: string;
   createdAt: string;
   lastSeenAt?: string;
+}
+
+export interface CloudViewerSessionUpdate {
+  name?: string;
+  email?: string;
+  imageUrl?: string;
+  authSubject?: string;
+  role?: CloudRole;
+}
+
+export interface DiscoAuthSession {
+  status: CloudAuthStatus;
+  mode: CloudAuthMode;
+  user?: Pick<CloudUser, 'name' | 'email' | 'imageUrl' | 'authSubject'>;
+  role?: CloudRole;
 }
 
 export interface WorkspaceMembership {

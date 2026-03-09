@@ -26,6 +26,7 @@ import {
   updateProjectEnvironment,
   updateProjectSetup,
   updateRepositoryConnection,
+  updateViewerSession,
 } from './cloud-store';
 import { mergeConfig } from './config';
 import { bundleCommits } from './generation';
@@ -705,6 +706,23 @@ describe('cloud-store', () => {
     assert.equal(withDeploy.project.environments[0]?.provider, 'render');
     assert.equal(withDeploy.project.environments[0]?.name, 'Production');
     assert.equal(withDeploy.project.projectSetup.deployConfigured, true);
+  });
+
+  test('updates viewer identity and role for attributable sessions', () => {
+    const { state } = createTestState();
+
+    const updated = updateViewerSession(state, {
+      name: 'Avery Product',
+      email: 'avery@acme.test',
+      authSubject: 'demo:avery@acme.test',
+      role: 'publisher',
+    });
+
+    assert.equal(updated.viewer.user.name, 'Avery Product');
+    assert.equal(updated.viewer.user.email, 'avery@acme.test');
+    assert.equal(updated.viewer.user.authSubject, 'demo:avery@acme.test');
+    assert.equal(updated.viewer.membership.role, 'publisher');
+    assert.ok(updated.viewer.user.lastSeenAt);
   });
 
   test('tracks GitHub App onboarding across provider changes', () => {

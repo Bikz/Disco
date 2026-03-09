@@ -34,6 +34,7 @@ import {
   updateProjectEnvironment,
   updateProjectSetup,
   updateRepositoryConnection,
+  updateViewerSession as updateViewerSessionState,
 } from '../src/core/cloud-store';
 import type {
   ChannelDeliveryRecord,
@@ -169,6 +170,45 @@ export const syncProject = mutation({
   ) =>
     mutateStateWithCapability(ctx, args, 'project.sync', (state) =>
       syncCloudState(state, args.feed),
+    ),
+});
+
+export const updateViewerSession = mutation({
+  args: {
+    ...scopeArgs,
+    name: v.optional(v.string()),
+    email: v.optional(v.string()),
+    imageUrl: v.optional(v.string()),
+    authSubject: v.optional(v.string()),
+    role: v.optional(
+      v.union(
+        v.literal('viewer'),
+        v.literal('editor'),
+        v.literal('publisher'),
+        v.literal('admin'),
+      ),
+    ),
+  },
+  handler: async (
+    ctx: GenericMutationCtx<AnyDataModel>,
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      name?: string;
+      email?: string;
+      imageUrl?: string;
+      authSubject?: string;
+      role?: CloudState['viewer']['membership']['role'];
+    },
+  ) =>
+    mutateState(ctx, args, (state) =>
+      updateViewerSessionState(state, {
+        name: args.name,
+        email: args.email,
+        imageUrl: args.imageUrl,
+        authSubject: args.authSubject,
+        role: args.role,
+      }),
     ),
 });
 

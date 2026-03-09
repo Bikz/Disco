@@ -29,12 +29,14 @@ import {
   updateCloudGitHubApp,
   updateCloudHostedPageSettings,
   updateCloudRepository,
+  updateCloudViewerSession,
 } from '../core/cloud-client';
 import { discoCloudProject, discoFeed } from '../data/disco-cloud';
 import type {
   CloudProject,
   CloudSnapshot,
   CloudViewerContext,
+  CloudViewerSessionUpdate,
   DiscoFeed,
   DraftBatchUpdate,
   GitHubAppOnboardingUpdate,
@@ -137,6 +139,7 @@ export function useLocalCloudProject() {
     updateHostedSettings,
     updateProjectIdentity,
     updateRepositorySettings,
+    updateViewerSession,
     runAutomationJobs,
     selectProject,
   };
@@ -193,6 +196,10 @@ export function useLocalCloudProject() {
   async function updateHostedSettings(payload: HostedPageSettingsUpdate) {
     assertCanPerform(viewer.membership.role, 'project.settings');
     await mutate(() => updateCloudHostedPageSettings(payload));
+  }
+
+  async function updateViewerSession(payload: CloudViewerSessionUpdate) {
+    await mutate(() => updateCloudViewerSession(payload));
   }
 
   async function subscribe(email: string) {

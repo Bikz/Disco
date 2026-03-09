@@ -596,6 +596,56 @@ describe('cloud api', () => {
     }
   });
 
+  test('updates the viewer session over HTTP for attributable demo access', async () => {
+    const harness = await createApiHarness();
+
+    try {
+      const generated = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/drafts/generate`,
+        {
+          method: 'POST',
+        },
+      );
+      const session = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/viewer/session`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            name: 'Avery Product',
+            email: 'avery@acme.test',
+            authSubject: 'demo:avery@acme.test',
+            role: 'publisher',
+          }),
+        },
+      );
+      const draftId = generated.project.drafts[0]?.id;
+      assert.ok(draftId);
+      const approved = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/drafts/${draftId}/approve`,
+        {
+          method: 'POST',
+        },
+      );
+      const project = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/project`,
+      );
+
+      assert.equal(session.viewer.user.name, 'Avery Product');
+      assert.equal(session.viewer.user.email, 'avery@acme.test');
+      assert.equal(session.viewer.membership.role, 'publisher');
+      assert.equal(project.viewer.user.authSubject, 'demo:avery@acme.test');
+      assert.equal(
+        approved.project.drafts[0]?.history?.at(-1)?.actor,
+        'Avery Product',
+      );
+    } finally {
+      await closeServer(harness.server);
+    }
+  });
+
   test('enforces role-based permissions for protected control-plane actions', async () => {
     const harness = await createApiHarness({ role: 'viewer' });
 

@@ -1,3 +1,4 @@
+import { AuthPanel } from './components/cloud/AuthPanel';
 import { AutomationHealthPanel } from './components/cloud/AutomationHealthPanel';
 import { ControlPlanePanel } from './components/cloud/ControlPlanePanel';
 import { GitHubOnboardingPanel } from './components/cloud/GitHubOnboardingPanel';
@@ -11,6 +12,7 @@ import {
   buildWidgetSurfaceModel,
 } from './core/output';
 import { useCloudProject } from './hooks/useCloudProject';
+import { useDiscoAuth } from './hooks/useDiscoAuth';
 
 export default function App() {
   const runtime = useDiscoCloudRuntime();
@@ -47,6 +49,7 @@ export default function App() {
     updateHostedSettings,
     updateProjectIdentity,
     updateRepositorySettings,
+    updateViewerSession,
     runAutomationJobs,
     webhookDeliveries,
     writeback,
@@ -60,6 +63,29 @@ export default function App() {
   const hostedModel = buildHostedSurfaceModel(feed, undefined, hostedChannel);
   const widgetModel = buildWidgetSurfaceModel(feed);
   const writebackMode = readWritebackMode(writeback);
+  const auth = useDiscoAuth({
+    runtime,
+    viewer,
+    updateViewerSession,
+  });
+  const activeViewer =
+    auth.session.status === 'signed-in'
+      ? {
+          ...viewer,
+          user: {
+            ...viewer.user,
+            name: auth.session.user?.name ?? viewer.user.name,
+            email: auth.session.user?.email ?? viewer.user.email,
+            imageUrl: auth.session.user?.imageUrl ?? viewer.user.imageUrl,
+            authSubject:
+              auth.session.user?.authSubject ?? viewer.user.authSubject,
+          },
+          membership: {
+            ...viewer.membership,
+            role: auth.session.role ?? viewer.membership.role,
+          },
+        }
+      : viewer;
 
   if (pathname.startsWith('/changelog/')) {
     return (
@@ -74,12 +100,37 @@ export default function App() {
     );
   }
 
+  if (auth.requiresSignIn) {
+    return (
+      <AuthPanel
+        defaultEmail={activeViewer.user.email}
+        defaultName={activeViewer.user.name}
+        error={auth.error}
+        onSignIn={auth.signIn}
+        onSignOut={auth.signOut}
+        runtimeLabel={auth.runtimeLabel}
+        session={auth.session}
+        syncing={auth.syncing}
+      />
+    );
+  }
+
   return (
     <main className="shell">
       <div className="background-orbit background-orbit--left" />
       <div className="background-orbit background-orbit--right" />
 
       <section className="hero page-header">
+        <AuthPanel
+          defaultEmail={activeViewer.user.email}
+          defaultName={activeViewer.user.name}
+          error={auth.error}
+          onSignIn={auth.signIn}
+          onSignOut={auth.signOut}
+          runtimeLabel={auth.runtimeLabel}
+          session={auth.session}
+          syncing={auth.syncing}
+        />
         <span className="hero__eyebrow">Disco Cloud</span>
         <div className="hero__grid">
           <div>
@@ -136,7 +187,7 @@ export default function App() {
             onUpdateHostedSettings={updateHostedSettings}
             onUpdateProjectIdentity={updateProjectIdentity}
             project={project}
-            viewer={viewer}
+            viewer={activeViewer}
             writeback={writeback}
           />
         </div>
@@ -199,14 +250,14 @@ export default function App() {
         onUpdateDeploySettings={updateDeploySettings}
         onUpdateRepositorySettings={updateRepositorySettings}
         project={project}
-        viewer={viewer}
+        viewer={activeViewer}
       />
 
       <GitHubOnboardingPanel
         mutating={mutating}
         onUpdateGitHubAppSettings={updateGitHubAppSettings}
         project={project}
-        viewer={viewer}
+        viewer={activeViewer}
       />
 
       <AutomationHealthPanel
@@ -215,7 +266,7 @@ export default function App() {
         onRunAutomationJobs={runAutomationJobs}
         onTriggerGitHubWebhook={triggerGitHubWebhook}
         project={project}
-        viewer={viewer}
+        viewer={activeViewer}
         webhookDeliveries={webhookDeliveries}
       />
 

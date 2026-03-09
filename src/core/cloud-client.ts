@@ -1,5 +1,6 @@
 import type { CloudSnapshot } from './cloud-store';
 import type {
+  CloudViewerSessionUpdate,
   DeployEvent,
   DraftBatchUpdate,
   GitHubAppOnboardingUpdate,
@@ -20,6 +21,15 @@ export async function fetchCloudSnapshot() {
 export async function syncCloudProject() {
   return request<CloudSnapshot>('/api/projects/sync', {
     method: 'POST',
+  });
+}
+
+export async function updateCloudViewerSession(
+  payload: CloudViewerSessionUpdate,
+) {
+  return request<CloudSnapshot>('/api/viewer/session', {
+    method: 'POST',
+    body: JSON.stringify(payload),
   });
 }
 

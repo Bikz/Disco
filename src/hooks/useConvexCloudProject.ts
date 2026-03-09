@@ -25,6 +25,7 @@ import type {
   ApprovedEntriesDocument,
   CloudSnapshot,
   CloudViewerContext,
+  CloudViewerSessionUpdate,
   DiscoFeed,
   DraftBatchUpdate,
   GitHubAppOnboardingUpdate,
@@ -60,6 +61,19 @@ const convexFns = {
     { workspaceSlug?: string; projectSlug?: string; feed: DiscoFeed },
     CloudSnapshot
   >,
+  updateViewerSession:
+    'cloud:updateViewerSession' as unknown as CloudMutationRef<
+      {
+        workspaceSlug?: string;
+        projectSlug?: string;
+        name?: string;
+        email?: string;
+        imageUrl?: string;
+        authSubject?: string;
+        role?: CloudViewerContext['membership']['role'];
+      },
+      CloudSnapshot
+    >,
   generateDraft: 'cloud:generateDraft' as unknown as CloudMutationRef<
     { workspaceSlug?: string; projectSlug?: string },
     CloudSnapshot
@@ -274,6 +288,9 @@ export function useConvexCloudProject() {
   const bootstrap = useMutation(convexFns.bootstrap);
   const replaceSnapshot = useMutation(convexFns.replaceSnapshot);
   const syncProjectMutation = useMutation(convexFns.syncProject);
+  const updateViewerSessionMutation = useMutation(
+    convexFns.updateViewerSession,
+  );
   const generateDraftMutation = useMutation(convexFns.generateDraft);
   const updateDraftMutation = useMutation(convexFns.updateDraft);
   const assignReviewersMutation = useMutation(convexFns.assignReviewers);
@@ -400,6 +417,7 @@ export function useConvexCloudProject() {
     updateChannelSettings,
     updateProjectIdentity,
     updateRepositorySettings,
+    updateViewerSession,
     runAutomationJobs,
     selectProject,
   };
@@ -446,6 +464,15 @@ export function useConvexCloudProject() {
   async function generateDraft() {
     assertCanPerform(currentSnapshot.viewer.membership.role, 'draft.generate');
     await mutate(() => generateDraftMutation(scope));
+  }
+
+  async function updateViewerSession(payload: CloudViewerSessionUpdate) {
+    await mutate(() =>
+      updateViewerSessionMutation({
+        ...scope,
+        ...payload,
+      }),
+    );
   }
 
   async function updateHostedSettings(payload: HostedPageSettingsUpdate) {
