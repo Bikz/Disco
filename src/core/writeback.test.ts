@@ -112,6 +112,18 @@ describe('writeback', () => {
         branch: 'main',
         status: 'connected' as const,
       },
+      githubApp: {
+        status: 'installed',
+        appSlug: 'disco',
+        appName: 'Disco GitHub App',
+        installUrl: 'https://github.com/apps/disco/installations/new',
+        installationId: '123456',
+        accountLogin: 'acme',
+        accountType: 'organization',
+        repositorySelection: 'selected',
+        selectedRepositories: ['acme/app'],
+        webhookStatus: 'ready',
+      },
       environments: [],
       channels: [
         {

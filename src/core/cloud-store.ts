@@ -1,6 +1,7 @@
 import {
   createCloudProject,
   createCloudViewerContext,
+  createGitHubAppOnboarding,
   getReviewDecisionIdForDraft,
 } from './cloud';
 import { createApprovedEntriesDocument } from './cloud-state';
@@ -18,6 +19,8 @@ import type {
   DraftPublishReadiness,
   DraftReviewComment,
   DraftReviewerAssignment,
+  GitHubAppInstallStatus,
+  GitHubAppOnboardingUpdate,
   HostedPageSettingsUpdate,
   OutputChannelKind,
   ProjectChannelUpdate,
@@ -896,9 +899,10 @@ export function updateRepositoryConnection(
   state: CloudState,
   updates: RepositoryConnectionUpdate,
 ): CloudState {
+  const nextProvider = updates.provider ?? state.project.repository.provider;
   const repository = {
     ...state.project.repository,
-    provider: updates.provider ?? state.project.repository.provider,
+    provider: nextProvider,
     owner:
       normalizeOptionalString(updates.owner) ?? state.project.repository.owner,
     name:
@@ -911,6 +915,23 @@ export function updateRepositoryConnection(
     repository.owner.trim().length > 0 &&
     repository.name.trim().length > 0 &&
     repository.branch.trim().length > 0;
+  const providerChanged = nextProvider !== state.project.repository.provider;
+  const githubApp: CloudState['project']['githubApp'] = providerChanged
+    ? nextProvider === 'github'
+      ? {
+          ...createGitHubAppOnboarding(nextProvider),
+          ...state.project.githubApp,
+          status:
+            state.project.githubApp.status === 'installed'
+              ? 'installed'
+              : 'ready-to-install',
+          webhookStatus:
+            state.project.githubApp.status === 'installed'
+              ? state.project.githubApp.webhookStatus
+              : 'missing',
+        }
+      : createGitHubAppOnboarding(nextProvider)
+    : state.project.githubApp;
 
   return {
     ...state,
@@ -920,10 +941,67 @@ export function updateRepositoryConnection(
         ...repository,
         status: repoConnected ? 'connected' : 'attention',
       },
+      githubApp,
       projectSetup: {
         ...state.project.projectSetup,
         repoConnected,
         reviewReady: repoConnected || state.project.projectSetup.reviewReady,
+      },
+    },
+  };
+}
+
+export function updateGitHubAppOnboarding(
+  state: CloudState,
+  updates: GitHubAppOnboardingUpdate,
+): CloudState {
+  const current = state.project.githubApp;
+  const normalizedRepositories =
+    updates.selectedRepositories?.map((repository) => repository.trim()) ?? [];
+  const nextSelection =
+    updates.repositorySelection ?? current.repositorySelection;
+  const nextStatus: GitHubAppInstallStatus =
+    state.project.repository.provider !== 'github'
+      ? 'not-configured'
+      : (updates.status ?? current.status);
+  const nextWebhookStatus =
+    state.project.repository.provider !== 'github'
+      ? 'unknown'
+      : (updates.webhookStatus ?? current.webhookStatus);
+
+  return {
+    ...state,
+    project: {
+      ...state.project,
+      githubApp: {
+        ...current,
+        status: nextStatus,
+        appSlug: normalizeOptionalString(updates.appSlug) ?? current.appSlug,
+        appName: normalizeOptionalString(updates.appName) ?? current.appName,
+        installUrl:
+          normalizeOptionalString(updates.installUrl) ?? current.installUrl,
+        installationId:
+          normalizeOptionalString(updates.installationId) ??
+          current.installationId,
+        accountLogin:
+          normalizeOptionalString(updates.accountLogin) ?? current.accountLogin,
+        accountType:
+          updates.accountType === 'organization' ||
+          updates.accountType === 'user'
+            ? updates.accountType
+            : current.accountType,
+        repositorySelection: nextSelection,
+        selectedRepositories:
+          updates.selectedRepositories === undefined
+            ? current.selectedRepositories
+            : nextSelection === 'all'
+              ? []
+              : [...new Set(normalizedRepositories.filter(Boolean))],
+        webhookStatus: nextWebhookStatus,
+        installedAt:
+          normalizeOptionalString(updates.installedAt) ?? current.installedAt,
+        lastSyncedAt:
+          normalizeOptionalString(updates.lastSyncedAt) ?? current.lastSyncedAt,
       },
     },
   };

@@ -9,6 +9,7 @@
 - Hosted Cloud state now carries workspace, project, and viewer context instead of assuming a singleton product shell.
 - Repository and deploy setup are now editable onboarding surfaces instead of status-only placeholders.
 - Channel destinations are now editable onboarding surfaces instead of milestone-only confirmation.
+- GitHub App onboarding now exists as a durable project-scoped setup surface.
 
 ## Partial
 
@@ -16,6 +17,7 @@
 - Review actions are scoped to a project/workspace context, but not yet bound to a real hosted auth session.
 - Hosted project selection is now first-class, and role-aware authorization is in place, but identity is still seeded rather than authenticated.
 - Channel setup can now capture destinations, but secret-backed delivery credentials and auth-bound ownership are still missing.
+- GitHub onboarding is modeled and editable, but real install callbacks, repo discovery, and webhook lifecycle are still missing.
 
 ## Missing
 
@@ -27,9 +29,10 @@
 ## Remaining Risks
 
 - Continuing to build on singleton state would create migration pain later.
-- Auth without project/workspace scoping would force rework.
-- Writeback and onboarding cannot become production-ready until identity and scoping are real.
+- Auth without real hosted sessions will eventually limit reviewer attribution and auditability.
+- GitHub onboarding without verified webhook ingestion still leaves Disco dependent on manual control-plane actions.
+- Writeback cannot become production-ready until GitHub API execution replaces the remaining local-only path.
 
 ## Current Recommendation
 
-Keep pushing through the hosted identity epic: wire real Convex-backed auth next, then layer GitHub onboarding onto that authenticated workspace foundation.
+Move into webhook ingress and job orchestration next. GitHub onboarding now has a stable product contract, so the highest-value gap is reliable automation behind that setup experience.

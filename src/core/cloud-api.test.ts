@@ -425,6 +425,22 @@ describe('cloud api', () => {
         },
       );
       await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/projects/${harness.state.project.id}/github`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            status: 'installed',
+            accountLogin: 'acme-inc',
+            accountType: 'organization',
+            installationId: '123456',
+            repositorySelection: 'selected',
+            selectedRepositories: ['acme/platform'],
+            webhookStatus: 'ready',
+          }),
+        },
+      );
+      await requestJson<CloudSnapshot>(
         `${harness.baseUrl}/api/channels/channel_slack/settings`,
         {
           method: 'POST',
@@ -444,6 +460,14 @@ describe('cloud api', () => {
       assert.equal(setup.project.repository.branch, 'trunk');
       assert.equal(setup.project.environments[0]?.provider, 'render');
       assert.equal(setup.project.environments[0]?.name, 'Production');
+      assert.equal(setup.project.githubApp.status, 'installed');
+      assert.equal(setup.project.githubApp.accountLogin, 'acme-inc');
+      assert.equal(setup.project.githubApp.installationId, '123456');
+      assert.equal(setup.project.githubApp.repositorySelection, 'selected');
+      assert.deepEqual(setup.project.githubApp.selectedRepositories, [
+        'acme/platform',
+      ]);
+      assert.equal(setup.project.githubApp.webhookStatus, 'ready');
       assert.equal(
         setup.project.channels.find((channel) => channel.id === 'channel_slack')
           ?.destinationLabel,

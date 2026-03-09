@@ -22,6 +22,7 @@ import {
   syncCloudState,
   unsubscribeSubscriber,
   updateDraftBatch,
+  updateGitHubAppOnboarding,
   updateHostedPageSettings,
   updateProjectChannelSettings,
   updateProjectEnvironment,
@@ -39,6 +40,7 @@ import type {
   DeployProviderKind,
   DiscoConfig,
   DiscoFeed,
+  GitHubAppOnboardingUpdate,
   HostedPageSettingsUpdate,
 } from './types';
 import {
@@ -208,6 +210,26 @@ export function createDiscoCloudApiServer(
             deployConfigured:
               state.project.environments[0]?.provider !== 'none',
           });
+          await persistState(state);
+          return createCloudSnapshot(state);
+        },
+      );
+    }
+
+    if (
+      request.method === 'POST' &&
+      url.pathname === `/api/projects/${state.project.id}/github`
+    ) {
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'project.setup',
+        async () => {
+          const payload = await readJson(request);
+          state = updateGitHubAppOnboarding(
+            state,
+            coerceGitHubAppPayload(payload),
+          );
           await persistState(state);
           return createCloudSnapshot(state);
         },
@@ -738,6 +760,51 @@ function coerceDeployPayload(payload: unknown) {
   };
 }
 
+function coerceGitHubAppPayload(payload: unknown): GitHubAppOnboardingUpdate {
+  if (!isRecord(payload)) {
+    return {};
+  }
+
+  return {
+    status: isGitHubInstallStatus(payload.status) ? payload.status : undefined,
+    appSlug: typeof payload.appSlug === 'string' ? payload.appSlug : undefined,
+    appName: typeof payload.appName === 'string' ? payload.appName : undefined,
+    installUrl:
+      typeof payload.installUrl === 'string' ? payload.installUrl : undefined,
+    installationId:
+      typeof payload.installationId === 'string'
+        ? payload.installationId
+        : undefined,
+    accountLogin:
+      typeof payload.accountLogin === 'string'
+        ? payload.accountLogin
+        : undefined,
+    accountType:
+      payload.accountType === 'organization' || payload.accountType === 'user'
+        ? payload.accountType
+        : undefined,
+    repositorySelection:
+      payload.repositorySelection === 'all' ||
+      payload.repositorySelection === 'selected'
+        ? payload.repositorySelection
+        : undefined,
+    selectedRepositories: Array.isArray(payload.selectedRepositories)
+      ? payload.selectedRepositories.filter(
+          (value): value is string => typeof value === 'string',
+        )
+      : undefined,
+    webhookStatus: isGitHubWebhookStatus(payload.webhookStatus)
+      ? payload.webhookStatus
+      : undefined,
+    installedAt:
+      typeof payload.installedAt === 'string' ? payload.installedAt : undefined,
+    lastSyncedAt:
+      typeof payload.lastSyncedAt === 'string'
+        ? payload.lastSyncedAt
+        : undefined,
+  };
+}
+
 function isAnalyticsKind(
   value: string,
 ): value is CloudState['analyticsEvents'][number]['kind'] {
@@ -785,6 +852,24 @@ function isDeployProvider(
     value === 'generic' ||
     value === 'none'
   );
+}
+
+function isGitHubInstallStatus(
+  value: unknown,
+): value is NonNullable<GitHubAppOnboardingUpdate['status']> {
+  return (
+    value === 'not-configured' ||
+    value === 'ready-to-install' ||
+    value === 'installing' ||
+    value === 'installed' ||
+    value === 'attention'
+  );
+}
+
+function isGitHubWebhookStatus(
+  value: unknown,
+): value is NonNullable<GitHubAppOnboardingUpdate['webhookStatus']> {
+  return value === 'unknown' || value === 'ready' || value === 'missing';
 }
 
 function coerceHostedSettingsPayload(

@@ -42,6 +42,10 @@ export function ProjectSetupPanel(props: {
     'project.setup',
   );
   const setupStatus = props.project.projectSetup;
+  const githubReady =
+    props.project.repository.provider === 'github' &&
+    props.project.githubApp.status === 'installed' &&
+    props.project.githubApp.webhookStatus === 'ready';
 
   useEffect(() => {
     setRepoProvider(props.project.repository.provider);
@@ -273,6 +277,15 @@ export function ProjectSetupPanel(props: {
           for a real team flow.
         </p>
         <div className="foundation-list">
+          <SetupCheckpoint
+            detail={
+              props.project.repository.provider === 'github'
+                ? `${props.project.githubApp.accountLogin ?? 'Choose an account'} • ${props.project.githubApp.repositorySelection === 'all' ? 'all repos' : 'selected repos'}`
+                : 'Hosted automation is GitHub-first.'
+            }
+            label="GitHub App ready"
+            ready={githubReady}
+          />
           <SetupCheckpoint
             detail={`${props.project.repository.owner}/${props.project.repository.name}`}
             label="Repository connected"

@@ -18,6 +18,7 @@ import {
   syncCloudState,
   unsubscribeSubscriber,
   updateDraftBatch,
+  updateGitHubAppOnboarding,
   updateHostedPageSettings,
   updateProjectChannelSettings,
   updateProjectEnvironment,
@@ -702,6 +703,47 @@ describe('cloud-store', () => {
     assert.equal(withDeploy.project.environments[0]?.provider, 'render');
     assert.equal(withDeploy.project.environments[0]?.name, 'Production');
     assert.equal(withDeploy.project.projectSetup.deployConfigured, true);
+  });
+
+  test('tracks GitHub App onboarding across provider changes', () => {
+    let { state } = createTestState();
+
+    state = updateRepositoryConnection(state, {
+      provider: 'github',
+    });
+
+    assert.equal(state.project.githubApp.status, 'ready-to-install');
+    assert.equal(state.project.githubApp.webhookStatus, 'missing');
+
+    state = updateGitHubAppOnboarding(state, {
+      status: 'installed',
+      accountLogin: 'acme-inc',
+      accountType: 'organization',
+      installationId: '123456',
+      repositorySelection: 'selected',
+      selectedRepositories: ['acme/app', 'acme/docs', 'acme/app'],
+      webhookStatus: 'ready',
+      installedAt: '2026-03-08T16:00:00.000Z',
+      lastSyncedAt: '2026-03-08T16:15:00.000Z',
+    });
+
+    assert.equal(state.project.githubApp.status, 'installed');
+    assert.equal(state.project.githubApp.accountLogin, 'acme-inc');
+    assert.equal(state.project.githubApp.accountType, 'organization');
+    assert.equal(state.project.githubApp.installationId, '123456');
+    assert.deepEqual(state.project.githubApp.selectedRepositories, [
+      'acme/app',
+      'acme/docs',
+    ]);
+    assert.equal(state.project.githubApp.webhookStatus, 'ready');
+
+    state = updateRepositoryConnection(state, {
+      provider: 'gitlab',
+    });
+
+    assert.equal(state.project.githubApp.status, 'not-configured');
+    assert.equal(state.project.githubApp.webhookStatus, 'unknown');
+    assert.deepEqual(state.project.githubApp.selectedRepositories, []);
   });
 
   test('updates channel destinations for onboarding flows', () => {

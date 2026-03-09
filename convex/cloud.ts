@@ -27,6 +27,7 @@ import {
   syncCloudState,
   unsubscribeSubscriber,
   updateDraftBatch,
+  updateGitHubAppOnboarding,
   updateProjectChannelSettings,
   updateProjectEnvironment,
   updateProjectSetup,
@@ -36,6 +37,7 @@ import type {
   ChannelDeliveryRecord,
   CloudState,
   CloudViewerContext,
+  GitHubAppOnboardingUpdate,
   OutputChannelKind,
   ProjectChannelUpdate,
   ProjectEnvironmentUpdate,
@@ -463,6 +465,73 @@ export const updateDeploy = mutation({
         id: args.id,
         name: args.name,
         provider: args.provider,
+      }),
+    ),
+});
+
+export const updateGitHubApp = mutation({
+  args: {
+    ...scopeArgs,
+    status: v.optional(
+      v.union(
+        v.literal('not-configured'),
+        v.literal('ready-to-install'),
+        v.literal('installing'),
+        v.literal('installed'),
+        v.literal('attention'),
+      ),
+    ),
+    appSlug: v.optional(v.string()),
+    appName: v.optional(v.string()),
+    installUrl: v.optional(v.string()),
+    installationId: v.optional(v.string()),
+    accountLogin: v.optional(v.string()),
+    accountType: v.optional(
+      v.union(v.literal('user'), v.literal('organization')),
+    ),
+    repositorySelection: v.optional(
+      v.union(v.literal('selected'), v.literal('all')),
+    ),
+    selectedRepositories: v.optional(v.array(v.string())),
+    webhookStatus: v.optional(
+      v.union(v.literal('unknown'), v.literal('ready'), v.literal('missing')),
+    ),
+    installedAt: v.optional(v.string()),
+    lastSyncedAt: v.optional(v.string()),
+  },
+  handler: async (
+    ctx: GenericMutationCtx<AnyDataModel>,
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      status?: GitHubAppOnboardingUpdate['status'];
+      appSlug?: string;
+      appName?: string;
+      installUrl?: string;
+      installationId?: string;
+      accountLogin?: string;
+      accountType?: 'user' | 'organization';
+      repositorySelection?: 'selected' | 'all';
+      selectedRepositories?: string[];
+      webhookStatus?: GitHubAppOnboardingUpdate['webhookStatus'];
+      installedAt?: string;
+      lastSyncedAt?: string;
+    },
+  ) =>
+    mutateStateWithCapability(ctx, args, 'project.setup', (state) =>
+      updateGitHubAppOnboarding(state, {
+        status: args.status,
+        appSlug: args.appSlug,
+        appName: args.appName,
+        installUrl: args.installUrl,
+        installationId: args.installationId,
+        accountLogin: args.accountLogin,
+        accountType: args.accountType,
+        repositorySelection: args.repositorySelection,
+        selectedRepositories: args.selectedRepositories,
+        webhookStatus: args.webhookStatus,
+        installedAt: args.installedAt,
+        lastSyncedAt: args.lastSyncedAt,
       }),
     ),
 });

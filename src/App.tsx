@@ -1,4 +1,5 @@
 import { ControlPlanePanel } from './components/cloud/ControlPlanePanel';
+import { GitHubOnboardingPanel } from './components/cloud/GitHubOnboardingPanel';
 import { HostedChangelogPage } from './components/cloud/HostedChangelogPage';
 import { ProductSurfaces } from './components/cloud/ProductSurfaces';
 import { ProjectSetupPanel } from './components/cloud/ProjectSetupPanel';
@@ -39,6 +40,7 @@ export default function App() {
     updateDraft,
     updateChannelSettings,
     updateDeploySettings,
+    updateGitHubAppSettings,
     updateHostedSettings,
     updateProjectIdentity,
     updateRepositorySettings,
@@ -191,6 +193,13 @@ export default function App() {
         onUpdateChannelSettings={updateChannelSettings}
         onUpdateDeploySettings={updateDeploySettings}
         onUpdateRepositorySettings={updateRepositorySettings}
+        project={project}
+        viewer={viewer}
+      />
+
+      <GitHubOnboardingPanel
+        mutating={mutating}
+        onUpdateGitHubAppSettings={updateGitHubAppSettings}
         project={project}
         viewer={viewer}
       />

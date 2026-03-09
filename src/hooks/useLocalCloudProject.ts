@@ -23,6 +23,7 @@ import {
   updateCloudDeploy,
   updateCloudDraft,
   updateCloudDraftReviewers,
+  updateCloudGitHubApp,
   updateCloudHostedPageSettings,
   updateCloudRepository,
 } from '../core/cloud-client';
@@ -33,6 +34,7 @@ import type {
   CloudViewerContext,
   DiscoFeed,
   DraftBatchUpdate,
+  GitHubAppOnboardingUpdate,
   HostedPageSettingsUpdate,
   ProjectChannelUpdate,
   ProjectEnvironmentUpdate,
@@ -119,6 +121,7 @@ export function useLocalCloudProject() {
     updateDraft,
     updateChannelSettings,
     updateDeploySettings,
+    updateGitHubAppSettings,
     updateHostedSettings,
     updateProjectIdentity,
     updateRepositorySettings,
@@ -270,6 +273,11 @@ export function useLocalCloudProject() {
         publishedUrl: payload.publishedUrl,
       }),
     );
+  }
+
+  async function updateGitHubAppSettings(payload: GitHubAppOnboardingUpdate) {
+    assertCanPerform(viewer.membership.role, 'project.setup');
+    await mutate(() => updateCloudGitHubApp(project.id, payload));
   }
 
   async function markRepositoryConnected() {

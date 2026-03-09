@@ -33,6 +33,8 @@ export type {
   DraftReviewComment,
   DraftReviewerAssignment,
   DraftReviewPolicy,
+  GitHubAppOnboarding,
+  GitHubAppOnboardingUpdate,
   HostedPageSettingsUpdate,
   OutputChannelKind,
   ProjectChannelUpdate,

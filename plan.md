@@ -59,49 +59,49 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 
 ### Current phase
 
-Finish Epic 2 before moving to GitHub onboarding.
+GitHub-first onboarding is now the highest-ROI ship blocker.
 
 Reason:
 
-- It directly unblocks authenticated review, attributable activity, and GitHub onboarding.
-- It reduces product risk more than adding more UI polish.
-- It preserves the local product loop while making the hosted model real.
+- Disco already has role-aware authorization and project-scoped setup surfaces.
+- The next missing step is a credible GitHub installation journey teams can understand and trust.
+- Once onboarding is modeled clearly, webhook automation and production GitHub writeback can land on a stable product contract.
 
 ## Active Epic
 
-## Epic 2: Hosted Identity and Authorization
+## Epic 3: GitHub Identity and GitHub App Onboarding
 
 ### Goal
 
-Move Disco Cloud from seeded viewer identity to authenticated users and enforceable roles without breaking the current project loop.
+Make GitHub the first-class hosted onboarding path for Disco Cloud, with a durable project-scoped installation model that can evolve into real App install, repo discovery, and webhook health.
 
 ### Acceptance criteria
 
-- Convex-backed user identity is available in the hosted app.
-- Review, approval, and publish actions are attributed to the signed-in user.
-- Workspace membership roles gate at least publish and settings mutations.
-- Existing draft/review/publish behaviors continue to work.
-- Local fallback remains intact when hosted auth is not configured.
+- Projects persist GitHub App install state, account selection, repository selection mode, and webhook readiness.
+- The dashboard exposes GitHub onboarding as a dedicated setup surface instead of burying it inside generic readiness flags.
+- Switching the repository provider to GitHub initializes Disco into a ready-to-install state.
+- The state is available in both the local API path and the Convex path.
+- Local fallback remains intact while real App auth/install callbacks are still unimplemented.
 
 ### Scope for this implementation slice
 
-- add hosted auth provider wiring
-- thread authenticated user identity into Convex mutations
-- enforce role-aware guards for publish-sensitive actions
-- surface the signed-in user state clearly in the dashboard
+- add a shared GitHub App onboarding domain model
+- persist that model through local API and Convex mutations
+- expose a dedicated GitHub onboarding panel in the dashboard
+- connect launch-readiness UX to GitHub installation health
 
 ### Out of scope for this slice
 
-- GitHub App installation
+- real GitHub App installation callbacks
 - webhook ingestion
-- production writeback through GitHub APIs
+- production GitHub writeback
 
 ## Next Epics
 
-1. Epic 3: GitHub Identity and GitHub App Onboarding
-2. Epic 4: Webhook Ingress, Security, and Job Backbone
-3. Epic 5: API-First Ingestion and PR Enrichment
-4. Epic 6: Approval, Publish, and GitHub Writeback
+1. Epic 4: Webhook Ingress, Security, and Job Backbone
+2. Epic 5: API-First GitHub Ingestion and Backfills
+3. Epic 6: Approval, Publish, and GitHub Writeback
+4. Epic 7: Hosted Auth and Attributed User Sessions
 
 ## Definition of Done for the current slice
 
@@ -118,36 +118,40 @@ Move Disco Cloud from seeded viewer identity to authenticated users and enforcea
 - [x] Hosted changelog product surface
 - [x] Convex foundation and first hosted state path
 - [x] Multi-tenant hosted identity and project scoping
+- [x] Role-aware authorization across local API, Convex, and dashboard
+- [x] Guided repository, deploy, and channel setup onboarding
+- [x] Project-scoped GitHub App onboarding model and dashboard panel
 - [ ] Hosted auth and user attribution
-- [ ] GitHub auth and app onboarding
+- [ ] Real GitHub App install and callback flow
 - [ ] Webhook-driven automation
 - [ ] Production GitHub writeback
 
 ## Next Phase
 
-### Epic 2: Hosted Identity and Authorization
+### Epic 4: Webhook Ingress, Security, and Job Backbone
 
 #### Goal
 
-Move Disco Cloud from demo actors to authenticated users and enforceable roles without breaking the current project loop.
+Give Disco Cloud a production-quality automation backbone: verified webhook ingress, idempotent event handling, and a durable job model that can drive draft generation and publish actions.
 
 #### Acceptance criteria
 
-- Convex-backed user identity is available in the hosted app.
-- Review, approval, and publish actions are attributed to the signed-in user.
-- Workspace membership roles gate at least publish and settings mutations.
-- Local fallback remains usable for development when hosted auth is not configured.
+- webhook payloads have a first-class domain model and are persisted durably
+- GitHub webhook verification and idempotency are designed and scaffolded
+- Disco can enqueue background work instead of coupling product flows to request lifetimes
+- local development retains a simple harness for replaying webhook events
 
 #### First implementation slice
 
-- add hosted auth provider wiring
-- thread authenticated user identity into Convex mutations
-- enforce role-aware guards for publish-sensitive actions
-- surface the signed-in user state clearly in the dashboard
+- add webhook delivery and job records to the shared Cloud model
+- create a verified ingress contract for GitHub webhook payloads
+- add local/job harness primitives that can replay and inspect queued work
+- surface webhook/job health in the dashboard
 
 #### Current status
 
-- [x] role-aware guards now exist across local API, Convex mutations, and the dashboard
-- [x] review actions now default to the current viewer identity instead of freeform reviewer spoofing
-- [ ] hosted auth provider wiring
-- [ ] authenticated user identity sourced from Convex auth instead of seeded viewer state
+- [x] GitHub onboarding is now a first-class setup surface with durable state
+- [x] repository provider changes now reset GitHub onboarding to sane defaults
+- [ ] webhook ingress contract
+- [ ] job queue and idempotency model
+- [ ] background automation for draft generation and publish flows

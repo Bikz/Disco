@@ -2,6 +2,7 @@ import type { CloudSnapshot } from './cloud-store';
 import type {
   DeployEvent,
   DraftBatchUpdate,
+  GitHubAppOnboardingUpdate,
   HostedPageSettingsUpdate,
   ProjectChannelUpdate,
   ProjectEnvironmentUpdate,
@@ -213,6 +214,16 @@ export async function updateCloudDeploy(
   payload: ProjectEnvironmentUpdate,
 ) {
   return request<CloudSnapshot>(`/api/projects/${projectId}/deploy`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateCloudGitHubApp(
+  projectId: string,
+  payload: GitHubAppOnboardingUpdate,
+) {
+  return request<CloudSnapshot>(`/api/projects/${projectId}/github`, {
     method: 'POST',
     body: JSON.stringify(payload),
   });

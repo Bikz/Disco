@@ -27,6 +27,7 @@ import type {
   CloudViewerContext,
   DiscoFeed,
   DraftBatchUpdate,
+  GitHubAppOnboardingUpdate,
   HostedPageSettingsUpdate,
   ProjectChannelUpdate,
   ProjectEnvironmentUpdate,
@@ -164,6 +165,25 @@ const convexFns = {
     },
     CloudSnapshot
   >,
+  updateGitHubApp: 'cloud:updateGitHubApp' as unknown as CloudMutationRef<
+    {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      status?: GitHubAppOnboardingUpdate['status'];
+      appSlug?: string;
+      appName?: string;
+      installUrl?: string;
+      installationId?: string;
+      accountLogin?: string;
+      accountType?: 'user' | 'organization';
+      repositorySelection?: 'selected' | 'all';
+      selectedRepositories?: string[];
+      webhookStatus?: GitHubAppOnboardingUpdate['webhookStatus'];
+      installedAt?: string;
+      lastSyncedAt?: string;
+    },
+    CloudSnapshot
+  >,
   updateChannel: 'cloud:updateChannel' as unknown as CloudMutationRef<
     {
       workspaceSlug?: string;
@@ -248,6 +268,7 @@ export function useConvexCloudProject() {
   const createProjectMutation = useMutation(convexFns.createProject);
   const updateRepositoryMutation = useMutation(convexFns.updateRepository);
   const updateDeployMutation = useMutation(convexFns.updateDeploy);
+  const updateGitHubAppMutation = useMutation(convexFns.updateGitHubApp);
   const updateChannelMutation = useMutation(convexFns.updateChannel);
   const markRepositoryConnectedMutation = useMutation(
     convexFns.markRepositoryConnected,
@@ -351,6 +372,7 @@ export function useConvexCloudProject() {
     updateDraft,
     updateHostedSettings,
     updateDeploySettings,
+    updateGitHubAppSettings,
     updateChannelSettings,
     updateProjectIdentity,
     updateRepositorySettings,
@@ -553,6 +575,16 @@ export function useConvexCloudProject() {
         channelId: payload.id,
         destinationLabel: payload.destinationLabel,
         publishedUrl: payload.publishedUrl,
+      }),
+    );
+  }
+
+  async function updateGitHubAppSettings(payload: GitHubAppOnboardingUpdate) {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.setup');
+    await mutate(() =>
+      updateGitHubAppMutation({
+        ...scope,
+        ...payload,
       }),
     );
   }

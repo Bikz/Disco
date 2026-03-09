@@ -28,6 +28,14 @@ export type ChannelDeliveryState =
   | 'delivered'
   | 'failed';
 export type CloudRole = 'viewer' | 'editor' | 'publisher' | 'admin';
+export type GitHubAppInstallStatus =
+  | 'not-configured'
+  | 'ready-to-install'
+  | 'installing'
+  | 'installed'
+  | 'attention';
+export type GitHubAppRepositorySelection = 'selected' | 'all';
+export type GitHubAppWebhookStatus = 'unknown' | 'ready' | 'missing';
 
 export interface DiscoHighlight {
   headline: string;
@@ -358,6 +366,36 @@ export interface ProjectChannelUpdate {
   publishedUrl?: string;
 }
 
+export interface GitHubAppOnboarding {
+  status: GitHubAppInstallStatus;
+  appSlug?: string;
+  appName?: string;
+  installUrl?: string;
+  installationId?: string;
+  accountLogin?: string;
+  accountType?: 'user' | 'organization';
+  repositorySelection: GitHubAppRepositorySelection;
+  selectedRepositories: string[];
+  webhookStatus: GitHubAppWebhookStatus;
+  installedAt?: string;
+  lastSyncedAt?: string;
+}
+
+export interface GitHubAppOnboardingUpdate {
+  status?: GitHubAppInstallStatus;
+  appSlug?: string;
+  appName?: string;
+  installUrl?: string;
+  installationId?: string;
+  accountLogin?: string;
+  accountType?: 'user' | 'organization';
+  repositorySelection?: GitHubAppRepositorySelection;
+  selectedRepositories?: string[];
+  webhookStatus?: GitHubAppWebhookStatus;
+  installedAt?: string;
+  lastSyncedAt?: string;
+}
+
 export interface DraftChangelogBatch {
   id: string;
   title: string;
@@ -593,6 +631,7 @@ export interface CloudProject {
   slug: string;
   workspace: Workspace;
   repository: RepositoryConnection;
+  githubApp: GitHubAppOnboarding;
   environments: ProjectEnvironment[];
   channels: ProjectOutputChannel[];
   projectSetup: ProjectSetupState;

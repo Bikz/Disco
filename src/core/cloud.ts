@@ -5,6 +5,7 @@ import type {
   DiscoConfig,
   DiscoFeed,
   DraftChangelogBatch,
+  GitHubAppOnboarding,
   ProjectOutputChannel,
   PublishedChangelogEntry,
   ReviewDecision,
@@ -65,12 +66,22 @@ export function createCloudProject(
     workspace,
     repository: {
       id: existingProject?.repository.id ?? 'repo_1',
-      provider: existingProject?.repository.provider ?? 'local',
+      provider:
+        existingProject?.repository.provider ??
+        config?.repo?.provider ??
+        'local',
       owner: repositoryOwner,
       name: repositoryName,
       branch: existingProject?.repository.branch ?? 'main',
       status: existingProject?.repository.status ?? 'connected',
     },
+    githubApp:
+      existingProject?.githubApp ??
+      createGitHubAppOnboarding(
+        existingProject?.repository.provider ??
+          config?.repo?.provider ??
+          'local',
+      ),
     environments: [
       {
         id: existingProject?.environments[0]?.id ?? 'env_prod',
@@ -87,6 +98,35 @@ export function createCloudProject(
     subscribers: existingProject?.subscribers ?? [],
     reviewQueue,
     overrideRules: existingProject?.overrideRules ?? [],
+  };
+}
+
+export function createGitHubAppOnboarding(
+  repoProvider: CloudProject['repository']['provider'],
+): GitHubAppOnboarding {
+  const appSlug = 'disco';
+  const installUrl = 'https://github.com/apps/disco/installations/new';
+
+  if (repoProvider !== 'github') {
+    return {
+      status: 'not-configured',
+      appSlug,
+      appName: 'Disco GitHub App',
+      installUrl,
+      repositorySelection: 'selected',
+      selectedRepositories: [],
+      webhookStatus: 'unknown',
+    };
+  }
+
+  return {
+    status: 'ready-to-install',
+    appSlug,
+    appName: 'Disco GitHub App',
+    installUrl,
+    repositorySelection: 'selected',
+    selectedRepositories: [],
+    webhookStatus: 'missing',
   };
 }
 
