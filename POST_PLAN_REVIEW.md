@@ -16,19 +16,20 @@
 - Disco Cloud now has an explicit signed-in and signed-out session shell, and review/publish history can be attributed to the active operator instead of the seeded placeholder user.
 - GitHub App onboarding now has a real install-session lifecycle with callback state, install completion, and install error tracking.
 - GitHub App onboarding can now discover installed repositories from GitHub and sync the connected project's default branch after install.
+- Disco now prefers short-lived GitHub installation access tokens over the static fallback token when app server credentials and an installation id are available.
 
 ## Partial
 
 - User identity now has a real session shell and backend viewer sync, but it is still demo-session auth rather than a server-verified hosted provider.
 - Hosted project selection is now first-class, and role-aware authorization is in place, but identity is still seeded rather than authenticated.
 - Channel setup can now capture destinations, but secret-backed delivery credentials and auth-bound ownership are still missing.
-- GitHub onboarding is now durable through callback and repository discovery, but it still relies on a server token instead of real installation token exchange.
+- GitHub onboarding is now durable through callback, repository discovery, and installation-token-backed server auth, but webhook-backed automation is still missing.
 - GitHub ingestion exists for recent commits, but shipped-boundary compare ranges and historical backfills are still missing.
 - Hosted authorization is role-aware, but review and publish events are still not bound to an authenticated user session.
 
 ## Missing
 
-- GitHub sign-in and installation-token-backed GitHub App sync
+- GitHub sign-in and webhook-backed GitHub App sync
 - webhook ingress, signature verification, and jobs
 - compare-range and historical backfill ingestion
 - billing, entitlement gating, and ops hardening
@@ -39,9 +40,9 @@
 - Demo-session auth improves attribution now, but still needs to be replaced with a real hosted auth provider.
 - GitHub commit-mode writeback is now hosted-safe, but PR-mode and conflict-aware review flows are still missing.
 - GitHub ingestion still needs compare-range and backfill depth before Disco can claim full shipped-state confidence in hosted mode.
-- Self-serve onboarding is much closer, but hosted GitHub sync still depends on a server token instead of installation-scoped credentials.
-- Repo connection after install is now largely automatic for discovered repos, but webhook delivery and installation token exchange are still missing before this can be production-safe.
+- Self-serve onboarding is much closer, but hosted automation still needs webhook-backed sync and missed-event recovery before it can be considered production-safe.
+- Repo connection after install is now largely automatic for discovered repos, and installation-scoped auth is in place, but webhook delivery and compare-range depth still limit reliability.
 
 ## Current Recommendation
 
-Move into GitHub installation token exchange and webhook-backed sync next. Disco now has a session shell, attributable review and publish actions, onboarding, automation, ingestion, hosted-safe commit-mode writeback, callback-safe install state, and post-install repository discovery; the biggest remaining ship blocker is replacing the static GitHub token path with installation-scoped server auth and durable webhook automation.
+Move into webhook-backed GitHub sync and compare-range depth next. Disco now has a session shell, attributable review and publish actions, onboarding, automation, ingestion, hosted-safe commit-mode writeback, callback-safe install state, post-install repository discovery, and installation-scoped server auth; the biggest remaining ship blocker is durable webhook automation plus deeper shipped-boundary ingestion.

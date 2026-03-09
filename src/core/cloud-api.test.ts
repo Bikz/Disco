@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { generateKeyPairSync } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -783,6 +784,127 @@ describe('cloud api', () => {
       assert.ok(discovered.project.githubApp.lastSyncedAt);
     } finally {
       globalThis.fetch = originalFetch;
+      if (originalGitHubToken === undefined) {
+        delete process.env.DISCO_GITHUB_TOKEN;
+      } else {
+        process.env.DISCO_GITHUB_TOKEN = originalGitHubToken;
+      }
+      await closeServer(harness.server);
+    }
+  });
+
+  test('uses GitHub App installation tokens for repository discovery when available', async () => {
+    const harness = await createApiHarness();
+    const originalFetch = globalThis.fetch;
+    const originalAppId = process.env.DISCO_GITHUB_APP_ID;
+    const originalPrivateKey = process.env.DISCO_GITHUB_APP_PRIVATE_KEY;
+    const originalGitHubToken = process.env.DISCO_GITHUB_TOKEN;
+    const { privateKey } = generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+    });
+    process.env.DISCO_GITHUB_APP_ID = '123456';
+    process.env.DISCO_GITHUB_APP_PRIVATE_KEY = privateKey
+      .export({ type: 'pkcs1', format: 'pem' })
+      .toString()
+      .replaceAll('\n', '\\n');
+    delete process.env.DISCO_GITHUB_TOKEN;
+
+    globalThis.fetch = (async (input, init) => {
+      const url = String(input);
+      if (
+        url === 'https://api.github.com/app/installations/123456/access_tokens'
+      ) {
+        const authHeader = init?.headers
+          ? new Headers(init.headers).get('authorization')
+          : null;
+        assert.ok(authHeader?.startsWith('Bearer '));
+        return new Response(
+          JSON.stringify({
+            token: 'installation-token',
+          }),
+          { status: 201 },
+        );
+      }
+
+      if (
+        url ===
+        'https://api.github.com/orgs/acme/repos?per_page=100&sort=updated'
+      ) {
+        assert.equal(
+          init?.headers ? new Headers(init.headers).get('authorization') : null,
+          'Bearer installation-token',
+        );
+        return new Response(
+          JSON.stringify([
+            {
+              full_name: 'acme/platform',
+              default_branch: 'trunk',
+            },
+          ]),
+          { status: 200 },
+        );
+      }
+
+      return originalFetch(input, init);
+    }) as typeof fetch;
+
+    try {
+      await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/projects/${harness.state.project.id}/repository`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            provider: 'github',
+            owner: 'acme',
+            name: 'platform',
+            branch: 'main',
+          }),
+        },
+      );
+      await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/projects/${harness.state.project.id}/github`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            status: 'installed',
+            installationId: '123456',
+            accountLogin: 'acme',
+            accountType: 'organization',
+            repositorySelection: 'selected',
+            webhookStatus: 'ready',
+          }),
+        },
+      );
+
+      const discovered = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/projects/${harness.state.project.id}/github/repositories/discover`,
+        {
+          method: 'POST',
+        },
+      );
+
+      assert.deepEqual(discovered.project.githubApp.selectedRepositories, [
+        'acme/platform',
+      ]);
+      assert.equal(discovered.project.repository.branch, 'trunk');
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalAppId === undefined) {
+        delete process.env.DISCO_GITHUB_APP_ID;
+      } else {
+        process.env.DISCO_GITHUB_APP_ID = originalAppId;
+      }
+      if (originalPrivateKey === undefined) {
+        delete process.env.DISCO_GITHUB_APP_PRIVATE_KEY;
+      } else {
+        process.env.DISCO_GITHUB_APP_PRIVATE_KEY = originalPrivateKey;
+      }
       if (originalGitHubToken === undefined) {
         delete process.env.DISCO_GITHUB_TOKEN;
       } else {

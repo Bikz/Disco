@@ -172,6 +172,18 @@ export DISCO_GITHUB_TOKEN="ghp_..."
 repository discovery, API-backed sync, and hosted writeback flows while the full
 installation-token lifecycle is still being wired.
 
+Optional GitHub App server credentials for installation-scoped access:
+
+```bash
+export DISCO_GITHUB_APP_ID="123456"
+export DISCO_GITHUB_APP_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----"
+```
+
+When `DISCO_GITHUB_APP_ID`, `DISCO_GITHUB_APP_PRIVATE_KEY`, and a project
+installation id are available, Disco now prefers short-lived GitHub
+installation access tokens over the static fallback token for repository
+discovery, hosted sync, and GitHub writeback.
+
 ## CLI
 
 Stable commands:

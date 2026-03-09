@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import { generateKeyPairSync } from 'node:crypto';
+import { describe, test } from 'node:test';
+
+import {
+  createGitHubAppJwt,
+  requestGitHubInstallationAccessToken,
+  resolveGitHubServerAccessToken,
+} from './server-github-app-auth';
+
+describe('server-github-app-auth', () => {
+  test('creates a GitHub App JWT with the expected claims', () => {
+    const { privateKey } = generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+    });
+    const jwt = createGitHubAppJwt({
+      appId: '123456',
+      privateKeyPem: privateKey
+        .export({ type: 'pkcs1', format: 'pem' })
+        .toString(),
+      now: new Date('2026-03-08T12:00:00.000Z'),
+    });
+
+    const [headerPart, payloadPart, signaturePart] = jwt.split('.');
+    assert.ok(headerPart);
+    assert.ok(payloadPart);
+    assert.ok(signaturePart);
+
+    const header = JSON.parse(
+      Buffer.from(headerPart, 'base64url').toString('utf8'),
+    ) as {
+      alg: string;
+      typ: string;
+    };
+    const payload = JSON.parse(
+      Buffer.from(payloadPart, 'base64url').toString('utf8'),
+    ) as {
+      iss: string;
+      iat: number;
+      exp: number;
+    };
+
+    assert.equal(header.alg, 'RS256');
+    assert.equal(header.typ, 'JWT');
+    assert.equal(payload.iss, '123456');
+    assert.equal(payload.exp - payload.iat, 10 * 60);
+  });
+
+  test('requests an installation token with a signed app jwt', async () => {
+    const { privateKey } = generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+    });
+    const privateKeyPem = privateKey
+      .export({ type: 'pkcs1', format: 'pem' })
+      .toString();
+    const token = await requestGitHubInstallationAccessToken({
+      installationId: '78910',
+      appId: '123456',
+      privateKeyPem,
+      now: new Date('2026-03-08T12:00:00.000Z'),
+      fetchImpl: (async (input, init) => {
+        const url = String(input);
+        assert.equal(
+          url,
+          'https://api.github.com/app/installations/78910/access_tokens',
+        );
+        assert.equal(init?.method, 'POST');
+        const authHeader = init?.headers
+          ? new Headers(init.headers).get('authorization')
+          : null;
+        assert.ok(authHeader?.startsWith('Bearer '));
+
+        return new Response(
+          JSON.stringify({
+            token: 'installation-token',
+            expires_at: '2026-03-08T13:00:00.000Z',
+          }),
+          { status: 201 },
+        );
+      }) as typeof fetch,
+    });
+
+    assert.equal(token.token, 'installation-token');
+    assert.equal(token.expiresAt, '2026-03-08T13:00:00.000Z');
+  });
+
+  test('prefers installation tokens over the static fallback token', async () => {
+    const { privateKey } = generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+    });
+    const privateKeyPem = privateKey
+      .export({ type: 'pkcs1', format: 'pem' })
+      .toString()
+      .replaceAll('\n', '\\n');
+
+    const token = await resolveGitHubServerAccessToken({
+      installationId: '78910',
+      env: {
+        DISCO_GITHUB_TOKEN: 'fallback-token',
+        DISCO_GITHUB_APP_ID: '123456',
+        DISCO_GITHUB_APP_PRIVATE_KEY: privateKeyPem,
+      },
+      fetchImpl: (async () =>
+        new Response(
+          JSON.stringify({
+            token: 'installation-token',
+          }),
+          { status: 201 },
+        )) as typeof fetch,
+      now: new Date('2026-03-08T12:00:00.000Z'),
+    });
+
+    assert.equal(token, 'installation-token');
+  });
+});

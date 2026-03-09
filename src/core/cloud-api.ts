@@ -39,6 +39,7 @@ import {
   detectDeployProviderFromUrl,
   resolveDeployProvider,
 } from './providers';
+import { resolveGitHubServerAccessToken } from './server-github-app-auth';
 import { fetchGitHubRepositories } from './server-github-repositories';
 import { verifyGitHubWebhookSignature } from './server-webhooks';
 import { persistCloudState } from './storage';
@@ -397,10 +398,12 @@ export function createDiscoCloudApiServer(
         state,
         'project.setup',
         async () => {
-          const githubToken = process.env.DISCO_GITHUB_TOKEN;
+          const githubToken = await resolveGitHubServerAccessToken({
+            installationId: state.project.githubApp.installationId,
+          });
           if (!githubToken) {
             throw new Error(
-              'DISCO_GITHUB_TOKEN is required to discover installed GitHub repositories.',
+              'Configure DISCO_GITHUB_TOKEN or GitHub App server credentials before discovering repositories.',
             );
           }
 
@@ -574,8 +577,11 @@ export function createDiscoCloudApiServer(
         state,
         'project.sync',
         async () => {
+          const githubToken = await resolveGitHubServerAccessToken({
+            installationId: state.project.githubApp.installationId,
+          });
           state = await runAutomationJobsWithConfig(state, options.config, {
-            githubToken: process.env.DISCO_GITHUB_TOKEN,
+            githubToken,
             at: now(),
           });
           await persistState(state);
@@ -624,6 +630,9 @@ export function createDiscoCloudApiServer(
           state,
           'draft.publish',
           async () => {
+            const githubToken = await resolveGitHubServerAccessToken({
+              installationId: state.project.githubApp.installationId,
+            });
             const result = await publishApprovedDraft(
               state,
               options.config,
@@ -631,7 +640,7 @@ export function createDiscoCloudApiServer(
               repoRoot,
               now(),
               {
-                githubToken: process.env.DISCO_GITHUB_TOKEN,
+                githubToken,
               },
             );
             state = result.state;

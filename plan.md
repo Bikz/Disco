@@ -14,7 +14,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 
 - real hosted auth provider and server-verified sessions
 - real multi-project/workspace scoping
-- GitHub App installation token lifecycle and repository discovery-backed onboarding
+- GitHub App webhook-backed automation and installation-scoped sync
 - compare-range and backfill ingestion depth
 - hosted auth-backed reviewer attribution
 
@@ -49,12 +49,13 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - explicit signed-in and signed-out dashboard session shell
 - callback-safe GitHub App install lifecycle in the dashboard
 - post-install GitHub repository discovery with branch sync
+- installation-token-backed GitHub server auth for discovery, sync, and writeback
 
 ### Missing or not production-ready
 
 - auth and workspace membership
 - project scoping beyond a singleton state bridge
-- GitHub App installation token lifecycle
+- GitHub App webhook-backed automation
 - webhook ingress and idempotent jobs
 - compare-range and backfill ingestion depth
 - billing and operational hardening
@@ -63,15 +64,16 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 
 ### Current phase
 
-GitHub App onboarding depth and install-token-backed sync are now the highest-ROI
-ship blockers.
+GitHub App webhook-backed automation and shipped-boundary depth are now the
+highest-ROI ship blockers.
 
 Reason:
 
 - Disco now has a real session shell for sign-in, attributable review and publish actions, GitHub onboarding, webhook automation, API-backed sync, and hosted-safe commit-mode writeback.
-- The next blocked North Star journey is self-serve GitHub onboarding: users can
-  now complete a callback-safe install and discover repositories, but hosted
-  sync still depends on a static GitHub token rather than installation tokens.
+- The next blocked North Star journey is automated hosted sync: users can now
+  complete a callback-safe install, discover repositories, and use
+  installation-scoped server auth, but GitHub webhook automation and compare
+  range depth are still incomplete.
 - Closing that gap unlocks a real GitHub-native onboarding loop instead of a
   partially simulated install state.
 
@@ -105,7 +107,7 @@ Give Disco Cloud a real hosted identity and installation flow so teams can sign 
 ## Next Epics
 
 1. Epic 7: Hosted Auth and GitHub App Install Flow
-2. Epic 8: GitHub Installation Tokens, Webhooks, and Sync Hardening
+2. Epic 8: GitHub Webhooks and Sync Hardening
 3. Epic 9: Compare-Range Ingestion and Historical Backfills
 4. Epic 10: GitHub PR Writeback and Conflict Handling
 5. Epic 11: Billing, Entitlements, and Operational Hardening
@@ -135,7 +137,8 @@ Give Disco Cloud a real hosted identity and installation flow so teams can sign 
 - [x] Hosted session shell and attributable review/publish actions
 - [x] Callback-safe GitHub App install preparation and completion flow
 - [x] Post-install GitHub repository discovery with default-branch sync
-- [ ] GitHub installation token lifecycle and webhook-backed sync
+- [x] Installation-token-backed GitHub server auth
+- [ ] GitHub webhook-backed sync
 - [ ] Compare-range and backfill ingestion depth
 - [ ] PR-mode GitHub writeback and conflict handling
 
@@ -174,4 +177,5 @@ Replace seeded viewer state with authenticated hosted users and a real GitHub Ap
 - [x] GitHub commit-mode writeback for approved publishes
 - [x] hosted session shell and attributed sessions
 - [x] real install callback and repo discovery flow
-- [ ] GitHub installation tokens for per-install sync and writeback
+- [x] GitHub installation tokens for per-install sync and writeback
+- [ ] GitHub webhook-backed sync with install-scoped auth
