@@ -66,9 +66,21 @@ import {
   withCors,
 } from '../../src/server/http';
 import { createRequestId, logError, logInfo } from '../../src/server/logging';
+import {
+  captureServerError,
+  emitMetric,
+  initializeObservability,
+  withObservedOperation,
+} from '../../src/server/observability';
 
 const env = readDiscoServerEnv();
 const convex = createServerConvexClient(env.convexUrl);
+initializeObservability({
+  serviceName: 'disco-api',
+  environment: env.nodeEnv,
+  sentryDsn: env.sentryDsn,
+  otlpEndpoint: env.otelExporterOtlpEndpoint,
+});
 
 const port = Number(process.env.PORT ?? 8787);
 const server = createServer(async (request, response) => {
@@ -95,7 +107,15 @@ const server = createServer(async (request, response) => {
       headers: request.headers as HeadersInit,
       body,
     });
-    const webResponse = await routeRequest(webRequest, url, requestId);
+    const webResponse = await withObservedOperation(
+      'http.request',
+      {
+        request_id: requestId,
+        route: url.pathname,
+        method: request.method,
+      },
+      () => routeRequest(webRequest, url, requestId),
+    );
     const responseWithCors = withCors(webResponse);
     logInfo('Handled API request.', {
       request_id: requestId,
@@ -104,15 +124,32 @@ const server = createServer(async (request, response) => {
       status: responseWithCors.status,
       duration_ms: Date.now() - startedAt,
     });
+    emitMetric('http.request', 1, {
+      request_id: requestId,
+      route: url.pathname,
+      method: request.method,
+      status: responseWithCors.status,
+    });
     await writeWebResponse(response, responseWithCors);
   } catch (error) {
     if (error instanceof RouteError) {
+      emitMetric('http.request.error', 1, {
+        request_id: requestId,
+        route: url.pathname,
+        method: request.method,
+        status: error.status,
+      });
       await writeWebResponse(
         response,
         withCors(json({ error: error.message }, { status: error.status })),
       );
       return;
     }
+    captureServerError(error, {
+      request_id: requestId,
+      route: url.pathname,
+      method: request.method,
+    });
     logError('Disco API request failed.', error, {
       request_id: requestId,
       route: url.pathname,
@@ -238,6 +275,10 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
       env.githubWebhookSecret,
     );
     if (signatureStatus === 'invalid') {
+      emitMetric('webhook.github.invalid_signature', 1, {
+        request_id: requestId,
+        delivery_id: deliveryId,
+      });
       return unauthorized('GitHub webhook signature verification failed.');
     }
 

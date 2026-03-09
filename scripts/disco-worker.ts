@@ -18,11 +18,23 @@ import {
 } from '../src/server/convex';
 import { readDiscoServerEnv } from '../src/server/env';
 import { logError, logInfo } from '../src/server/logging';
+import {
+  captureServerError,
+  emitMetric,
+  initializeObservability,
+  withObservedOperation,
+} from '../src/server/observability';
 
 const env = readDiscoServerEnv();
 const convex = createServerConvexClient(env.convexUrl);
 const workerId = process.env.DISCO_WORKER_ID ?? `worker_${process.pid}`;
 const idleDelayMs = Number(process.env.DISCO_WORKER_IDLE_DELAY_MS ?? 1500);
+initializeObservability({
+  serviceName: 'disco-worker',
+  environment: env.nodeEnv,
+  sentryDsn: env.sentryDsn,
+  otlpEndpoint: env.otelExporterOtlpEndpoint,
+});
 
 await runWorkerLoop();
 
@@ -42,7 +54,15 @@ async function runWorkerLoop() {
     }
 
     try {
-      await processJob(claimed);
+      await withObservedOperation(
+        'worker.job',
+        {
+          job_id: claimed.jobId,
+          workspace_slug: claimed.workspaceSlug,
+          project_slug: claimed.projectSlug,
+        },
+        () => processJob(claimed),
+      );
       await convexMutation(convex, convexRefs.completeJob, {
         jobId: claimed.jobId,
         workerId,
@@ -51,6 +71,11 @@ async function runWorkerLoop() {
         },
       });
       logInfo('Completed Disco worker job.', {
+        job_id: claimed.jobId,
+        workspace_slug: claimed.workspaceSlug,
+        project_slug: claimed.projectSlug,
+      });
+      emitMetric('worker.job.completed', 1, {
         job_id: claimed.jobId,
         workspace_slug: claimed.workspaceSlug,
         project_slug: claimed.projectSlug,
@@ -64,6 +89,16 @@ async function runWorkerLoop() {
         error: message,
       });
       logError('Disco worker job failed.', error, {
+        job_id: claimed.jobId,
+        workspace_slug: claimed.workspaceSlug,
+        project_slug: claimed.projectSlug,
+      });
+      captureServerError(error, {
+        job_id: claimed.jobId,
+        workspace_slug: claimed.workspaceSlug,
+        project_slug: claimed.projectSlug,
+      });
+      emitMetric('worker.job.failed', 1, {
         job_id: claimed.jobId,
         workspace_slug: claimed.workspaceSlug,
         project_slug: claimed.projectSlug,
