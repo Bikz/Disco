@@ -6,6 +6,8 @@
 - Local review, approval, and writeback flows exist.
 - Hosted changelog page and dashboard foundation exist.
 - Convex is now a real hosted state path instead of only scaffolding.
+- The Bun API and Bun worker runtime now exist as the production edge/runtime
+  boundary for hosted auth, webhooks, billing, jobs, and public surfaces.
 - Hosted Cloud state now carries workspace, project, and viewer context instead of assuming a singleton product shell.
 - Repository and deploy setup are now editable onboarding surfaces instead of status-only placeholders.
 - Channel destinations are now editable onboarding surfaces instead of milestone-only confirmation.
@@ -27,33 +29,36 @@
 - The auth UX now separates the full-page access gate from the inline signed-in session card, which makes hosted and demo states clearer.
 - Workspace access is now visible and editable through a shared roster with invited and active teammates.
 - Hosted sessions can now expose provider-managed sign-out URLs instead of leaving logout as a dead end.
+- The hosted Bun API now supports current-session project bootstrap, session-scoped sync and backfill compatibility routes, and hosted draft approval that publishes through the GitHub-safe writeback path.
+- Hosted publishes now sync durable public artifact metadata for the hosted page, feed JSON, widget JSON, and widget loader script.
+- Stripe checkout, customer portal, and webhook reconciliation are now wired into the hosted backend and workspace billing state.
 
 ## Partial
 
-- User identity now has a real session shell, backend viewer sync, Convex auth metadata, and hosted workspace hydration, but it is still missing a true provider-backed sign-in UX.
-- Hosted runtime gating is now explicit, but the real provider sign-in and sign-out flow still needs to be wired to production credentials.
+- User identity now has a real hosted GitHub OAuth session path, backend viewer sync, Convex auth metadata, and hosted workspace hydration, but it still depends on real production credentials and environment setup to be fully exercised.
+- Hosted runtime gating is now explicit and the Bun API returns proper auth failures, but production confidence still depends on staging validation with real provider credentials.
 - Hosted project selection is now first-class, role-aware authorization is in place, and workspace hydration can now bind hosted identities, but unauthenticated hosted access still falls back to demo mode.
 - Channel setup can now capture destinations, but secret-backed delivery credentials and auth-bound ownership are still missing.
-- GitHub onboarding is now durable through callback, repository discovery, installation-token-backed server auth, webhook state hydration, missed-event recovery, explicit deeper history backfill, and PR-mode writeback, but hosted multi-user auth is still missing.
-- GitHub webhook ingress is now product-aware and compare-range aware, but durable hosted auth and workspace membership are still incomplete.
-- GitHub ingestion exists for recent commits and can now backfill deeper history, and hosted publish supports commit or PR mode, but authenticated multi-user Cloud still needs work.
-- Hosted authorization is role-aware, but review and publish events are still not bound to an authenticated user session.
+- GitHub onboarding is now durable through callback, repository discovery, installation-token-backed server auth, webhook state hydration, missed-event recovery, explicit deeper history backfill, and PR-mode writeback, but server-side entitlements and public artifact serving are still incomplete.
+- GitHub webhook ingress is now product-aware and compare-range aware, but observability, plan gating, and artifact-first public resolution are still partial.
+- Billing is now structurally in place, but plan enforcement and upgrade-driven feature gating are not done yet.
+- Public hosted/feed/widget paths now have durable artifact metadata, but public route resolution still leans primarily on live snapshot reads.
 
 ## Missing
 
-- GitHub sign-in
-- provider-backed hosted sign-in and sign-out UX
-- billing, entitlement gating, and ops hardening
+- server-side billing entitlement gating
+- artifact-first public route resolution
+- custom-domain verification lifecycle
+- observability, alerting, and hosted failure runbooks
 
 ## Remaining Risks
 
 - Continuing to build on singleton state would create migration pain later.
-- Demo-session auth is now clearly separated from hosted auth hydration, but Disco still needs a real provider-backed sign-in path before hosted access is fully trustworthy.
-- Hosted auth can now be required at runtime, but without the final provider flow Disco still depends on environment correctness instead of a fully exercised sign-in path.
-- GitHub publish is now substantially safer, and durable hosted workspace hydration exists, but Disco Cloud still needs provider-backed sign-in and stricter hosted gating before teams can trust multi-user access.
-- Self-serve onboarding is much closer, and hosted automation can now recover from missed events and older history gaps, but authenticated team operation still limits reliability.
-- Repo connection after install is now largely automatic for discovered repos, installation-scoped auth is in place, webhook state hydration works, compare-range sync is live, missed-event recovery exists, explicit backfill is available, and PR-mode writeback works, but authenticated Cloud access is still missing.
+- Hosted auth now exists in code, but staging and production still need real credential validation before it can be trusted operationally.
+- Billing state exists, but without entitlement enforcement Disco still cannot monetize safely.
+- Public artifacts are now durable metadata, but snapshot-first public serving still leaves room for coupling between dashboard state and public delivery.
+- Repo connection after install is now largely automatic for discovered repos, installation-scoped auth is in place, webhook state hydration works, compare-range sync is live, missed-event recovery exists, explicit backfill is available, PR-mode writeback works, and hosted publish updates public artifact metadata, but production operations still need stronger observability and entitlement controls.
 
 ## Current Recommendation
 
-Continue the hosted auth epic with provider-backed sign-in and stricter hosted access gating next. Disco now has a session shell, attributable review and publish actions, onboarding, automation, ingestion, hosted-safe commit-mode writeback, callback-safe install state, post-install repository discovery, installation-scoped server auth, webhook-aware onboarding, compare-range sync, missed-event recovery, explicit backfill, PR-mode writeback, and Convex auth-backed workspace hydration; the biggest remaining ship blocker is a true production hosted auth experience.
+Continue with billing entitlements, artifact-first public serving, and observability next. Disco now has a session shell, real hosted GitHub OAuth flow, onboarding, automation, ingestion, hosted-safe commit-mode and PR-mode writeback, callback-safe install state, post-install repository discovery, installation-scoped server auth, webhook-aware onboarding, compare-range sync, missed-event recovery, explicit backfill, Stripe billing flows, and Convex-backed public artifact metadata; the biggest remaining ship blockers are server-side monetization controls, hardened public delivery, and production operations confidence.

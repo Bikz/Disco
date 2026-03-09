@@ -12,11 +12,11 @@ Disco has moved beyond a prototype engine and now has:
 
 The product is not ship-ready yet because the core hosted journeys are still missing:
 
-- real hosted auth provider and server-verified sessions
-- durable hosted workspace membership and auth-backed session hydration
-- real multi-project/workspace scoping
-- GitHub App webhook-backed automation and installation-scoped sync
-- hosted auth-backed reviewer attribution
+- server-enforced plan gating and workspace entitlements
+- artifact-first public hosting and custom-domain-ready resolution
+- production-grade observability and alerting
+- staging-validated deploy/runbook confidence
+- final hosted auth credential rollout and production environment wiring
 
 ## North Star User Journeys
 
@@ -59,61 +59,73 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - split auth gate and inline session surfaces
 - workspace access roster and role editing
 - hosted sign-out URL support for provider-managed sessions
+- production Bun API and Bun worker runtime
+- GitHub-only OAuth session flow in the hosted server
+- durable Convex-backed jobs for sync, draft generation, publish, and delivery
+- Stripe checkout, portal, and webhook billing flow
+- session-scoped hosted control-plane API parity for sync, backfill, repo discovery, and draft approval
+- durable public artifact metadata for hosted page, feed JSON, widget JSON, and widget loader publishing
 
 ### Missing or not production-ready
 
-- auth and workspace membership
-- project scoping beyond a singleton state bridge
-- GitHub App webhook-backed automation
-- webhook ingress and idempotent jobs
-- billing and operational hardening
+- server-side billing entitlement gating
+- artifact-first public serving and host/domain resolution
+- custom-domain verification lifecycle
+- production observability wiring (Sentry/OTEL/alerts)
+- deployment environment validation beyond workflow scaffolding
 
 ## Prioritization
 
 ### Current phase
 
-Hosted auth and workspace membership are now the highest-ROI ship blockers.
+Billing entitlements and public distribution reliability are now the highest-ROI ship blockers.
 
 Reason:
 
-- Disco now has a real session shell for sign-in, attributable review and publish actions, GitHub onboarding, webhook automation, API-backed sync, hosted-safe commit-mode writeback, and PR-mode writeback.
-- The next blocked North Star journey is true hosted team operation: users can
-  now install Disco, sync from GitHub, recover history, and publish via commit
-  or PR mode, but identity is still demo-session based instead of being a
-  server-verified hosted auth model with durable workspace membership.
-- The hosted auth foundation now exists, but Disco still needs a real
-  provider-backed sign-in flow and stricter unauthenticated hosted gating.
+- Disco now has a real hosted auth path, GitHub App onboarding, webhook-backed
+  automation jobs, Bun API/worker runtime, and hosted-safe publish/writeback.
+- The next blocked North Star journeys are monetization and reliable public
+  distribution: teams can generate and publish, but plan limits are not enforced
+  server-side yet and public hosting still leans more on snapshots than durable
+  artifact resolution.
+- Shipping Disco as a sellable SaaS now depends more on entitlements,
+  distribution hardening, and ops confidence than on dashboard identity work.
 
 ## Active Epic
 
-## Epic 11: Hosted Auth and Workspace Membership
+## Epic 12: Billing Entitlements and Public Distribution
 
 ### Goal
 
-Replace demo-session identity with server-verified hosted auth and durable workspace membership so Disco can support real team collaboration and authorization.
+Turn Disco's hosted runtime into a sellable, enforceable SaaS by adding
+workspace plan gating and making public changelog/feed/widget serving rely on
+durable hosted artifact metadata instead of dashboard-era assumptions.
 
 ### Acceptance criteria
 
-- Hosted sessions are verified server-side instead of only living in client/demo state.
-- Review, publish, and setup actions are attributed to authenticated users with workspace roles.
-- Project selection and workspace membership persist cleanly across local and Convex-backed paths.
-- Local development still has an explicit fallback mode when hosted auth credentials are absent.
+- Workspace plans and limits are enforced server-side.
+- Hosted/public endpoints can resolve published artifacts without relying only
+  on the current in-memory-style snapshot path.
+- Billing state is visible in the dashboard and reflected in gated behavior.
+- Embed/feed/widget surfaces have stable copy-paste snippets and production-safe
+  routing.
 
 ### Scope for this implementation slice
 
-- add a real hosted auth provider path on top of the existing session shell
-- persist authenticated users and workspace membership in the Cloud model
-- enforce role-aware access from authenticated identity instead of seeded fallback state
-- preserve local fallback flows for development and tests
+- add server-side workspace entitlement helpers
+- gate projects, automation, and advanced hosted features by plan
+- harden public feed/widget/page resolution around durable public artifact records
+- polish the dashboard billing/embed surfaces so teams understand what they get
 
 ### Out of scope for this slice
 
-- billing and entitlement gating
+- full automated custom-domain provisioning
+- enterprise SSO and audit logging
 
 ## Next Epics
 
-1. Epic 11: Hosted Auth and Workspace Membership
-2. Epic 12: Billing, Entitlements, and Operational Hardening
+1. Epic 12: Billing Entitlements and Public Distribution
+2. Epic 13: Observability, Alerts, and Production Runbooks
 
 ## Definition of Done for the current slice
 
@@ -151,39 +163,41 @@ Replace demo-session identity with server-verified hosted auth and durable works
 - [x] split auth gate and inline session surfaces
 - [x] workspace access roster and role editing
 - [x] hosted sign-out URL support for provider-managed sessions
+- [x] production Bun API and Bun worker runtime foundation
+- [x] Stripe checkout, portal, and webhook billing flow
+- [x] hosted control-plane Bun API parity for current-session bootstrap, backfill, repo discovery, and draft approval
+- [x] durable public artifact metadata sync on hosted publish
+- [x] widget loader support for scoped workspace/project public routes
 
 ## Next Phase
 
-### Epic 11: Hosted Auth and Workspace Membership
+### Epic 12: Billing Entitlements and Public Distribution
 
 #### Goal
 
-Add server-verified hosted auth and workspace membership so Disco Cloud can move beyond demo-session identity.
+Make Disco's monetization and public delivery surfaces production-ready.
 
 #### Acceptance criteria
 
-- Hosted auth can issue real user sessions for the dashboard.
-- Review and publish history remain attributable to the authenticated user.
-- Workspace membership and role enforcement are durable and not derived only from seeded local state.
-- Local development can still opt into the current fallback session shell without breaking tests.
+- Workspace plans and limits are enforced server-side.
+- Billing status is visible and actionable in the dashboard.
+- Public hosted/feed/widget routes can resolve durable published artifact metadata.
+- Embed snippets match the real routed public surface shape.
 
 #### First implementation slice
 
-- integrate the chosen hosted auth provider into the dashboard shell
-- persist authenticated users and workspace memberships in the Cloud model
-- replace seeded viewer bootstrap with authenticated session hydration when available
-- keep fallback auth explicit for local-only workflows and tests
+- add workspace entitlement helpers based on Stripe-backed billing state
+- gate project creation and advanced hosted features by plan
+- make public routes aware of durable public artifact metadata and custom-domain-ready host state
+- tighten the dashboard billing and embed surfaces to reflect actual runtime limits
 
 #### Current status
 
-- [x] GitHub compare-range sync, missed-event recovery, and explicit backfill are in place
-- [x] GitHub installation tokens are used for hosted sync and writeback
-- [x] commit-mode and PR-mode GitHub writeback now both work for approved publishes
-- [x] hosted branch updates now fail safely instead of force-updating remote refs
-- [x] Convex snapshots now carry auth metadata and can hydrate hosted identity
-- [x] demo-owned workspaces can now be claimed by a hosted authenticated user
-- [x] hosted deployments can now require provider-backed sign-in instead of silently allowing demo access
-- [ ] server-verified hosted auth provider
-- [x] durable workspace membership and authenticated session hydration
-- [ ] provider-backed hosted sign-in and sign-out UX
-- [x] stricter hosted access gating for unauthenticated Convex sessions
+- [x] GitHub OAuth sessions, GitHub App automation, and Bun API/worker runtime are in place
+- [x] Stripe checkout, portal, and webhook processing are in place
+- [x] hosted publish now syncs public artifact metadata into Convex
+- [x] widget loader now supports scoped workspace/project public routes
+- [ ] workspace plan gating and entitlements
+- [ ] artifact-first public serving and host resolution
+- [ ] custom-domain-ready dashboard status and verification flow
+- [ ] observability and alerts for hosted publish/webhook failures
