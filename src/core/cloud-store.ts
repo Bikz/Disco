@@ -20,6 +20,7 @@ import type {
   DraftReviewerAssignment,
   HostedPageSettingsUpdate,
   OutputChannelKind,
+  ProjectChannelUpdate,
   ProjectEnvironmentUpdate,
   ProjectOutputChannel,
   RepositoryConnectionUpdate,
@@ -957,6 +958,49 @@ export function updateProjectEnvironment(
         ...state.project.projectSetup,
         deployConfigured,
       },
+    },
+  };
+}
+
+export function updateProjectChannelSettings(
+  state: CloudState,
+  updates: ProjectChannelUpdate,
+): CloudState {
+  return {
+    ...state,
+    project: {
+      ...state.project,
+      channels: state.project.channels.map((channel) => {
+        if (channel.id !== updates.id) {
+          return channel;
+        }
+
+        const destinationLabel =
+          normalizeOptionalString(updates.destinationLabel) ??
+          channel.destinationLabel;
+        const publishedUrl =
+          normalizeOptionalString(updates.publishedUrl) ?? channel.publishedUrl;
+        const requiresDestination =
+          channel.kind === 'slack' ||
+          channel.kind === 'discord' ||
+          channel.kind === 'email-digest';
+        const configured =
+          !requiresDestination ||
+          (destinationLabel?.trim().length ?? 0) > 0 ||
+          (publishedUrl?.trim().length ?? 0) > 0;
+
+        return {
+          ...channel,
+          destinationLabel,
+          publishedUrl,
+          status:
+            channel.publishStatus === 'published'
+              ? channel.status
+              : configured
+                ? 'draft'
+                : 'attention',
+        };
+      }),
     },
   };
 }

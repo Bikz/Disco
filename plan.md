@@ -44,6 +44,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - channel publishing metadata
 - subscriber capture
 - guided onboarding with editable repository and deploy settings
+- guided onboarding with editable channel destinations
 
 ### Missing or not production-ready
 

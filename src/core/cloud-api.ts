@@ -23,6 +23,7 @@ import {
   unsubscribeSubscriber,
   updateDraftBatch,
   updateHostedPageSettings,
+  updateProjectChannelSettings,
   updateProjectEnvironment,
   updateProjectSetup,
   updateRepositoryConnection,
@@ -470,6 +471,38 @@ export function createDiscoCloudApiServer(
           },
         );
       }
+    }
+
+    if (
+      request.method === 'POST' &&
+      url.pathname.startsWith('/api/channels/') &&
+      url.pathname.endsWith('/settings')
+    ) {
+      const [, , , channelId] = url.pathname.split('/');
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'project.setup',
+        async () => {
+          const payload = await readJson(request);
+          state = updateProjectChannelSettings(state, {
+            id: channelId,
+            destinationLabel:
+              typeof (payload as Record<string, unknown>)?.destinationLabel ===
+              'string'
+                ? ((payload as Record<string, unknown>)
+                    .destinationLabel as string)
+                : undefined,
+            publishedUrl:
+              typeof (payload as Record<string, unknown>)?.publishedUrl ===
+              'string'
+                ? ((payload as Record<string, unknown>).publishedUrl as string)
+                : undefined,
+          });
+          await persistState(state);
+          return createCloudSnapshot(state);
+        },
+      );
     }
 
     if (

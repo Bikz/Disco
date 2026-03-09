@@ -19,6 +19,7 @@ import {
   unsubscribeSubscriber,
   updateDraftBatch,
   updateHostedPageSettings,
+  updateProjectChannelSettings,
   updateProjectEnvironment,
   updateProjectSetup,
   updateRepositoryConnection,
@@ -701,6 +702,21 @@ describe('cloud-store', () => {
     assert.equal(withDeploy.project.environments[0]?.provider, 'render');
     assert.equal(withDeploy.project.environments[0]?.name, 'Production');
     assert.equal(withDeploy.project.projectSetup.deployConfigured, true);
+  });
+
+  test('updates channel destinations for onboarding flows', () => {
+    const { state } = createTestState();
+
+    const nextState = updateProjectChannelSettings(state, {
+      id: 'channel_slack',
+      destinationLabel: '#product-updates',
+    });
+
+    const slackChannel = nextState.project.channels.find(
+      (channel) => channel.id === 'channel_slack',
+    );
+    assert.equal(slackChannel?.destinationLabel, '#product-updates');
+    assert.equal(slackChannel?.status, 'live');
   });
 
   test('aggregates analytics for subscriptions and deliveries', () => {

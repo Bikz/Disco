@@ -37,6 +37,7 @@ export default function App() {
     syncProject,
     unsubscribeSubscriber,
     updateDraft,
+    updateChannelSettings,
     updateDeploySettings,
     updateHostedSettings,
     updateProjectIdentity,
@@ -187,6 +188,7 @@ export default function App() {
         onMarkChannelsConfigured={markChannelsConfigured}
         onMarkDeployConfigured={markDeployConfigured}
         onMarkRepositoryConnected={markRepositoryConnected}
+        onUpdateChannelSettings={updateChannelSettings}
         onUpdateDeploySettings={updateDeploySettings}
         onUpdateRepositorySettings={updateRepositorySettings}
         project={project}

@@ -35,6 +35,7 @@ export type {
   DraftReviewPolicy,
   HostedPageSettingsUpdate,
   OutputChannelKind,
+  ProjectChannelUpdate,
   ProjectEnvironmentUpdate,
   ProjectSetupState,
   Publisher,

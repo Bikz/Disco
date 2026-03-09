@@ -352,6 +352,12 @@ export interface ProjectEnvironmentUpdate {
   provider?: DeployProviderKind;
 }
 
+export interface ProjectChannelUpdate {
+  id: string;
+  destinationLabel?: string;
+  publishedUrl?: string;
+}
+
 export interface DraftChangelogBatch {
   id: string;
   title: string;

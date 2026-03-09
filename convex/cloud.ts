@@ -27,6 +27,7 @@ import {
   syncCloudState,
   unsubscribeSubscriber,
   updateDraftBatch,
+  updateProjectChannelSettings,
   updateProjectEnvironment,
   updateProjectSetup,
   updateRepositoryConnection,
@@ -36,6 +37,7 @@ import type {
   CloudState,
   CloudViewerContext,
   OutputChannelKind,
+  ProjectChannelUpdate,
   ProjectEnvironmentUpdate,
   RepositoryConnectionUpdate,
 } from '../src/core/types';
@@ -462,6 +464,32 @@ export const updateDeploy = mutation({
         name: args.name,
         provider: args.provider,
       }),
+    ),
+});
+
+export const updateChannel = mutation({
+  args: {
+    ...scopeArgs,
+    channelId: v.string(),
+    destinationLabel: v.optional(v.string()),
+    publishedUrl: v.optional(v.string()),
+  },
+  handler: async (
+    ctx: GenericMutationCtx<AnyDataModel>,
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      channelId: string;
+      destinationLabel?: string;
+      publishedUrl?: string;
+    },
+  ) =>
+    mutateStateWithCapability(ctx, args, 'project.setup', (state) =>
+      updateProjectChannelSettings(state, {
+        id: args.channelId,
+        destinationLabel: args.destinationLabel,
+        publishedUrl: args.publishedUrl,
+      } satisfies ProjectChannelUpdate),
     ),
 });
 

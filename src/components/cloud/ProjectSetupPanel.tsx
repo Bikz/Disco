@@ -4,6 +4,7 @@ import { canPerform } from '../../core/authorization';
 import type {
   CloudProject,
   CloudViewerContext,
+  ProjectChannelUpdate,
   ProjectEnvironmentUpdate,
   RepositoryConnectionUpdate,
 } from '../../lib/types';
@@ -13,6 +14,7 @@ export function ProjectSetupPanel(props: {
   onMarkChannelsConfigured: () => Promise<void>;
   onMarkDeployConfigured: () => Promise<void>;
   onMarkRepositoryConnected: () => Promise<void>;
+  onUpdateChannelSettings: (payload: ProjectChannelUpdate) => Promise<void>;
   onUpdateDeploySettings: (payload: ProjectEnvironmentUpdate) => Promise<void>;
   onUpdateRepositorySettings: (
     payload: RepositoryConnectionUpdate,
@@ -32,6 +34,9 @@ export function ProjectSetupPanel(props: {
   const [environmentName, setEnvironmentName] = useState(
     props.project.environments[0]?.name ?? 'Production',
   );
+  const [channelDestinations, setChannelDestinations] = useState(() =>
+    createChannelDestinations(props.project),
+  );
   const canManageSetup = canPerform(
     props.viewer.membership.role,
     'project.setup',
@@ -45,7 +50,14 @@ export function ProjectSetupPanel(props: {
     setRepoBranch(props.project.repository.branch);
     setDeployProvider(props.project.environments[0]?.provider ?? 'none');
     setEnvironmentName(props.project.environments[0]?.name ?? 'Production');
+    setChannelDestinations(createChannelDestinations(props.project));
   }, [props.project]);
+  const configurableChannels = props.project.channels.filter(
+    (channel) =>
+      channel.kind === 'slack' ||
+      channel.kind === 'discord' ||
+      channel.kind === 'email-digest',
+  );
 
   return (
     <section className="surface-grid surface-grid--foundation">
@@ -213,6 +225,48 @@ export function ProjectSetupPanel(props: {
       </article>
 
       <article className="writeback-card">
+        <strong>Distribution destinations</strong>
+        <p className="writeback-card__meta">
+          Configure where Disco should send notification-ready updates after
+          approval.
+        </p>
+        <div className="settings-form__stack">
+          {configurableChannels.map((channel) => (
+            <div className="settings-form__pair" key={channel.id}>
+              <label className="settings-form__field">
+                <span>{channel.label}</span>
+                <input
+                  disabled={!canManageSetup || props.mutating}
+                  onChange={(event) =>
+                    setChannelDestinations((current) => ({
+                      ...current,
+                      [channel.id]: event.target.value,
+                    }))
+                  }
+                  placeholder={resolveChannelPlaceholder(channel.kind)}
+                  type="text"
+                  value={channelDestinations[channel.id] ?? ''}
+                />
+              </label>
+              <button
+                className="control-bar__button control-bar__button--ghost"
+                disabled={props.mutating || !canManageSetup}
+                onClick={() =>
+                  void props.onUpdateChannelSettings({
+                    id: channel.id,
+                    destinationLabel: channelDestinations[channel.id] ?? '',
+                  })
+                }
+                type="button"
+              >
+                Save {channel.label}
+              </button>
+            </div>
+          ))}
+        </div>
+      </article>
+
+      <article className="writeback-card">
         <strong>Launch readiness</strong>
         <p className="writeback-card__meta">
           Disco is sellable when setup, review, and distribution are all ready
@@ -277,4 +331,27 @@ function SetupCheckpoint(props: {
       </span>
     </div>
   );
+}
+
+function createChannelDestinations(project: CloudProject) {
+  return Object.fromEntries(
+    project.channels.map((channel) => [
+      channel.id,
+      channel.destinationLabel ?? '',
+    ]),
+  );
+}
+
+function resolveChannelPlaceholder(
+  kind: CloudProject['channels'][number]['kind'],
+) {
+  if (kind === 'slack') {
+    return '#product-updates or Slack webhook label';
+  }
+
+  if (kind === 'discord') {
+    return 'Discord community updates';
+  }
+
+  return 'Digest audience or internal mailing list';
 }

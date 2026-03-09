@@ -19,6 +19,7 @@ import {
   subscribeToCloudProject,
   syncCloudProject,
   unsubscribeCloudSubscriber,
+  updateCloudChannel,
   updateCloudDeploy,
   updateCloudDraft,
   updateCloudDraftReviewers,
@@ -33,6 +34,7 @@ import type {
   DiscoFeed,
   DraftBatchUpdate,
   HostedPageSettingsUpdate,
+  ProjectChannelUpdate,
   ProjectEnvironmentUpdate,
   RepositoryConnectionUpdate,
 } from '../lib/types';
@@ -115,6 +117,7 @@ export function useLocalCloudProject() {
     syncProject,
     unsubscribeSubscriber,
     updateDraft,
+    updateChannelSettings,
     updateDeploySettings,
     updateHostedSettings,
     updateProjectIdentity,
@@ -257,6 +260,16 @@ export function useLocalCloudProject() {
   async function updateDeploySettings(payload: ProjectEnvironmentUpdate) {
     assertCanPerform(viewer.membership.role, 'project.setup');
     await mutate(() => updateCloudDeploy(project.id, payload));
+  }
+
+  async function updateChannelSettings(payload: ProjectChannelUpdate) {
+    assertCanPerform(viewer.membership.role, 'project.setup');
+    await mutate(() =>
+      updateCloudChannel(payload.id, {
+        destinationLabel: payload.destinationLabel,
+        publishedUrl: payload.publishedUrl,
+      }),
+    );
   }
 
   async function markRepositoryConnected() {

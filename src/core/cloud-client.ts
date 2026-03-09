@@ -3,6 +3,7 @@ import type {
   DeployEvent,
   DraftBatchUpdate,
   HostedPageSettingsUpdate,
+  ProjectChannelUpdate,
   ProjectEnvironmentUpdate,
   RepositoryConnectionUpdate,
 } from './types';
@@ -79,6 +80,16 @@ export async function subscribeToCloudProject(email: string) {
 export async function publishCloudChannel(channelId: string) {
   return request<CloudSnapshot>(`/api/channels/${channelId}/publish`, {
     method: 'POST',
+  });
+}
+
+export async function updateCloudChannel(
+  channelId: string,
+  payload: Omit<ProjectChannelUpdate, 'id'>,
+) {
+  return request<CloudSnapshot>(`/api/channels/${channelId}/settings`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
   });
 }
 

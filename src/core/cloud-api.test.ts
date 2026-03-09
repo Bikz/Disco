@@ -424,6 +424,16 @@ describe('cloud api', () => {
           }),
         },
       );
+      await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/channels/channel_slack/settings`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            destinationLabel: '#product-updates',
+          }),
+        },
+      );
       const setup = await requestJson<CloudSnapshot>(
         `${harness.baseUrl}/api/projects/${harness.state.project.id}/channels`,
         { method: 'POST' },
@@ -434,6 +444,11 @@ describe('cloud api', () => {
       assert.equal(setup.project.repository.branch, 'trunk');
       assert.equal(setup.project.environments[0]?.provider, 'render');
       assert.equal(setup.project.environments[0]?.name, 'Production');
+      assert.equal(
+        setup.project.channels.find((channel) => channel.id === 'channel_slack')
+          ?.destinationLabel,
+        '#product-updates',
+      );
       assert.deepEqual(setup.project.projectSetup, {
         repoConnected: true,
         deployConfigured: true,

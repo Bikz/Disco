@@ -28,6 +28,7 @@ import type {
   DiscoFeed,
   DraftBatchUpdate,
   HostedPageSettingsUpdate,
+  ProjectChannelUpdate,
   ProjectEnvironmentUpdate,
   RepositoryConnectionUpdate,
 } from '../lib/types';
@@ -163,6 +164,16 @@ const convexFns = {
     },
     CloudSnapshot
   >,
+  updateChannel: 'cloud:updateChannel' as unknown as CloudMutationRef<
+    {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      channelId: string;
+      destinationLabel?: string;
+      publishedUrl?: string;
+    },
+    CloudSnapshot
+  >,
   markRepositoryConnected:
     'cloud:markRepositoryConnected' as unknown as CloudMutationRef<
       { workspaceSlug?: string; projectSlug?: string },
@@ -237,6 +248,7 @@ export function useConvexCloudProject() {
   const createProjectMutation = useMutation(convexFns.createProject);
   const updateRepositoryMutation = useMutation(convexFns.updateRepository);
   const updateDeployMutation = useMutation(convexFns.updateDeploy);
+  const updateChannelMutation = useMutation(convexFns.updateChannel);
   const markRepositoryConnectedMutation = useMutation(
     convexFns.markRepositoryConnected,
   );
@@ -339,6 +351,7 @@ export function useConvexCloudProject() {
     updateDraft,
     updateHostedSettings,
     updateDeploySettings,
+    updateChannelSettings,
     updateProjectIdentity,
     updateRepositorySettings,
     selectProject,
@@ -530,6 +543,18 @@ export function useConvexCloudProject() {
   async function updateDeploySettings(payload: ProjectEnvironmentUpdate) {
     assertCanPerform(currentSnapshot.viewer.membership.role, 'project.setup');
     await mutate(() => updateDeployMutation({ ...scope, ...payload }));
+  }
+
+  async function updateChannelSettings(payload: ProjectChannelUpdate) {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.setup');
+    await mutate(() =>
+      updateChannelMutation({
+        ...scope,
+        channelId: payload.id,
+        destinationLabel: payload.destinationLabel,
+        publishedUrl: payload.publishedUrl,
+      }),
+    );
   }
 
   async function markRepositoryConnected() {
