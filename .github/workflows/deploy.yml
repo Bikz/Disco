@@ -19,75 +19,40 @@ permissions:
   contents: read
   id-token: write
 
-env:
-  GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
-  GOOGLE_CLOUD_REGION: ${{ vars.GOOGLE_CLOUD_REGION || 'us-central1' }}
-  CLOUD_RUN_API_SERVICE: ${{ vars.CLOUD_RUN_API_SERVICE || 'disco-api' }}
-  CLOUD_RUN_WORKER_SERVICE: ${{ vars.CLOUD_RUN_WORKER_SERVICE || 'disco-worker' }}
-
 jobs:
   deploy-staging:
-    if: github.event_name == 'push'
+    name: Deploy Staging
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging')
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     environment: staging
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.3.9
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Generate Convex types
-        run: bun run convex:codegen
-
-      - name: Verify build
-        run: bun run build
-
-      - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
-
-      - name: Setup gcloud
-        uses: google-github-actions/setup-gcloud@v2
-
-      - name: Deploy Convex
-        env:
-          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-        run: bun run convex:deploy
-
-      - name: Deploy API service
-        run: |
-          gcloud run deploy "$CLOUD_RUN_API_SERVICE-staging" \
-            --project "$GOOGLE_CLOUD_PROJECT" \
-            --region "$GOOGLE_CLOUD_REGION" \
-            --source . \
-            --allow-unauthenticated \
-            --command bun \
-            --args run,api:dev \
-            --set-env-vars NODE_ENV=production
-
-      - name: Deploy worker service
-        run: |
-          gcloud run deploy "$CLOUD_RUN_WORKER_SERVICE-staging" \
-            --project "$GOOGLE_CLOUD_PROJECT" \
-            --region "$GOOGLE_CLOUD_REGION" \
-            --source . \
-            --no-allow-unauthenticated \
-            --command bun \
-            --args run,worker:dev \
-            --set-env-vars NODE_ENV=production
-
-  deploy-production:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    environment: production
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: true
+    env:
+      CLOUD_RUN_API_SERVICE: ${{ vars.CLOUD_RUN_API_SERVICE || 'disco-api' }}
+      CLOUD_RUN_WORKER_SERVICE: ${{ vars.CLOUD_RUN_WORKER_SERVICE || 'disco-worker' }}
+      DISCO_BASE_URL: ${{ vars.DISCO_BASE_URL }}
+      DISCO_CONVEX_URL: ${{ vars.DISCO_CONVEX_URL }}
+      DISCO_GITHUB_APP_ID: ${{ secrets.DISCO_GITHUB_APP_ID }}
+      DISCO_GITHUB_APP_PRIVATE_KEY: ${{ secrets.DISCO_GITHUB_APP_PRIVATE_KEY }}
+      DISCO_GITHUB_WEBHOOK_SECRET: ${{ secrets.DISCO_GITHUB_WEBHOOK_SECRET }}
+      DISCO_SESSION_SECRET: ${{ secrets.DISCO_SESSION_SECRET }}
+      GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GITHUB_OAUTH_CALLBACK_URL: ${{ vars.GITHUB_OAUTH_CALLBACK_URL }}
+      GITHUB_OAUTH_CLIENT_ID: ${{ secrets.GITHUB_OAUTH_CLIENT_ID }}
+      GITHUB_OAUTH_CLIENT_SECRET: ${{ secrets.GITHUB_OAUTH_CLIENT_SECRET }}
+      GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
+      GOOGLE_CLOUD_REGION: ${{ vars.GOOGLE_CLOUD_REGION || 'us-central1' }}
+      STRIPE_PRICE_ID_ENTERPRISE: ${{ secrets.STRIPE_PRICE_ID_ENTERPRISE }}
+      STRIPE_PRICE_ID_GROWTH: ${{ secrets.STRIPE_PRICE_ID_GROWTH }}
+      STRIPE_PRICE_ID_STARTER: ${{ secrets.STRIPE_PRICE_ID_STARTER }}
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+      SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -109,6 +74,193 @@ jobs:
       - name: Build application
         run: bun run build
 
+      - name: Validate deployment configuration
+        id: preflight
+        shell: bash
+        run: |
+          required=(
+            GOOGLE_CLOUD_PROJECT
+            GCP_WORKLOAD_IDENTITY_PROVIDER
+            GCP_SERVICE_ACCOUNT
+            CONVEX_DEPLOY_KEY
+            DISCO_BASE_URL
+            DISCO_CONVEX_URL
+            DISCO_SESSION_SECRET
+            GITHUB_OAUTH_CLIENT_ID
+            GITHUB_OAUTH_CLIENT_SECRET
+            GITHUB_OAUTH_CALLBACK_URL
+            DISCO_GITHUB_APP_ID
+            DISCO_GITHUB_APP_PRIVATE_KEY
+            DISCO_GITHUB_WEBHOOK_SECRET
+          )
+          missing=()
+          for key in "${required[@]}"; do
+            if [[ -z "${!key}" ]]; then
+              missing+=("$key")
+            fi
+          done
+          if [[ ${#missing[@]} -gt 0 ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            printf 'missing=%s\n' "${missing[*]}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "missing=" >> "$GITHUB_OUTPUT"
+
+      - name: Summarize skipped deployment
+        if: steps.preflight.outputs.ready != 'true'
+        run: |
+          echo "Skipping staging deployment because required GitHub Environment configuration is missing:" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ steps.preflight.outputs.missing }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Authenticate to Google Cloud
+        if: steps.preflight.outputs.ready == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Setup gcloud
+        if: steps.preflight.outputs.ready == 'true'
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy Convex
+        if: steps.preflight.outputs.ready == 'true'
+        run: bun run convex:deploy
+
+      - name: Deploy API service
+        if: steps.preflight.outputs.ready == 'true'
+        shell: bash
+        run: |
+          gcloud run deploy "${CLOUD_RUN_API_SERVICE}-staging" \
+            --project "${GOOGLE_CLOUD_PROJECT}" \
+            --region "${GOOGLE_CLOUD_REGION}" \
+            --source . \
+            --allow-unauthenticated \
+            --command bun \
+            --args run,./apps/api/server.ts \
+            --set-env-vars NODE_ENV=production,DISCO_BASE_URL="${DISCO_BASE_URL}",DISCO_CONVEX_URL="${DISCO_CONVEX_URL}",DISCO_SESSION_SECRET="${DISCO_SESSION_SECRET}",GITHUB_OAUTH_CLIENT_ID="${GITHUB_OAUTH_CLIENT_ID}",GITHUB_OAUTH_CLIENT_SECRET="${GITHUB_OAUTH_CLIENT_SECRET}",GITHUB_OAUTH_CALLBACK_URL="${GITHUB_OAUTH_CALLBACK_URL}",DISCO_GITHUB_APP_ID="${DISCO_GITHUB_APP_ID}",DISCO_GITHUB_APP_PRIVATE_KEY="${DISCO_GITHUB_APP_PRIVATE_KEY}",DISCO_GITHUB_WEBHOOK_SECRET="${DISCO_GITHUB_WEBHOOK_SECRET}",STRIPE_SECRET_KEY="${STRIPE_SECRET_KEY}",STRIPE_WEBHOOK_SECRET="${STRIPE_WEBHOOK_SECRET}",STRIPE_PRICE_ID_STARTER="${STRIPE_PRICE_ID_STARTER}",STRIPE_PRICE_ID_GROWTH="${STRIPE_PRICE_ID_GROWTH}",STRIPE_PRICE_ID_ENTERPRISE="${STRIPE_PRICE_ID_ENTERPRISE}",SENTRY_DSN="${SENTRY_DSN}",OTEL_EXPORTER_OTLP_ENDPOINT="${OTEL_EXPORTER_OTLP_ENDPOINT}" \
+            --quiet
+
+      - name: Deploy worker service
+        if: steps.preflight.outputs.ready == 'true'
+        shell: bash
+        run: |
+          gcloud run deploy "${CLOUD_RUN_WORKER_SERVICE}-staging" \
+            --project "${GOOGLE_CLOUD_PROJECT}" \
+            --region "${GOOGLE_CLOUD_REGION}" \
+            --source . \
+            --no-allow-unauthenticated \
+            --command bun \
+            --args run,./scripts/disco-worker.ts \
+            --set-env-vars NODE_ENV=production,DISCO_BASE_URL="${DISCO_BASE_URL}",DISCO_CONVEX_URL="${DISCO_CONVEX_URL}",DISCO_SESSION_SECRET="${DISCO_SESSION_SECRET}",DISCO_GITHUB_APP_ID="${DISCO_GITHUB_APP_ID}",DISCO_GITHUB_APP_PRIVATE_KEY="${DISCO_GITHUB_APP_PRIVATE_KEY}",DISCO_GITHUB_WEBHOOK_SECRET="${DISCO_GITHUB_WEBHOOK_SECRET}",SENTRY_DSN="${SENTRY_DSN}",OTEL_EXPORTER_OTLP_ENDPOINT="${OTEL_EXPORTER_OTLP_ENDPOINT}" \
+            --quiet
+
+      - name: Summarize deployment
+        if: steps.preflight.outputs.ready == 'true'
+        run: |
+          echo "Staging deployment completed." >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- API service: ${CLOUD_RUN_API_SERVICE}-staging" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Worker service: ${CLOUD_RUN_WORKER_SERVICE}-staging" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Convex deploy: completed" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-production:
+    name: Deploy Production
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      CLOUD_RUN_API_SERVICE: ${{ vars.CLOUD_RUN_API_SERVICE || 'disco-api' }}
+      CLOUD_RUN_WORKER_SERVICE: ${{ vars.CLOUD_RUN_WORKER_SERVICE || 'disco-worker' }}
+      DISCO_BASE_URL: ${{ vars.DISCO_BASE_URL }}
+      DISCO_CONVEX_URL: ${{ vars.DISCO_CONVEX_URL }}
+      DISCO_GITHUB_APP_ID: ${{ secrets.DISCO_GITHUB_APP_ID }}
+      DISCO_GITHUB_APP_PRIVATE_KEY: ${{ secrets.DISCO_GITHUB_APP_PRIVATE_KEY }}
+      DISCO_GITHUB_WEBHOOK_SECRET: ${{ secrets.DISCO_GITHUB_WEBHOOK_SECRET }}
+      DISCO_SESSION_SECRET: ${{ secrets.DISCO_SESSION_SECRET }}
+      GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GITHUB_OAUTH_CALLBACK_URL: ${{ vars.GITHUB_OAUTH_CALLBACK_URL }}
+      GITHUB_OAUTH_CLIENT_ID: ${{ secrets.GITHUB_OAUTH_CLIENT_ID }}
+      GITHUB_OAUTH_CLIENT_SECRET: ${{ secrets.GITHUB_OAUTH_CLIENT_SECRET }}
+      GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
+      GOOGLE_CLOUD_REGION: ${{ vars.GOOGLE_CLOUD_REGION || 'us-central1' }}
+      STRIPE_PRICE_ID_ENTERPRISE: ${{ secrets.STRIPE_PRICE_ID_ENTERPRISE }}
+      STRIPE_PRICE_ID_GROWTH: ${{ secrets.STRIPE_PRICE_ID_GROWTH }}
+      STRIPE_PRICE_ID_STARTER: ${{ secrets.STRIPE_PRICE_ID_STARTER }}
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+      SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.9
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate Convex types
+        run: bun run convex:codegen
+
+      - name: Run fast checks
+        run: bun run check:fast
+
+      - name: Build application
+        run: bun run build
+
+      - name: Validate deployment configuration
+        id: preflight
+        shell: bash
+        run: |
+          required=(
+            GOOGLE_CLOUD_PROJECT
+            GCP_WORKLOAD_IDENTITY_PROVIDER
+            GCP_SERVICE_ACCOUNT
+            CONVEX_DEPLOY_KEY
+            DISCO_BASE_URL
+            DISCO_CONVEX_URL
+            DISCO_SESSION_SECRET
+            GITHUB_OAUTH_CLIENT_ID
+            GITHUB_OAUTH_CLIENT_SECRET
+            GITHUB_OAUTH_CALLBACK_URL
+            DISCO_GITHUB_APP_ID
+            DISCO_GITHUB_APP_PRIVATE_KEY
+            DISCO_GITHUB_WEBHOOK_SECRET
+          )
+          missing=()
+          for key in "${required[@]}"; do
+            if [[ -z "${!key}" ]]; then
+              missing+=("$key")
+            fi
+          done
+          if [[ ${#missing[@]} -gt 0 ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            printf 'missing=%s\n' "${missing[*]}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "missing=" >> "$GITHUB_OUTPUT"
+
+      - name: Fail on missing deployment configuration
+        if: steps.preflight.outputs.ready != 'true'
+        run: |
+          echo "Production deployment is missing required environment configuration:" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ steps.preflight.outputs.missing }}" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
@@ -119,28 +271,38 @@ jobs:
         uses: google-github-actions/setup-gcloud@v2
 
       - name: Deploy Convex
-        env:
-          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
         run: bun run convex:deploy
 
       - name: Deploy API service
+        shell: bash
         run: |
-          gcloud run deploy "$CLOUD_RUN_API_SERVICE" \
-            --project "$GOOGLE_CLOUD_PROJECT" \
-            --region "$GOOGLE_CLOUD_REGION" \
+          gcloud run deploy "${CLOUD_RUN_API_SERVICE}" \
+            --project "${GOOGLE_CLOUD_PROJECT}" \
+            --region "${GOOGLE_CLOUD_REGION}" \
             --source . \
             --allow-unauthenticated \
             --command bun \
-            --args run,api:dev \
-            --set-env-vars NODE_ENV=production
+            --args run,./apps/api/server.ts \
+            --set-env-vars NODE_ENV=production,DISCO_BASE_URL="${DISCO_BASE_URL}",DISCO_CONVEX_URL="${DISCO_CONVEX_URL}",DISCO_SESSION_SECRET="${DISCO_SESSION_SECRET}",GITHUB_OAUTH_CLIENT_ID="${GITHUB_OAUTH_CLIENT_ID}",GITHUB_OAUTH_CLIENT_SECRET="${GITHUB_OAUTH_CLIENT_SECRET}",GITHUB_OAUTH_CALLBACK_URL="${GITHUB_OAUTH_CALLBACK_URL}",DISCO_GITHUB_APP_ID="${DISCO_GITHUB_APP_ID}",DISCO_GITHUB_APP_PRIVATE_KEY="${DISCO_GITHUB_APP_PRIVATE_KEY}",DISCO_GITHUB_WEBHOOK_SECRET="${DISCO_GITHUB_WEBHOOK_SECRET}",STRIPE_SECRET_KEY="${STRIPE_SECRET_KEY}",STRIPE_WEBHOOK_SECRET="${STRIPE_WEBHOOK_SECRET}",STRIPE_PRICE_ID_STARTER="${STRIPE_PRICE_ID_STARTER}",STRIPE_PRICE_ID_GROWTH="${STRIPE_PRICE_ID_GROWTH}",STRIPE_PRICE_ID_ENTERPRISE="${STRIPE_PRICE_ID_ENTERPRISE}",SENTRY_DSN="${SENTRY_DSN}",OTEL_EXPORTER_OTLP_ENDPOINT="${OTEL_EXPORTER_OTLP_ENDPOINT}" \
+            --quiet
 
       - name: Deploy worker service
+        shell: bash
         run: |
-          gcloud run deploy "$CLOUD_RUN_WORKER_SERVICE" \
-            --project "$GOOGLE_CLOUD_PROJECT" \
-            --region "$GOOGLE_CLOUD_REGION" \
+          gcloud run deploy "${CLOUD_RUN_WORKER_SERVICE}" \
+            --project "${GOOGLE_CLOUD_PROJECT}" \
+            --region "${GOOGLE_CLOUD_REGION}" \
             --source . \
             --no-allow-unauthenticated \
             --command bun \
-            --args run,worker:dev \
-            --set-env-vars NODE_ENV=production
+            --args run,./scripts/disco-worker.ts \
+            --set-env-vars NODE_ENV=production,DISCO_BASE_URL="${DISCO_BASE_URL}",DISCO_CONVEX_URL="${DISCO_CONVEX_URL}",DISCO_SESSION_SECRET="${DISCO_SESSION_SECRET}",DISCO_GITHUB_APP_ID="${DISCO_GITHUB_APP_ID}",DISCO_GITHUB_APP_PRIVATE_KEY="${DISCO_GITHUB_APP_PRIVATE_KEY}",DISCO_GITHUB_WEBHOOK_SECRET="${DISCO_GITHUB_WEBHOOK_SECRET}",SENTRY_DSN="${SENTRY_DSN}",OTEL_EXPORTER_OTLP_ENDPOINT="${OTEL_EXPORTER_OTLP_ENDPOINT}" \
+            --quiet
+
+      - name: Summarize deployment
+        run: |
+          echo "Production deployment completed." >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- API service: ${CLOUD_RUN_API_SERVICE}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Worker service: ${CLOUD_RUN_WORKER_SERVICE}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Convex deploy: completed" >> "$GITHUB_STEP_SUMMARY"
