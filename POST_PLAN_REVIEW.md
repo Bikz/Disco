@@ -38,6 +38,7 @@
 - Hosted custom domains can now be DNS-verified from the control plane, and the verification status is stored durably on the hosted channel and public artifact metadata.
 - Disco now ships alert policies as code, deploy-time alert sync, and explicit API/worker/webhook runbooks for hosted incidents.
 - Disco deployments now run hosted smoke validation after Cloud Run rollout, covering API health, GitHub auth redirect, widget loader, and optional public project surfaces.
+- The Vite production build no longer emits the oversized main-bundle warning; hosted dashboard surfaces now load through route and panel-level code-splitting.
 
 ## Partial
 
@@ -45,8 +46,8 @@
 - Hosted runtime gating is now explicit and the Bun API returns proper auth failures, but production confidence still depends on staging validation with real provider credentials.
 - Hosted project selection is now first-class, role-aware authorization is in place, and workspace hydration can now bind hosted identities, but unauthenticated hosted access still falls back to demo mode.
 - Channel setup can now capture destinations, but secret-backed delivery credentials and auth-bound ownership are still missing.
-- GitHub onboarding is now durable through callback, repository discovery, installation-token-backed server auth, webhook state hydration, missed-event recovery, explicit deeper history backfill, and PR-mode writeback, but custom-domain lifecycle and alert routing are still incomplete.
-- GitHub webhook ingress is now product-aware and compare-range aware, and the hosted runtime now has first-pass observability hooks, but alert routing and production runbooks are still partial.
+- GitHub onboarding is now durable through callback, repository discovery, installation-token-backed server auth, webhook state hydration, missed-event recovery, explicit deeper history backfill, and PR-mode writeback, but full custom-domain lifecycle management is still incomplete.
+- GitHub webhook ingress is now product-aware and compare-range aware, and the hosted runtime now has observability hooks, alert policies, and runbooks, but live provider-backed validation is still partial.
 - Billing is now structurally in place with server-side entitlement enforcement, but richer upgrade-driven UX and limits communication still need polish.
 - Public hosted/feed/widget paths now have durable artifact metadata, artifact-first gating, explicit custom-domain verification, and alert-backed operational docs, but full host/domain lifecycle management is still incomplete.
 
@@ -64,4 +65,4 @@
 
 ## Current Recommendation
 
-Continue with final release polish next. Disco now has a session shell, real hosted GitHub OAuth flow, onboarding, automation, ingestion, hosted-safe commit-mode and PR-mode writeback, callback-safe install state, post-install repository discovery, installation-scoped server auth, webhook-aware onboarding, compare-range sync, missed-event recovery, explicit backfill, Stripe billing flows, server-side entitlements, Convex-backed public artifact metadata, artifact-first public routes, custom-domain verification, API/worker observability hooks, deployable alert policies, hosted incident runbooks, and deploy-time smoke validation; the biggest remaining items are live credential exercise and frontend performance polish.
+Continue with live environment validation next. Disco now has a session shell, real hosted GitHub OAuth flow, onboarding, automation, ingestion, hosted-safe commit-mode and PR-mode writeback, callback-safe install state, post-install repository discovery, installation-scoped server auth, webhook-aware onboarding, compare-range sync, missed-event recovery, explicit backfill, Stripe billing flows, server-side entitlements, Convex-backed public artifact metadata, artifact-first public routes, custom-domain verification, API/worker observability hooks, deployable alert policies, hosted incident runbooks, deploy-time smoke validation, and frontend code-splitting; the remaining work is now mostly real staging/production credential exercise.

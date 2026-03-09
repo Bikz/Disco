@@ -1,14 +1,7 @@
+import { lazy, Suspense } from 'react';
+
 import { AuthGate } from './components/cloud/AuthGate';
-import { AutomationHealthPanel } from './components/cloud/AutomationHealthPanel';
-import { BillingPanel } from './components/cloud/BillingPanel';
-import { ControlPlanePanel } from './components/cloud/ControlPlanePanel';
-import { GitHubInstallCallbackPage } from './components/cloud/GitHubInstallCallbackPage';
-import { GitHubOnboardingPanel } from './components/cloud/GitHubOnboardingPanel';
-import { HostedChangelogPage } from './components/cloud/HostedChangelogPage';
-import { ProductSurfaces } from './components/cloud/ProductSurfaces';
-import { ProjectSetupPanel } from './components/cloud/ProjectSetupPanel';
 import { SessionCard } from './components/cloud/SessionCard';
-import { WorkspaceAccessPanel } from './components/cloud/WorkspaceAccessPanel';
 import { useDiscoCloudRuntime } from './components/providers/DiscoCloudProvider';
 import { UpdateCard } from './components/UpdateCard';
 import {
@@ -17,6 +10,52 @@ import {
 } from './core/output';
 import { useCloudProject } from './hooks/useCloudProject';
 import { useDiscoAuth } from './hooks/useDiscoAuth';
+
+const ControlPlanePanel = lazy(() =>
+  import('./components/cloud/ControlPlanePanel').then((module) => ({
+    default: module.ControlPlanePanel,
+  })),
+);
+const ProductSurfaces = lazy(() =>
+  import('./components/cloud/ProductSurfaces').then((module) => ({
+    default: module.ProductSurfaces,
+  })),
+);
+const BillingPanel = lazy(() =>
+  import('./components/cloud/BillingPanel').then((module) => ({
+    default: module.BillingPanel,
+  })),
+);
+const ProjectSetupPanel = lazy(() =>
+  import('./components/cloud/ProjectSetupPanel').then((module) => ({
+    default: module.ProjectSetupPanel,
+  })),
+);
+const WorkspaceAccessPanel = lazy(() =>
+  import('./components/cloud/WorkspaceAccessPanel').then((module) => ({
+    default: module.WorkspaceAccessPanel,
+  })),
+);
+const GitHubOnboardingPanel = lazy(() =>
+  import('./components/cloud/GitHubOnboardingPanel').then((module) => ({
+    default: module.GitHubOnboardingPanel,
+  })),
+);
+const AutomationHealthPanel = lazy(() =>
+  import('./components/cloud/AutomationHealthPanel').then((module) => ({
+    default: module.AutomationHealthPanel,
+  })),
+);
+const GitHubInstallCallbackPage = lazy(() =>
+  import('./components/cloud/GitHubInstallCallbackPage').then((module) => ({
+    default: module.GitHubInstallCallbackPage,
+  })),
+);
+const HostedChangelogPage = lazy(() =>
+  import('./components/cloud/HostedChangelogPage').then((module) => ({
+    default: module.HostedChangelogPage,
+  })),
+);
 
 export default function App() {
   const runtime = useDiscoCloudRuntime();
@@ -109,14 +148,16 @@ export default function App() {
 
   if (pathname.startsWith('/changelog/')) {
     return (
-      <HostedChangelogPage
-        apiStatus={apiStatus}
-        feed={feed}
-        hosted={hostedModel}
-        mutating={mutating}
-        onRecordAnalytics={recordAnalytics}
-        onSubscribe={subscribe}
-      />
+      <Suspense fallback={<RouteShell label="Hosted changelog" />}>
+        <HostedChangelogPage
+          apiStatus={apiStatus}
+          feed={feed}
+          hosted={hostedModel}
+          mutating={mutating}
+          onRecordAnalytics={recordAnalytics}
+          onSubscribe={subscribe}
+        />
+      </Suspense>
     );
   }
 
@@ -167,10 +208,12 @@ export default function App() {
 
   if (pathname.startsWith('/github/install/callback')) {
     return (
-      <GitHubInstallCallbackPage
-        onCompleteInstall={completeGitHubAppInstall}
-        project={project}
-      />
+      <Suspense fallback={<RouteShell label="GitHub install" />}>
+        <GitHubInstallCallbackPage
+          onCompleteInstall={completeGitHubAppInstall}
+          project={project}
+        />
+      </Suspense>
     );
   }
 
@@ -232,38 +275,40 @@ export default function App() {
             </div>
           </div>
 
-          <ControlPlanePanel
-            apiStatus={apiStatus}
-            analytics={analytics}
-            feed={feed}
-            hostedChannel={hostedChannel}
-            hostedModel={hostedModel}
-            hostedPath={hostedPath}
-            latestDraft={latestDraft}
-            mutating={mutating}
-            backendRuntimeLabel={runtime.label}
-            onAddChangeRequest={addChangeRequest}
-            onApproveLatestDraft={approveLatestDraft}
-            onAssignDraftReviewers={assignDraftReviewers}
-            onGenerateDraft={generateDraft}
-            onIngestDeploy={ingestDeploy}
-            onMarkChannelsConfigured={markChannelsConfigured}
-            onMarkDeployConfigured={markDeployConfigured}
-            onMarkRepositoryConnected={markRepositoryConnected}
-            onPublishChannel={publishChannel}
-            onRetryChannel={retryChannel}
-            onSelectProject={selectProject}
-            onSyncProject={syncProject}
-            onSubmitReview={submitReview}
-            onUnsubscribeSubscriber={unsubscribeSubscriber}
-            onUpdateDraft={updateDraft}
-            onUpdateHostedSettings={updateHostedSettings}
-            onUpdateProjectIdentity={updateProjectIdentity}
-            onVerifyHostedDomain={verifyHostedDomain}
-            project={project}
-            viewer={activeViewer}
-            writeback={writeback}
-          />
+          <Suspense fallback={<PanelSkeleton title="Control plane" />}>
+            <ControlPlanePanel
+              apiStatus={apiStatus}
+              analytics={analytics}
+              feed={feed}
+              hostedChannel={hostedChannel}
+              hostedModel={hostedModel}
+              hostedPath={hostedPath}
+              latestDraft={latestDraft}
+              mutating={mutating}
+              backendRuntimeLabel={runtime.label}
+              onAddChangeRequest={addChangeRequest}
+              onApproveLatestDraft={approveLatestDraft}
+              onAssignDraftReviewers={assignDraftReviewers}
+              onGenerateDraft={generateDraft}
+              onIngestDeploy={ingestDeploy}
+              onMarkChannelsConfigured={markChannelsConfigured}
+              onMarkDeployConfigured={markDeployConfigured}
+              onMarkRepositoryConnected={markRepositoryConnected}
+              onPublishChannel={publishChannel}
+              onRetryChannel={retryChannel}
+              onSelectProject={selectProject}
+              onSyncProject={syncProject}
+              onSubmitReview={submitReview}
+              onUnsubscribeSubscriber={unsubscribeSubscriber}
+              onUpdateDraft={updateDraft}
+              onUpdateHostedSettings={updateHostedSettings}
+              onUpdateProjectIdentity={updateProjectIdentity}
+              onVerifyHostedDomain={verifyHostedDomain}
+              project={project}
+              viewer={activeViewer}
+              writeback={writeback}
+            />
+          </Suspense>
         </div>
       </section>
 
@@ -301,68 +346,80 @@ export default function App() {
         </div>
       </section>
 
-      <ProductSurfaces
-        analytics={analytics}
-        hostedChannel={hostedChannel}
-        hostedModel={hostedModel}
-        hostedPath={hostedPath}
-        hostedTitle={hostedModel.hero.title}
-        onRetryChannel={retryChannel}
-        project={project}
-        onPublishChannel={publishChannel}
-        writebackCommitSha={writeback?.commitSha}
-        writebackMode={writebackMode}
-        widgetCount={widgetModel.count}
-      />
+      <Suspense fallback={<SectionSkeleton title="Product surfaces" />}>
+        <ProductSurfaces
+          analytics={analytics}
+          hostedChannel={hostedChannel}
+          hostedModel={hostedModel}
+          hostedPath={hostedPath}
+          hostedTitle={hostedModel.hero.title}
+          onRetryChannel={retryChannel}
+          project={project}
+          onPublishChannel={publishChannel}
+          writebackCommitSha={writeback?.commitSha}
+          writebackMode={writebackMode}
+          widgetCount={widgetModel.count}
+        />
+      </Suspense>
 
-      <BillingPanel
-        apiStatus={apiStatus}
-        mutating={mutating}
-        onManageBilling={openBillingPortal}
-        onUpgradePlan={startBillingCheckout}
-        project={project}
-        viewer={activeViewer}
-      />
+      <Suspense fallback={<SectionSkeleton title="Billing" />}>
+        <BillingPanel
+          apiStatus={apiStatus}
+          mutating={mutating}
+          onManageBilling={openBillingPortal}
+          onUpgradePlan={startBillingCheckout}
+          project={project}
+          viewer={activeViewer}
+        />
+      </Suspense>
 
-      <ProjectSetupPanel
-        mutating={mutating}
-        onMarkChannelsConfigured={markChannelsConfigured}
-        onMarkDeployConfigured={markDeployConfigured}
-        onMarkRepositoryConnected={markRepositoryConnected}
-        onUpdateChannelSettings={updateChannelSettings}
-        onUpdateDeploySettings={updateDeploySettings}
-        onUpdateRepositorySettings={updateRepositorySettings}
-        project={project}
-        viewer={activeViewer}
-      />
+      <Suspense fallback={<SectionSkeleton title="Project setup" />}>
+        <ProjectSetupPanel
+          mutating={mutating}
+          onMarkChannelsConfigured={markChannelsConfigured}
+          onMarkDeployConfigured={markDeployConfigured}
+          onMarkRepositoryConnected={markRepositoryConnected}
+          onUpdateChannelSettings={updateChannelSettings}
+          onUpdateDeploySettings={updateDeploySettings}
+          onUpdateRepositorySettings={updateRepositorySettings}
+          project={project}
+          viewer={activeViewer}
+        />
+      </Suspense>
 
-      <WorkspaceAccessPanel
-        authMode={auth.session.mode}
-        onInviteWorkspaceMember={inviteWorkspaceMember}
-        onUpdateWorkspaceMemberRole={updateWorkspaceMemberRole}
-        project={project}
-        viewer={activeViewer}
-      />
+      <Suspense fallback={<SectionSkeleton title="Workspace access" />}>
+        <WorkspaceAccessPanel
+          authMode={auth.session.mode}
+          onInviteWorkspaceMember={inviteWorkspaceMember}
+          onUpdateWorkspaceMemberRole={updateWorkspaceMemberRole}
+          project={project}
+          viewer={activeViewer}
+        />
+      </Suspense>
 
-      <GitHubOnboardingPanel
-        mutating={mutating}
-        onDiscoverGitHubRepositories={discoverGitHubRepositories}
-        onPrepareGitHubAppInstall={startGitHubAppInstall}
-        onUpdateGitHubAppSettings={updateGitHubAppSettings}
-        project={project}
-        viewer={activeViewer}
-      />
+      <Suspense fallback={<SectionSkeleton title="GitHub onboarding" />}>
+        <GitHubOnboardingPanel
+          mutating={mutating}
+          onDiscoverGitHubRepositories={discoverGitHubRepositories}
+          onPrepareGitHubAppInstall={startGitHubAppInstall}
+          onUpdateGitHubAppSettings={updateGitHubAppSettings}
+          project={project}
+          viewer={activeViewer}
+        />
+      </Suspense>
 
-      <AutomationHealthPanel
-        jobs={jobs}
-        mutating={mutating}
-        onBackfillHistory={backfillProjectHistory}
-        onRunAutomationJobs={runAutomationJobs}
-        onTriggerGitHubWebhook={triggerGitHubWebhook}
-        project={project}
-        viewer={activeViewer}
-        webhookDeliveries={webhookDeliveries}
-      />
+      <Suspense fallback={<SectionSkeleton title="Automation health" />}>
+        <AutomationHealthPanel
+          jobs={jobs}
+          mutating={mutating}
+          onBackfillHistory={backfillProjectHistory}
+          onRunAutomationJobs={runAutomationJobs}
+          onTriggerGitHubWebhook={triggerGitHubWebhook}
+          project={project}
+          viewer={activeViewer}
+          webhookDeliveries={webhookDeliveries}
+        />
+      </Suspense>
 
       <section className="timeline">
         {feed.entries.slice(0, 6).map((entry) => (
@@ -379,6 +436,47 @@ function MetricCard({ label, value }: { label: string; value: string }) {
       <span>{label}</span>
       <strong>{value}</strong>
     </article>
+  );
+}
+
+function PanelSkeleton({ title }: { title: string }) {
+  return (
+    <aside className="hero__panel" aria-busy="true">
+      <span className="hero__panel-label">{title}</span>
+      <h2>Loading {title.toLowerCase()}...</h2>
+      <p>Disco Cloud is preparing the next dashboard surface.</p>
+    </aside>
+  );
+}
+
+function SectionSkeleton({ title }: { title: string }) {
+  return (
+    <section className="card-grid" aria-busy="true">
+      <article className="surface-card">
+        <span className="section-heading__eyebrow">{title}</span>
+        <h2>Loading {title.toLowerCase()}...</h2>
+        <p>Disco is streaming the next control-plane section into view.</p>
+      </article>
+    </section>
+  );
+}
+
+function RouteShell({ label }: { label: string }) {
+  return (
+    <main className="shell">
+      <section className="hero page-header" aria-busy="true">
+        <span className="hero__eyebrow">{label}</span>
+        <div className="hero__grid">
+          <div>
+            <p className="hero__kicker">Loading surface</p>
+            <h1>Preparing {label.toLowerCase()}...</h1>
+            <p className="hero__body">
+              Disco is loading the next hosted route so you can keep moving.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
   );
 }
 
