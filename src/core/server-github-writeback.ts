@@ -1,9 +1,5 @@
+import { createOrReuseGitHubPullRequest } from './server-github-writeback-pr';
 import type { WritebackResult, WritebackStrategy } from './types';
-
-interface GitHubPullRequest {
-  number?: number;
-  html_url?: string;
-}
 
 class GitHubRequestError extends Error {
   status: number;
@@ -39,20 +35,20 @@ export async function commitGitHubWriteback(input: {
   const commitMessage =
     input.commitMessage ?? 'Publish Disco changelog updates';
   const strategy = input.strategy ?? 'commit';
-  const branchHeadSha = await ensureBranch(
+  const branchState = await ensureBranch(
     input.repository,
     input.token,
     fetchImpl,
   );
   const baseTreeSha = await getCommitTreeSha(
     input.repository,
-    branchHeadSha,
+    branchState.headSha,
     input.token,
     fetchImpl,
   );
   const treeSha = await createTree(
     input.repository,
-    branchHeadSha,
+    branchState.headSha,
     baseTreeSha,
     input.files,
     input.token,
@@ -62,20 +58,22 @@ export async function commitGitHubWriteback(input: {
     input.repository,
     commitMessage,
     treeSha,
-    branchHeadSha,
+    branchState.headSha,
     input.token,
     fetchImpl,
   );
   await updateBranchRef(
     input.repository,
     input.repository.branch,
+    branchState.headSha,
     commitSha,
     input.token,
     fetchImpl,
+    branchState.created,
   );
   const pullRequest =
     strategy === 'pull-request'
-      ? await createOrReusePullRequest(
+      ? await createOrReuseGitHubPullRequest(
           input.repository,
           commitMessage,
           input.token,
@@ -110,14 +108,17 @@ async function ensureBranch(
   fetchImpl: typeof fetch,
 ) {
   try {
-    const current = await requestGitHub<{ object?: { sha?: string } }>(
+    const current = await requestGitHubWriteback<{ object?: { sha?: string } }>(
       repository,
       `/git/ref/heads/${encodeURIComponent(repository.branch)}`,
       token,
       fetchImpl,
     );
     if (current.object?.sha) {
-      return current.object.sha;
+      return {
+        headSha: current.object.sha,
+        created: false,
+      };
     }
   } catch (error) {
     if (!isNotFoundError(error)) {
@@ -125,7 +126,7 @@ async function ensureBranch(
     }
   }
 
-  const base = await requestGitHub<{ object?: { sha?: string } }>(
+  const base = await requestGitHubWriteback<{ object?: { sha?: string } }>(
     repository,
     `/git/ref/heads/${encodeURIComponent(repository.baseBranch)}`,
     token,
@@ -136,12 +137,22 @@ async function ensureBranch(
     throw new Error('GitHub base branch head SHA is missing.');
   }
 
-  await requestGitHub(repository, '/git/refs', token, fetchImpl, 'POST', {
-    ref: `refs/heads/${repository.branch}`,
-    sha,
-  });
+  await requestGitHubWriteback(
+    repository,
+    '/git/refs',
+    token,
+    fetchImpl,
+    'POST',
+    {
+      ref: `refs/heads/${repository.branch}`,
+      sha,
+    },
+  );
 
-  return sha;
+  return {
+    headSha: sha,
+    created: true,
+  };
 }
 
 async function getCommitTreeSha(
@@ -153,7 +164,7 @@ async function getCommitTreeSha(
   token: string,
   fetchImpl: typeof fetch,
 ) {
-  const commit = await requestGitHub<{ tree?: { sha?: string } }>(
+  const commit = await requestGitHubWriteback<{ tree?: { sha?: string } }>(
     repository,
     `/git/commits/${commitSha}`,
     token,
@@ -177,7 +188,7 @@ async function createTree(
   token: string,
   fetchImpl: typeof fetch,
 ) {
-  const tree = await requestGitHub<{ sha?: string }>(
+  const tree = await requestGitHubWriteback<{ sha?: string }>(
     repository,
     '/git/trees',
     token,
@@ -213,7 +224,7 @@ async function createCommit(
   token: string,
   fetchImpl: typeof fetch,
 ) {
-  const commit = await requestGitHub<{ sha?: string }>(
+  const commit = await requestGitHubWriteback<{ sha?: string }>(
     repository,
     '/git/commits',
     token,
@@ -238,12 +249,30 @@ async function updateBranchRef(
     name: string;
   },
   branch: string,
+  expectedCurrentSha: string,
   commitSha: string,
   token: string,
   fetchImpl: typeof fetch,
+  skipHeadVerification = false,
 ) {
+  if (!skipHeadVerification) {
+    const latestRef = await requestGitHubWriteback<{
+      object?: { sha?: string };
+    }>(
+      repository,
+      `/git/ref/heads/${encodeURIComponent(branch)}`,
+      token,
+      fetchImpl,
+    );
+    if (latestRef.object?.sha && latestRef.object.sha !== expectedCurrentSha) {
+      throw new Error(
+        'GitHub writeback branch changed remotely before Disco could publish. Re-run publish or choose a fresh writeback branch.',
+      );
+    }
+  }
+
   try {
-    await requestGitHub(
+    await requestGitHubWriteback(
       repository,
       `/git/refs/heads/${encodeURIComponent(branch)}`,
       token,
@@ -265,54 +294,7 @@ async function updateBranchRef(
   }
 }
 
-async function createOrReusePullRequest(
-  repository: {
-    owner: string;
-    name: string;
-    baseBranch: string;
-    branch: string;
-  },
-  commitMessage: string,
-  token: string,
-  fetchImpl: typeof fetch,
-) {
-  try {
-    return await requestGitHub<GitHubPullRequest>(
-      repository,
-      '/pulls',
-      token,
-      fetchImpl,
-      'POST',
-      {
-        title: commitMessage,
-        head: repository.branch,
-        base: repository.baseBranch,
-        body: 'Disco generated these changelog artifacts from reviewed updates.',
-      },
-    );
-  } catch (error) {
-    if (!(error instanceof GitHubRequestError) || error.status !== 422) {
-      throw error;
-    }
-
-    const existing = await requestGitHub<GitHubPullRequest[]>(
-      repository,
-      `/pulls?state=open&head=${encodeURIComponent(`${repository.owner}:${repository.branch}`)}&base=${encodeURIComponent(repository.baseBranch)}`,
-      token,
-      fetchImpl,
-    );
-    const pullRequest = existing[0];
-    if (pullRequest) {
-      return pullRequest;
-    }
-
-    throw new Error(
-      'GitHub pull request writeback could not be created. Confirm the writeback branch still differs from the base branch and try again.',
-    );
-  }
-}
-
-async function requestGitHub<T>(
+export async function requestGitHubWriteback<T>(
   repository: {
     owner: string;
     name: string;
@@ -367,3 +349,5 @@ function buildCommitUrl(repositoryUrl: string | undefined, sha: string) {
 function isNotFoundError(error: unknown) {
   return error instanceof GitHubRequestError && error.status === 404;
 }
+
+export { GitHubRequestError };

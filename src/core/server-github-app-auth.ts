@@ -1,5 +1,14 @@
 import { createPrivateKey, sign } from 'node:crypto';
 
+const INSTALLATION_TOKEN_REFRESH_BUFFER_MS = 2 * 60 * 1000;
+
+interface CachedInstallationToken {
+  token: string;
+  expiresAt?: string;
+}
+
+const installationTokenCache = new Map<string, CachedInstallationToken>();
+
 export async function requestGitHubInstallationAccessToken(input: {
   installationId: string;
   appId: string;
@@ -61,20 +70,30 @@ export async function resolveGitHubServerAccessToken(input: {
     env.DISCO_GITHUB_APP_PRIVATE_KEY,
   );
   const installationId = input.installationId?.trim();
+  const now = input.now ?? new Date();
 
   if (installationId && appId && privateKeyPem) {
-    return (
-      await requestGitHubInstallationAccessToken({
-        installationId,
-        appId,
-        privateKeyPem,
-        fetchImpl: input.fetchImpl,
-        now: input.now,
-      })
-    ).token;
+    const cachedToken = installationTokenCache.get(installationId);
+    if (cachedToken && isInstallationTokenFresh(cachedToken, now)) {
+      return cachedToken.token;
+    }
+
+    const token = await requestGitHubInstallationAccessToken({
+      installationId,
+      appId,
+      privateKeyPem,
+      fetchImpl: input.fetchImpl,
+      now,
+    });
+    installationTokenCache.set(installationId, token);
+    return token.token;
   }
 
   return env.DISCO_GITHUB_TOKEN?.trim() || undefined;
+}
+
+export function clearGitHubInstallationTokenCache() {
+  installationTokenCache.clear();
 }
 
 export function createGitHubAppJwt(input: {
@@ -114,6 +133,19 @@ function normalizeGitHubPrivateKey(privateKey: string | undefined) {
   return privateKey.includes('\\n')
     ? privateKey.replaceAll('\\n', '\n')
     : privateKey;
+}
+
+function isInstallationTokenFresh(token: CachedInstallationToken, now: Date) {
+  if (!token.expiresAt) {
+    return true;
+  }
+
+  const expiresAt = Date.parse(token.expiresAt);
+  if (Number.isNaN(expiresAt)) {
+    return false;
+  }
+
+  return expiresAt - now.getTime() > INSTALLATION_TOKEN_REFRESH_BUFFER_MS;
 }
 
 function encodeBase64Url(input: string | Buffer) {

@@ -6,6 +6,7 @@ import { commitGitHubWriteback } from './server-github-writeback';
 describe('server-github-writeback', () => {
   test('creates a branch, commits files, and returns hosted writeback metadata', async () => {
     const calls: Array<{ url: string; method: string; body?: string }> = [];
+    let branchLookups = 0;
     const fetchImpl: typeof fetch = (async (input, init) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
@@ -15,8 +16,23 @@ describe('server-github-writeback', () => {
         body: typeof init?.body === 'string' ? init.body : undefined,
       });
 
-      if (url.endsWith('/git/ref/heads/disco%2Fpublished-changelog')) {
-        return new Response('{}', { status: 404 });
+      if (
+        url.endsWith('/git/ref/heads/disco%2Fpublished-changelog') &&
+        method === 'GET'
+      ) {
+        branchLookups += 1;
+        if (branchLookups === 1) {
+          return new Response('{}', { status: 404 });
+        }
+
+        return new Response(
+          JSON.stringify({
+            object: {
+              sha: 'base-sha',
+            },
+          }),
+          { status: 200 },
+        );
       }
 
       if (url.endsWith('/git/ref/heads/main')) {
@@ -112,11 +128,27 @@ describe('server-github-writeback', () => {
   });
 
   test('creates a pull request when PR-mode writeback is configured', async () => {
+    let branchLookups = 0;
     const fetchImpl: typeof fetch = (async (input, init) => {
       const url = String(input);
 
-      if (url.endsWith('/git/ref/heads/disco%2Fpublished-changelog')) {
-        return new Response('{}', { status: 404 });
+      if (
+        url.endsWith('/git/ref/heads/disco%2Fpublished-changelog') &&
+        (init?.method ?? 'GET') === 'GET'
+      ) {
+        branchLookups += 1;
+        if (branchLookups === 1) {
+          return new Response('{}', { status: 404 });
+        }
+
+        return new Response(
+          JSON.stringify({
+            object: {
+              sha: 'base-sha',
+            },
+          }),
+          { status: 200 },
+        );
       }
 
       if (url.endsWith('/git/ref/heads/main')) {

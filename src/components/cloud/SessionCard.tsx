@@ -41,7 +41,13 @@ export function SessionCard(props: SessionCardProps) {
               Sign out
             </a>
           ) : (
-            <span className="auth-card__meta">Managed by Convex auth</span>
+            <button
+              className="button button--secondary"
+              onClick={props.onSignOut}
+              type="button"
+            >
+              Sign out
+            </button>
           )
         ) : (
           <button

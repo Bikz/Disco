@@ -20,6 +20,7 @@ export function AuthGate(props: AuthGateProps) {
   const [name, setName] = useState(props.defaultName);
   const [email, setEmail] = useState(props.defaultEmail);
   const [role, setRole] = useState<CloudRole>('admin');
+  const prefersHostedSignIn = Boolean(props.hostedSignInUrl);
 
   useEffect(() => {
     setName(props.defaultName);
@@ -63,7 +64,7 @@ export function AuthGate(props: AuthGateProps) {
               </p>
               {props.hostedSignInUrl ? (
                 <a className="button" href={props.hostedSignInUrl}>
-                  Continue with hosted sign-in
+                  Sign in with GitHub
                 </a>
               ) : null}
               {props.error ? (
@@ -89,76 +90,98 @@ export function AuthGate(props: AuthGateProps) {
             <p className="hero__kicker">Review before publish.</p>
             <h1>Sign in to keep every changelog action attributable.</h1>
             <p className="hero__body">
-              Disco is moving toward full hosted authentication. This repo now
-              uses a persistent demo session so reviewer assignments, approvals,
-              and publish actions are tied to a named operator instead of a
-              seeded placeholder user.
+              {prefersHostedSignIn
+                ? 'This environment can use real GitHub sign-in. Demo access stays available only as an explicit local fallback.'
+                : 'Disco is moving toward full hosted authentication. This repo still supports a persistent local demo session so reviewer assignments, approvals, and publish actions stay attributable while the hosted path is being wired.'}
             </p>
           </div>
 
-          <form
-            aria-busy={props.syncing}
-            className="auth-card"
-            onSubmit={(event) => {
-              event.preventDefault();
-              props.onSignIn({ name, email, role });
-            }}
-          >
-            <span className="auth-card__eyebrow">Demo access</span>
-            <label>
-              Name
-              <input
-                autoComplete="name"
-                name="name"
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Disco operator"
-                required
-                type="text"
-                value={name}
-              />
-            </label>
-            <label>
-              Email
-              <input
-                autoComplete="email"
-                name="email"
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="operator@acme.test"
-                required
-                type="email"
-                value={email}
-              />
-            </label>
-            <label>
-              Role
-              <select
-                name="role"
-                onChange={(event) => setRole(event.target.value as CloudRole)}
-                value={role}
-              >
-                {roleOptions.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p className="auth-card__hint">
-              Runtime: <strong>{props.runtimeLabel}</strong>
-            </p>
-            {props.error ? (
-              <p className="auth-card__error" role="alert">
-                {props.error}
+          {prefersHostedSignIn ? (
+            <section aria-busy={props.syncing} className="auth-card">
+              <span className="auth-card__eyebrow">GitHub access</span>
+              <p className="auth-card__hint">
+                Use GitHub to access Disco Cloud and keep review history tied to
+                a real operator identity.
               </p>
-            ) : null}
-            <button
-              className="button"
-              disabled={!name.trim() || !email.trim() || props.syncing}
-              type="submit"
+              <p className="auth-card__hint">
+                Runtime: <strong>{props.runtimeLabel}</strong>
+              </p>
+              {props.error ? (
+                <p className="auth-card__error" role="alert">
+                  {props.error}
+                </p>
+              ) : null}
+              <div className="auth-card__actions">
+                <a className="button" href={props.hostedSignInUrl}>
+                  Sign in with GitHub
+                </a>
+              </div>
+            </section>
+          ) : (
+            <form
+              aria-busy={props.syncing}
+              className="auth-card"
+              onSubmit={(event) => {
+                event.preventDefault();
+                props.onSignIn({ name, email, role });
+              }}
             >
-              {props.syncing ? 'Starting session...' : 'Continue to Disco'}
-            </button>
-          </form>
+              <span className="auth-card__eyebrow">Demo access</span>
+              <label>
+                Name
+                <input
+                  autoComplete="name"
+                  name="name"
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="Disco operator"
+                  required
+                  type="text"
+                  value={name}
+                />
+              </label>
+              <label>
+                Email
+                <input
+                  autoComplete="email"
+                  name="email"
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="operator@acme.test"
+                  required
+                  type="email"
+                  value={email}
+                />
+              </label>
+              <label>
+                Role
+                <select
+                  name="role"
+                  onChange={(event) => setRole(event.target.value as CloudRole)}
+                  value={role}
+                >
+                  {roleOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="auth-card__hint">
+                Runtime: <strong>{props.runtimeLabel}</strong>
+              </p>
+              {props.error ? (
+                <p className="auth-card__error" role="alert">
+                  {props.error}
+                </p>
+              ) : null}
+              <button
+                className="button"
+                disabled={!name.trim() || !email.trim() || props.syncing}
+                type="submit"
+              >
+                {props.syncing ? 'Starting session...' : 'Continue to Disco'}
+              </button>
+            </form>
+          )}
         </div>
       </section>
     </main>

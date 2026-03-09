@@ -211,6 +211,7 @@ describe('cloud publish flow', () => {
     const draft = state.project.drafts[0];
     assert.ok(draft);
 
+    let branchLookups = 0;
     const result = await publishApprovedDraft(
       state,
       config,
@@ -222,7 +223,19 @@ describe('cloud publish flow', () => {
         fetchImpl: (async (input, init) => {
           const url = String(input);
           if (url.endsWith('/git/ref/heads/disco%2Fpublished-changelog')) {
-            return new Response('{}', { status: 404 });
+            branchLookups += 1;
+            if (branchLookups === 1) {
+              return new Response('{}', { status: 404 });
+            }
+
+            return new Response(
+              JSON.stringify({
+                object: {
+                  sha: 'base-sha',
+                },
+              }),
+              { status: 200 },
+            );
           }
 
           if (url.endsWith('/git/ref/heads/main')) {
@@ -357,6 +370,7 @@ describe('cloud publish flow', () => {
     const draft = state.project.drafts[0];
     assert.ok(draft);
 
+    let branchLookups = 0;
     const result = await publishApprovedDraft(
       state,
       config,
@@ -368,7 +382,19 @@ describe('cloud publish flow', () => {
         fetchImpl: (async (input, init) => {
           const url = String(input);
           if (url.endsWith('/git/ref/heads/disco%2Fpublished-changelog')) {
-            return new Response('{}', { status: 404 });
+            branchLookups += 1;
+            if (branchLookups === 1) {
+              return new Response('{}', { status: 404 });
+            }
+
+            return new Response(
+              JSON.stringify({
+                object: {
+                  sha: 'base-sha',
+                },
+              }),
+              { status: 200 },
+            );
           }
 
           if (url.endsWith('/git/ref/heads/main')) {

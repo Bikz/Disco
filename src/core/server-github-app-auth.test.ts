@@ -3,12 +3,17 @@ import { generateKeyPairSync } from 'node:crypto';
 import { describe, test } from 'node:test';
 
 import {
+  clearGitHubInstallationTokenCache,
   createGitHubAppJwt,
   requestGitHubInstallationAccessToken,
   resolveGitHubServerAccessToken,
 } from './server-github-app-auth';
 
 describe('server-github-app-auth', () => {
+  test.afterEach(() => {
+    clearGitHubInstallationTokenCache();
+  });
+
   test('creates a GitHub App JWT with the expected claims', () => {
     const { privateKey } = generateKeyPairSync('rsa', {
       modulusLength: 2048,
@@ -58,7 +63,7 @@ describe('server-github-app-auth', () => {
       appId: '123456',
       privateKeyPem,
       now: new Date('2026-03-08T12:00:00.000Z'),
-      fetchImpl: (async (input, init) => {
+      fetchImpl: (async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
         assert.equal(
           url,
@@ -77,7 +82,7 @@ describe('server-github-app-auth', () => {
           }),
           { status: 201 },
         );
-      }) as typeof fetch,
+      }) as unknown as typeof fetch,
     });
 
     assert.equal(token.token, 'installation-token');
@@ -106,10 +111,63 @@ describe('server-github-app-auth', () => {
             token: 'installation-token',
           }),
           { status: 201 },
-        )) as typeof fetch,
+        )) as unknown as typeof fetch,
       now: new Date('2026-03-08T12:00:00.000Z'),
     });
 
     assert.equal(token, 'installation-token');
+  });
+
+  test('reuses cached installation tokens until they are near expiry', async () => {
+    const { privateKey } = generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+    });
+    const privateKeyPem = privateKey
+      .export({ type: 'pkcs1', format: 'pem' })
+      .toString()
+      .replaceAll('\n', '\\n');
+    let fetchCalls = 0;
+
+    const firstToken = await resolveGitHubServerAccessToken({
+      installationId: '78910',
+      env: {
+        DISCO_GITHUB_APP_ID: '123456',
+        DISCO_GITHUB_APP_PRIVATE_KEY: privateKeyPem,
+      },
+      fetchImpl: (async () => {
+        fetchCalls += 1;
+        return new Response(
+          JSON.stringify({
+            token: `installation-token-${fetchCalls}`,
+            expires_at: '2026-03-08T13:00:00.000Z',
+          }),
+          { status: 201 },
+        );
+      }) as unknown as typeof fetch,
+      now: new Date('2026-03-08T12:00:00.000Z'),
+    });
+
+    const secondToken = await resolveGitHubServerAccessToken({
+      installationId: '78910',
+      env: {
+        DISCO_GITHUB_APP_ID: '123456',
+        DISCO_GITHUB_APP_PRIVATE_KEY: privateKeyPem,
+      },
+      fetchImpl: (async () => {
+        fetchCalls += 1;
+        return new Response(
+          JSON.stringify({
+            token: `installation-token-${fetchCalls}`,
+            expires_at: '2026-03-08T13:00:00.000Z',
+          }),
+          { status: 201 },
+        );
+      }) as unknown as typeof fetch,
+      now: new Date('2026-03-08T12:30:00.000Z'),
+    });
+
+    assert.equal(firstToken, 'installation-token-1');
+    assert.equal(secondToken, 'installation-token-1');
+    assert.equal(fetchCalls, 1);
   });
 });

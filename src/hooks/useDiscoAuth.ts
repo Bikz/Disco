@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { buildDiscoAuthSession } from '../core/cloud-auth';
+import {
+  buildGitHubSignInUrl,
+  fetchCloudSession,
+  getCloudSignOutUrl,
+  signOutCloudSession,
+} from '../core/cloud-client';
 import type { DiscoCloudRuntime } from '../core/convex-runtime';
 import type {
   CloudAuthSnapshot,
@@ -14,6 +20,8 @@ const AUTH_STORAGE_KEY = 'disco-cloud-auth-session';
 interface UseDiscoAuthOptions {
   auth: CloudAuthSnapshot;
   runtime: DiscoCloudRuntime;
+  workspaceSlug: string;
+  projectSlug?: string;
   viewer: CloudViewerContext;
   updateViewerSession: (payload: CloudViewerSessionUpdate) => Promise<void>;
 }
@@ -22,17 +30,31 @@ export function useDiscoAuth(options: UseDiscoAuthOptions) {
   const [demoSession, setDemoSession] = useState<DiscoAuthSession>(() =>
     readStoredSession(),
   );
+  const [hostedSession, setHostedSession] = useState<DiscoAuthSession>();
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string>();
   const viewer = options.viewer;
   const updateViewerSession = options.updateViewerSession;
   const session = useMemo(
-    () => buildDiscoAuthSession(viewer, options.auth, demoSession),
-    [demoSession, options.auth, viewer],
+    () =>
+      hostedSession ?? buildDiscoAuthSession(viewer, options.auth, demoSession),
+    [demoSession, hostedSession, options.auth, viewer],
   );
-  const hostedAuthRequired = options.runtime.authMode === 'hosted-required';
-  const hostedSignInUrl = options.runtime.signInUrl;
-  const hostedSignOutUrl = options.runtime.signOutUrl;
+  const hostedAuthRequired =
+    options.runtime.authMode === 'hosted-required' || import.meta.env.PROD;
+  const hostedSignInUrl =
+    options.runtime.signInUrl ??
+    buildGitHubSignInUrl({
+      workspaceSlug: options.workspaceSlug,
+      projectSlug: options.projectSlug,
+      returnTo:
+        typeof window === 'undefined'
+          ? undefined
+          : window.location.pathname + window.location.search,
+    });
+  const hostedSignOutUrl =
+    options.runtime.signOutUrl ??
+    (options.runtime.apiUrl ? getCloudSignOutUrl() : undefined);
 
   const requiresSignIn = hostedAuthRequired
     ? session.status !== 'signed-in' || session.mode !== 'hosted'
@@ -48,6 +70,54 @@ export function useDiscoAuth(options: UseDiscoAuthOptions) {
   useEffect(() => {
     writeStoredSession(demoSession);
   }, [demoSession]);
+
+  useEffect(() => {
+    if (!options.runtime.apiUrl && !hostedAuthRequired) {
+      return;
+    }
+
+    let cancelled = false;
+    setSyncing(true);
+    setError(undefined);
+
+    void fetchCloudSession()
+      .then((payload) => {
+        if (cancelled) {
+          return;
+        }
+
+        if (!payload.authenticated || !payload.session) {
+          setHostedSession(undefined);
+          return;
+        }
+
+        setHostedSession({
+          status: 'signed-in',
+          mode: 'hosted',
+          role: payload.session.role ?? viewer.membership.role,
+          user: payload.session.user,
+        });
+      })
+      .catch((sessionError: unknown) => {
+        if (!cancelled) {
+          setHostedSession(undefined);
+          setError(
+            sessionError instanceof Error
+              ? sessionError.message
+              : 'Unable to resolve your Disco Cloud session right now.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setSyncing(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hostedAuthRequired, options.runtime.apiUrl, viewer.membership.role]);
 
   useEffect(() => {
     if (session.status !== 'signed-in') {
@@ -108,7 +178,12 @@ export function useDiscoAuth(options: UseDiscoAuthOptions) {
     role: CloudRole;
     imageUrl?: string;
   }) {
-    if (hostedAuthRequired) {
+    if (hostedAuthRequired || hostedSignInUrl || import.meta.env.PROD) {
+      if (hostedSignInUrl && typeof window !== 'undefined') {
+        window.location.assign(hostedSignInUrl);
+        return;
+      }
+
       setError(
         hostedSignInUrl
           ? 'Hosted sign-in is required in this environment.'
@@ -139,6 +214,34 @@ export function useDiscoAuth(options: UseDiscoAuthOptions) {
 
   function signOut() {
     if (session.mode === 'hosted') {
+      if (hostedSignOutUrl && typeof window !== 'undefined') {
+        window.location.assign(hostedSignOutUrl);
+        return;
+      }
+
+      if (options.runtime.apiUrl) {
+        setSyncing(true);
+        void signOutCloudSession()
+          .then(() => {
+            setHostedSession({
+              status: 'signed-out',
+              mode: 'hosted',
+            });
+            setError(undefined);
+          })
+          .catch((logoutError: unknown) => {
+            setError(
+              logoutError instanceof Error
+                ? logoutError.message
+                : 'Unable to sign out of Disco Cloud right now.',
+            );
+          })
+          .finally(() => {
+            setSyncing(false);
+          });
+        return;
+      }
+
       setError('Hosted sign-out is managed by your identity provider.');
       return;
     }

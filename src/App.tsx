@@ -66,7 +66,10 @@ export default function App() {
   } = useCloudProject();
   const pathname =
     typeof window === 'undefined' ? '/' : window.location.pathname;
-  const hostedPath = `/changelog/${feed.project.slug}`;
+  const workspaceSlug = project.workspace.slug;
+  const projectSlug = project.slug;
+  const hostedPath = `/changelog/${workspaceSlug}/${projectSlug}`;
+  const embedPath = `/${workspaceSlug}/${projectSlug}/embed`;
   const hostedChannel = project.channels.find(
     (channel) => channel.kind === 'hosted-page',
   );
@@ -76,6 +79,8 @@ export default function App() {
   const auth = useDiscoAuth({
     auth: cloudAuth,
     runtime,
+    workspaceSlug,
+    projectSlug,
     viewer,
     updateViewerSession,
   });
@@ -108,6 +113,51 @@ export default function App() {
         onRecordAnalytics={recordAnalytics}
         onSubscribe={subscribe}
       />
+    );
+  }
+
+  if (pathname === embedPath) {
+    return (
+      <main className="shell">
+        <section className="hero page-header">
+          <span className="hero__eyebrow">Embed</span>
+          <div className="hero__grid">
+            <div>
+              <p className="hero__kicker">Public surfaces</p>
+              <h1>Embed Disco wherever customers already expect updates.</h1>
+              <p className="hero__body">
+                Use the public JSON feed for a custom UI, the widget loader for
+                a drop-in changelog capsule, or an iframe when you want a hosted
+                Disco surface with no frontend work.
+              </p>
+            </div>
+            <div className="console">
+              <div className="console__header">
+                <span>Surface</span>
+                <span>Value</span>
+              </div>
+              <div className="console__body">
+                <div className="console__line">
+                  <span>01</span>
+                  <span>{`/public/${workspaceSlug}/${projectSlug}/feed.json`}</span>
+                </div>
+                <div className="console__line">
+                  <span>02</span>
+                  <span>{`/public/${workspaceSlug}/${projectSlug}/widget.json`}</span>
+                </div>
+                <div className="console__line">
+                  <span>03</span>
+                  <span>{`<script async src="/widget.js" data-disco-project="${workspaceSlug}/${projectSlug}"></script>`}</span>
+                </div>
+                <div className="console__line">
+                  <span>04</span>
+                  <span>{`<iframe src="${hostedPath}" title="${feed.project.name} changelog"></iframe>`}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
     );
   }
 

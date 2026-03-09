@@ -5,18 +5,19 @@ export function verifyGitHubWebhookSignature(
   signatureHeader: string | undefined,
   secret: string | undefined,
 ) {
+  const normalizedSignature = normalizeGitHubWebhookSignature(signatureHeader);
   if (!secret) {
     return 'skipped' as const;
   }
 
-  if (!signatureHeader?.startsWith('sha256=')) {
+  if (!normalizedSignature?.startsWith('sha256=')) {
     return 'invalid' as const;
   }
 
   const expected = Buffer.from(
     `sha256=${createHmac('sha256', secret).update(rawBody).digest('hex')}`,
   );
-  const actual = Buffer.from(signatureHeader);
+  const actual = Buffer.from(normalizedSignature);
 
   if (expected.length !== actual.length) {
     return 'invalid' as const;
@@ -25,4 +26,27 @@ export function verifyGitHubWebhookSignature(
   return timingSafeEqual(expected, actual)
     ? ('verified' as const)
     : ('invalid' as const);
+}
+
+export function normalizeGitHubWebhookSignature(
+  signatureHeader: string | undefined,
+) {
+  return signatureHeader?.trim().toLowerCase();
+}
+
+export function hasGitHubWebhookDelivery(
+  deliveryIds: Iterable<string>,
+  deliveryId: string | undefined,
+) {
+  if (!deliveryId) {
+    return false;
+  }
+
+  for (const existing of deliveryIds) {
+    if (existing === deliveryId) {
+      return true;
+    }
+  }
+
+  return false;
 }

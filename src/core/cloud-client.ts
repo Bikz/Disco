@@ -1,5 +1,6 @@
 import type { CloudSnapshot } from './cloud-store';
 import type {
+  CloudRole,
   CloudViewerSessionUpdate,
   DeployEvent,
   DraftBatchUpdate,
@@ -10,11 +11,81 @@ import type {
   RepositoryConnectionUpdate,
 } from './types';
 
-const baseUrl = import.meta.env.VITE_DISCO_API_URL ?? 'http://localhost:8787';
+const configuredBaseUrl = import.meta.env.VITE_DISCO_API_URL?.trim();
+const baseUrl =
+  configuredBaseUrl ||
+  (import.meta.env.DEV ? 'http://localhost:8787' : undefined);
+
+function resolveBaseUrl() {
+  if (!baseUrl) {
+    throw new Error(
+      'VITE_DISCO_API_URL is required for hosted Disco Cloud requests.',
+    );
+  }
+
+  return baseUrl;
+}
 
 export async function fetchCloudSnapshot() {
   return request<CloudSnapshot>('/api/project', {
     method: 'GET',
+  });
+}
+
+export async function fetchCloudScopedProject(
+  workspaceSlug: string,
+  projectSlug: string,
+) {
+  return request<CloudSnapshot>(
+    `/api/workspaces/${encodeURIComponent(workspaceSlug)}/projects/${encodeURIComponent(projectSlug)}`,
+    {
+      method: 'GET',
+    },
+  );
+}
+
+export async function fetchCloudSession() {
+  return request<{
+    authenticated: boolean;
+    session: null | {
+      user: {
+        name: string;
+        email: string;
+        imageUrl?: string;
+        authSubject: string;
+      };
+      workspaceSlug?: string;
+      role?: CloudRole;
+      expiresAt: string;
+    };
+  }>('/api/me', {
+    method: 'GET',
+  });
+}
+
+export function buildGitHubSignInUrl(input: {
+  workspaceSlug: string;
+  projectSlug?: string;
+  returnTo?: string;
+}) {
+  const url = new URL('/api/auth/github/start', resolveBaseUrl());
+  url.searchParams.set('workspaceSlug', input.workspaceSlug);
+  if (input.projectSlug) {
+    url.searchParams.set('projectSlug', input.projectSlug);
+  }
+  if (input.returnTo) {
+    url.searchParams.set('returnTo', input.returnTo);
+  }
+  return url.toString();
+}
+
+export function getCloudSignOutUrl() {
+  return new URL('/api/auth/logout', resolveBaseUrl()).toString();
+}
+
+export async function signOutCloudSession() {
+  return request<{ ok: boolean }>('/api/auth/logout', {
+    method: 'POST',
   });
 }
 
@@ -366,10 +437,11 @@ export async function unsubscribeCloudSubscriber(subscriberId: string) {
 }
 
 async function request<T>(pathname: string, init: RequestInit) {
-  const response = await fetch(`${baseUrl}${pathname}`, {
+  const response = await fetch(`${resolveBaseUrl()}${pathname}`, {
     ...init,
+    credentials: 'include',
     headers: {
-      'content-type': 'application/json',
+      ...(init.body ? { 'content-type': 'application/json' } : {}),
       ...(init.headers ?? {}),
     },
   });

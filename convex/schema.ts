@@ -15,6 +15,7 @@ export default defineSchema({
   authSessions: defineTable({
     userId: v.id('users'),
     workspaceId: v.optional(v.id('workspaces')),
+    projectId: v.optional(v.id('projects')),
     tokenHash: v.string(),
     provider: v.literal('github-oauth'),
     status: v.union(
@@ -324,6 +325,7 @@ export default defineSchema({
     completedAt: v.optional(v.string()),
     summary: v.string(),
     error: v.optional(v.string()),
+    result: v.optional(v.any()),
   })
     .index('by_status', ['status'])
     .index('by_project', ['projectId'])

@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { describe, test } from 'node:test';
 
-import { verifyGitHubWebhookSignature } from './server-webhooks';
+import {
+  hasGitHubWebhookDelivery,
+  normalizeGitHubWebhookSignature,
+  verifyGitHubWebhookSignature,
+} from './server-webhooks';
 
 describe('server-webhooks', () => {
   test('verifies GitHub webhook signatures when a secret exists', () => {
@@ -25,5 +29,17 @@ describe('server-webhooks', () => {
       verifyGitHubWebhookSignature('{}', undefined, undefined),
       'skipped',
     );
+  });
+
+  test('normalizes GitHub signatures and can check delivery id presence', () => {
+    assert.equal(
+      normalizeGitHubWebhookSignature(' SHA256=ABC123 '),
+      'sha256=abc123',
+    );
+    assert.equal(
+      hasGitHubWebhookDelivery(['one', 'two', 'three'], 'two'),
+      true,
+    );
+    assert.equal(hasGitHubWebhookDelivery(['one'], 'two'), false);
   });
 });
