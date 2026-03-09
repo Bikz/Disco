@@ -4,12 +4,14 @@ import {
   createGitHubAppOnboarding,
   getReviewDecisionIdForDraft,
 } from './cloud';
+import { createCloudAuthSnapshot } from './cloud-auth';
 import { createApprovedEntriesDocument } from './cloud-state';
 import { buildHostedSurfaceModel, buildWidgetSurfaceModel } from './output';
 import type {
   AnalyticsSummary,
   ApprovedEntriesDocument,
   ChannelDeliveryRecord,
+  CloudAuthSnapshot,
   CloudJobRecord,
   CloudProject,
   CloudState,
@@ -34,6 +36,7 @@ import type {
 } from './types';
 
 export interface CloudSnapshot {
+  auth: CloudAuthSnapshot;
   feed: DiscoFeed;
   project: CloudProject;
   viewer: CloudState['viewer'];
@@ -46,11 +49,15 @@ export interface CloudSnapshot {
   widget: ReturnType<typeof buildWidgetSurfaceModel>;
 }
 
-export function createCloudSnapshot(state: CloudState): CloudSnapshot {
+export function createCloudSnapshot(
+  state: CloudState,
+  auth = createCloudAuthSnapshot('none', 'unauthenticated', 'fallback'),
+): CloudSnapshot {
   const hostedChannel = state.project.channels.find(
     (channel) => channel.kind === 'hosted-page',
   );
   return {
+    auth,
     feed: state.feed,
     project: state.project,
     viewer: state.viewer,

@@ -30,6 +30,7 @@ export type ChannelDeliveryState =
 export type CloudRole = 'viewer' | 'editor' | 'publisher' | 'admin';
 export type CloudAuthStatus = 'signed-in' | 'signed-out';
 export type CloudAuthMode = 'demo' | 'hosted';
+export type CloudAuthStrategy = 'none' | 'convex';
 export type WebhookProviderKind = 'github';
 export type WebhookDeliveryStatus =
   | 'received'
@@ -332,6 +333,13 @@ export interface DiscoAuthSession {
   mode: CloudAuthMode;
   user?: Pick<CloudUser, 'name' | 'email' | 'imageUrl' | 'authSubject'>;
   role?: CloudRole;
+}
+
+export interface CloudAuthSnapshot {
+  strategy: CloudAuthStrategy;
+  status: 'authenticated' | 'unauthenticated';
+  viewerSource: 'hosted' | 'fallback';
+  subject?: string;
 }
 
 export interface WorkspaceMembership {

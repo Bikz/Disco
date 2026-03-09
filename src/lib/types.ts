@@ -8,6 +8,7 @@ export type {
   ChannelDeliveryRecord,
   ChannelDeliveryState,
   CloudAuthMode,
+  CloudAuthSnapshot,
   CloudAuthStatus,
   CloudJobRecord,
   CloudProject,

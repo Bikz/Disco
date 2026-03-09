@@ -11,6 +11,10 @@ import {
   type CloudCapability,
 } from '../src/core/authorization';
 import { createCloudViewerContext } from '../src/core/cloud';
+import {
+  canClaimWorkspaceOwnership,
+  createCloudAuthSnapshot,
+} from '../src/core/cloud-auth';
 import type { CloudSnapshot } from '../src/core/cloud-store';
 import {
   addDraftChangeRequest,
@@ -51,8 +55,11 @@ import type {
 
 const query = queryGeneric;
 const mutation = mutationGeneric;
-type CloudReadCtx = Pick<GenericQueryCtx<AnyDataModel>, 'db'>;
-type CloudWriteCtx = Pick<GenericMutationCtx<AnyDataModel>, 'db'>;
+type CloudReadCtx = Pick<GenericQueryCtx<AnyDataModel>, 'db' | 'auth'>;
+type CloudWriteCtx = Pick<GenericMutationCtx<AnyDataModel>, 'db' | 'auth'>;
+type HostedIdentity = NonNullable<
+  Awaited<ReturnType<GenericQueryCtx<AnyDataModel>['auth']['getUserIdentity']>>
+>;
 const scopeArgs = {
   workspaceSlug: v.optional(v.string()),
   projectSlug: v.optional(v.string()),
@@ -212,6 +219,34 @@ export const updateViewerSession = mutation({
         role: args.role,
       }),
     ),
+});
+
+export const syncHostedIdentity = mutation({
+  args: scopeArgs,
+  handler: async (
+    ctx: GenericMutationCtx<AnyDataModel>,
+    args: { workspaceSlug?: string; projectSlug?: string },
+  ) => {
+    const identity = await requireHostedIdentity(ctx);
+    const document = await requireSnapshotDocument(ctx, args);
+    const nextState = await ensureEntitiesFromState(
+      ctx,
+      applyHostedIdentity(document.state as CloudState, identity),
+    );
+
+    await ctx.db.patch(document._id, {
+      key: createSnapshotKey(
+        nextState.project.workspace.slug,
+        nextState.project.slug,
+      ),
+      workspaceSlug: nextState.project.workspace.slug,
+      projectSlug: nextState.project.slug,
+      state: nextState,
+      updatedAt: new Date().toISOString(),
+    });
+
+    return await createScopedSnapshot(ctx, nextState);
+  },
 });
 
 export const generateDraft = mutation({
@@ -943,11 +978,24 @@ function replaceStateFromSnapshot(
 }
 
 async function createScopedSnapshot(ctx: CloudReadCtx, state: CloudState) {
-  const viewer = await hydrateViewerContext(ctx, state);
-  return createCloudSnapshot({
-    ...state,
-    viewer,
-  });
+  const identity = await getHostedIdentity(ctx);
+  const hostedViewer = identity
+    ? await resolveHostedViewerContext(ctx, state, identity)
+    : null;
+  const viewer = hostedViewer ?? (await hydrateViewerContext(ctx, state));
+
+  return createCloudSnapshot(
+    {
+      ...state,
+      viewer,
+    },
+    createCloudAuthSnapshot(
+      identity ? 'convex' : 'none',
+      identity ? 'authenticated' : 'unauthenticated',
+      hostedViewer ? 'hosted' : 'fallback',
+      identity?.tokenIdentifier,
+    ),
+  );
 }
 
 async function hydrateViewerContext(
@@ -986,19 +1034,174 @@ async function hydrateViewerContext(
   };
 }
 
+async function getHostedIdentity(ctx: CloudReadCtx) {
+  return (await ctx.auth.getUserIdentity()) ?? null;
+}
+
+async function requireHostedIdentity(ctx: CloudWriteCtx) {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) {
+    throw new Error('Hosted authentication is required for this action.');
+  }
+  return identity;
+}
+
+async function resolveHostedViewerContext(
+  ctx: CloudReadCtx,
+  state: CloudState,
+  identity: HostedIdentity,
+): Promise<CloudViewerContext | null> {
+  const workspaces = await ctx.db.query('workspaces').collect();
+  const workspaceRecord =
+    workspaces.find((record) => record.slug === state.project.workspace.slug) ??
+    null;
+
+  if (!workspaceRecord) {
+    return null;
+  }
+
+  const users = await ctx.db.query('users').collect();
+  const userRecord =
+    users.find(
+      (record) =>
+        record.authSubject === identity.tokenIdentifier ||
+        record.email.toLowerCase() === normalizeEmail(identity.email),
+    ) ?? null;
+
+  if (!userRecord) {
+    return null;
+  }
+
+  const memberships = await ctx.db.query('workspaceMembers').collect();
+  const membershipRecord =
+    memberships.find(
+      (record) =>
+        String(record.workspaceId) === String(workspaceRecord._id) &&
+        String(record.userId) === String(userRecord._id),
+    ) ?? null;
+
+  if (!membershipRecord) {
+    return null;
+  }
+
+  const projects = await ctx.db.query('projects').collect();
+  const availableProjects = projects
+    .filter(
+      (record) => String(record.workspaceId) === String(workspaceRecord._id),
+    )
+    .map((record) => ({
+      id: String(record._id),
+      workspaceId: String(workspaceRecord._id),
+      name: record.name,
+      slug: record.slug,
+    }));
+  const currentProject =
+    availableProjects.find((project) => project.slug === state.project.slug) ??
+    availableProjects[0];
+
+  if (!currentProject) {
+    return null;
+  }
+
+  return {
+    user: {
+      id: String(userRecord._id),
+      name: userRecord.name,
+      email: userRecord.email,
+      imageUrl: userRecord.imageUrl,
+      authSubject: userRecord.authSubject,
+      createdAt: userRecord.createdAt,
+      lastSeenAt: userRecord.lastSeenAt,
+    },
+    workspace: {
+      id: String(workspaceRecord._id),
+      name: workspaceRecord.name,
+      slug: workspaceRecord.slug,
+      plan: workspaceRecord.plan,
+    },
+    membership: {
+      id: String(membershipRecord._id),
+      workspaceId: String(workspaceRecord._id),
+      userId: String(userRecord._id),
+      role: membershipRecord.role,
+      status: membershipRecord.status,
+      joinedAt: membershipRecord.joinedAt,
+    },
+    availableProjects,
+    currentProjectId: currentProject.id,
+  };
+}
+
+function applyHostedIdentity(
+  state: CloudState,
+  identity: HostedIdentity,
+): CloudState {
+  const nextAuthSubject = identity.tokenIdentifier;
+  const nextEmail =
+    normalizeEmail(identity.email) ?? state.viewer.user.email.toLowerCase();
+  const nextName =
+    firstNonEmpty(
+      identity.name,
+      [identity.givenName, identity.familyName].filter(Boolean).join(' '),
+      nextEmail.split('@')[0],
+      state.viewer.user.name,
+    ) ?? state.viewer.user.name;
+  const nextImageUrl = firstNonEmpty(
+    identity.pictureUrl,
+    state.viewer.user.imageUrl,
+  );
+
+  return {
+    ...state,
+    viewer: {
+      ...state.viewer,
+      user: {
+        ...state.viewer.user,
+        name: nextName,
+        email: nextEmail,
+        imageUrl: nextImageUrl,
+        authSubject: nextAuthSubject,
+      },
+      membership: {
+        ...state.viewer.membership,
+        role: state.viewer.membership.role ?? 'admin',
+        status: 'active',
+      },
+    },
+  };
+}
+
+function normalizeEmail(email?: string | null) {
+  return typeof email === 'string' && email.trim().length > 0
+    ? email.trim().toLowerCase()
+    : undefined;
+}
+
+function firstNonEmpty(...values: Array<string | undefined>) {
+  return values.find(
+    (value) => typeof value === 'string' && value.trim().length > 0,
+  );
+}
+
 async function ensureEntitiesFromState(
   ctx: CloudWriteCtx,
   state: CloudState,
 ): Promise<CloudState> {
   const now = new Date().toISOString();
   const users = await ctx.db.query('users').collect();
+  const normalizedViewerEmail = state.viewer.user.email.trim().toLowerCase();
   let userRecord =
-    users.find((record) => record.email === state.viewer.user.email) ?? null;
+    users.find(
+      (record) =>
+        (state.viewer.user.authSubject &&
+          record.authSubject === state.viewer.user.authSubject) ||
+        record.email.toLowerCase() === normalizedViewerEmail,
+    ) ?? null;
 
   if (!userRecord) {
     const userId = await ctx.db.insert('users', {
       authSubject: state.viewer.user.authSubject,
-      email: state.viewer.user.email,
+      email: normalizedViewerEmail,
       name: state.viewer.user.name,
       imageUrl: state.viewer.user.imageUrl,
       createdAt: state.viewer.user.createdAt,
@@ -1016,10 +1219,20 @@ async function ensureEntitiesFromState(
     };
   } else {
     await ctx.db.patch(userRecord._id, {
+      authSubject: state.viewer.user.authSubject ?? userRecord.authSubject,
+      email: normalizedViewerEmail,
       name: state.viewer.user.name,
       imageUrl: state.viewer.user.imageUrl,
       lastSeenAt: now,
     });
+    userRecord = {
+      ...userRecord,
+      authSubject: state.viewer.user.authSubject ?? userRecord.authSubject,
+      email: normalizedViewerEmail,
+      name: state.viewer.user.name,
+      imageUrl: state.viewer.user.imageUrl,
+      lastSeenAt: now,
+    };
   }
 
   const workspaces = await ctx.db.query('workspaces').collect();
@@ -1044,11 +1257,30 @@ async function ensureEntitiesFromState(
       createdAt: now,
     };
   } else {
+    const ownerUserRecord = workspaceRecord.ownerUserId
+      ? (users.find(
+          (record) =>
+            String(record._id) === String(workspaceRecord?.ownerUserId),
+        ) ?? null)
+      : null;
+    const shouldClaimOwnership =
+      !workspaceRecord.ownerUserId ||
+      canClaimWorkspaceOwnership(ownerUserRecord?.authSubject);
     await ctx.db.patch(workspaceRecord._id, {
       name: state.project.workspace.name,
       plan: state.project.workspace.plan,
-      ownerUserId: workspaceRecord.ownerUserId ?? userRecord._id,
+      ownerUserId: shouldClaimOwnership
+        ? userRecord._id
+        : workspaceRecord.ownerUserId,
     });
+    workspaceRecord = {
+      ...workspaceRecord,
+      name: state.project.workspace.name,
+      plan: state.project.workspace.plan,
+      ownerUserId: shouldClaimOwnership
+        ? userRecord._id
+        : workspaceRecord.ownerUserId,
+    };
   }
 
   await ctx.db.patch(userRecord._id, {

@@ -21,6 +21,7 @@ export default function App() {
     apiStatus,
     addChangeRequest,
     analytics,
+    auth: cloudAuth,
     approveLatestDraft,
     assignDraftReviewers,
     backfillProjectHistory,
@@ -69,6 +70,7 @@ export default function App() {
   const widgetModel = buildWidgetSurfaceModel(feed);
   const writebackMode = readWritebackMode(writeback);
   const auth = useDiscoAuth({
+    auth: cloudAuth,
     runtime,
     viewer,
     updateViewerSession,

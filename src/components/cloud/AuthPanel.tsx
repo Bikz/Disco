@@ -41,13 +41,15 @@ export function AuthPanel(props: AuthPanelProps) {
   ]);
 
   if (props.session.status === 'signed-in') {
+    const isHostedSession = props.session.mode === 'hosted';
     return (
       <section className="auth-card auth-card--active" aria-live="polite">
         <div>
           <span className="auth-card__eyebrow">Session</span>
           <strong>{props.session.user?.name}</strong>
           <p>
-            Signed in through demo access for{' '}
+            Signed in through{' '}
+            {isHostedSession ? 'hosted authentication' : 'demo access'} for{' '}
             <strong>{props.runtimeLabel}</strong>. Review and publish events
             will use this identity.
           </p>
@@ -56,16 +58,60 @@ export function AuthPanel(props: AuthPanelProps) {
           <span className="auth-card__meta">
             {props.session.user?.email} · {props.session.role}
           </span>
-          <button
-            className="button button--secondary"
-            onClick={props.onSignOut}
-            type="button"
-          >
-            Sign out
-          </button>
+          {isHostedSession ? (
+            <span className="auth-card__meta">Managed by Convex auth</span>
+          ) : (
+            <button
+              className="button button--secondary"
+              onClick={props.onSignOut}
+              type="button"
+            >
+              Sign out
+            </button>
+          )}
         </div>
         {props.error ? <p className="auth-card__error">{props.error}</p> : null}
       </section>
+    );
+  }
+
+  if (props.session.mode === 'hosted') {
+    return (
+      <main className="shell shell--auth">
+        <div className="background-orbit background-orbit--left" />
+        <div className="background-orbit background-orbit--right" />
+        <section className="hero auth-hero">
+          <span className="hero__eyebrow">Disco Cloud</span>
+          <div className="hero__grid">
+            <div>
+              <p className="hero__kicker">Hosted authentication detected.</p>
+              <h1>Finalizing your Disco workspace access.</h1>
+              <p className="hero__body">
+                Convex auth is connected for this runtime. Disco is checking
+                your workspace membership and syncing your hosted identity
+                before the dashboard loads.
+              </p>
+            </div>
+
+            <section className="auth-card" aria-live="polite">
+              <span className="auth-card__eyebrow">Hosted access</span>
+              <p className="auth-card__hint">
+                Runtime: <strong>{props.runtimeLabel}</strong>
+              </p>
+              <p className="auth-card__hint">
+                {props.syncing
+                  ? 'Syncing your hosted identity now.'
+                  : 'Waiting for hosted workspace access to finish hydrating.'}
+              </p>
+              {props.error ? (
+                <p className="auth-card__error" role="alert">
+                  {props.error}
+                </p>
+              ) : null}
+            </section>
+          </div>
+        </section>
+      </main>
     );
   }
 

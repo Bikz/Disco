@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { assertCanPerform } from '../core/authorization';
 import { createCloudViewerContext } from '../core/cloud';
+import { createCloudAuthSnapshot } from '../core/cloud-auth';
 import {
   approveCloudDraft,
   backfillCloudProject,
@@ -200,6 +201,10 @@ const convexFns = {
     },
     CloudSnapshot
   >,
+  syncHostedIdentity: 'cloud:syncHostedIdentity' as unknown as CloudMutationRef<
+    { workspaceSlug?: string; projectSlug?: string },
+    CloudSnapshot
+  >,
   startGitHubInstall: 'cloud:startGitHubInstall' as unknown as CloudMutationRef<
     { workspaceSlug?: string; projectSlug?: string },
     CloudSnapshot
@@ -300,6 +305,7 @@ export function useConvexCloudProject() {
   const [mutating, setMutating] = useState(false);
   const [selection, setSelection] = useState(() => readStoredScope());
   const bootstrappingRef = useRef(false);
+  const hostedIdentitySyncRef = useRef<string | undefined>(undefined);
   const snapshot = useQuery(convexFns.snapshot, selection);
   const seedSnapshot = useMemo(() => createSeedSnapshot(), []);
 
@@ -321,6 +327,7 @@ export function useConvexCloudProject() {
   const updateRepositoryMutation = useMutation(convexFns.updateRepository);
   const updateDeployMutation = useMutation(convexFns.updateDeploy);
   const updateGitHubAppMutation = useMutation(convexFns.updateGitHubApp);
+  const syncHostedIdentityMutation = useMutation(convexFns.syncHostedIdentity);
   const startGitHubInstallMutation = useMutation(convexFns.startGitHubInstall);
   const completeGitHubInstallMutation = useMutation(
     convexFns.completeGitHubInstall,
@@ -341,6 +348,12 @@ export function useConvexCloudProject() {
     convexFns.ingestGitHubWebhook,
   );
   const runJobsMutation = useMutation(convexFns.runJobs);
+  const applyFallbackStatus = useEffectEvent(() => {
+    startTransition(() => {
+      setApiStatus('fallback');
+    });
+  });
+
   useEffect(() => {
     if (
       snapshot === undefined ||
@@ -373,11 +386,43 @@ export function useConvexCloudProject() {
     })();
   }, [bootstrap, seedSnapshot, snapshot]);
 
-  const applyFallbackStatus = useEffectEvent(() => {
-    startTransition(() => {
-      setApiStatus('fallback');
-    });
-  });
+  useEffect(() => {
+    if (
+      snapshot === undefined ||
+      snapshot === null ||
+      snapshot.auth.strategy !== 'convex' ||
+      snapshot.auth.status !== 'authenticated' ||
+      snapshot.auth.viewerSource !== 'fallback' ||
+      !snapshot.auth.subject
+    ) {
+      if (
+        snapshot?.auth.subject &&
+        hostedIdentitySyncRef.current === snapshot.auth.subject
+      ) {
+        hostedIdentitySyncRef.current = undefined;
+      }
+      return;
+    }
+
+    if (hostedIdentitySyncRef.current === snapshot.auth.subject) {
+      return;
+    }
+
+    hostedIdentitySyncRef.current = snapshot.auth.subject;
+
+    void (async () => {
+      try {
+        await syncHostedIdentityMutation({
+          workspaceSlug: snapshot.viewer.workspace.slug,
+          projectSlug: snapshot.project.slug,
+        });
+        setApiStatus('connected');
+      } catch {
+        hostedIdentitySyncRef.current = undefined;
+        applyFallbackStatus();
+      }
+    })();
+  }, [snapshot, syncHostedIdentityMutation]);
 
   const currentSnapshot = snapshot ?? seedSnapshot;
   const scope = {
@@ -408,6 +453,7 @@ export function useConvexCloudProject() {
     apiStatus:
       snapshot === undefined && apiStatus === 'loading' ? 'loading' : apiStatus,
     analytics: currentSnapshot.analytics,
+    auth: currentSnapshot.auth,
     jobs: currentSnapshot.jobs,
     feed: currentSnapshot.feed,
     latestDraft: currentSnapshot.project.drafts[0],
@@ -798,6 +844,7 @@ export function useConvexCloudProject() {
 
 function createSeedSnapshot(): CloudSnapshot {
   return {
+    auth: createCloudAuthSnapshot('none', 'unauthenticated', 'fallback'),
     feed: discoFeed,
     project: discoCloudProject,
     viewer: createCloudViewerContext(discoCloudProject) as CloudViewerContext,

@@ -22,11 +22,12 @@
 - Disco now persists the last successful GitHub sync head and uses it to recover manual or delayed syncs when no fresh webhook compare range is available.
 - Disco can now run an explicit deeper GitHub history backfill from the control plane, using paginated commit ingestion to recover older changelog coverage after install.
 - Disco now supports GitHub PR-mode writeback, and hosted branch updates fail safely instead of force-updating a remote ref when the managed branch changes.
+- Convex snapshots now carry auth metadata, and hosted authenticated users can hydrate and claim demo-owned workspace membership.
 
 ## Partial
 
-- User identity now has a real session shell and backend viewer sync, but it is still demo-session auth rather than a server-verified hosted provider.
-- Hosted project selection is now first-class, and role-aware authorization is in place, but identity is still seeded rather than authenticated.
+- User identity now has a real session shell, backend viewer sync, Convex auth metadata, and hosted workspace hydration, but it is still missing a true provider-backed sign-in UX.
+- Hosted project selection is now first-class, role-aware authorization is in place, and workspace hydration can now bind hosted identities, but unauthenticated hosted access still falls back to demo mode.
 - Channel setup can now capture destinations, but secret-backed delivery credentials and auth-bound ownership are still missing.
 - GitHub onboarding is now durable through callback, repository discovery, installation-token-backed server auth, webhook state hydration, missed-event recovery, explicit deeper history backfill, and PR-mode writeback, but hosted multi-user auth is still missing.
 - GitHub webhook ingress is now product-aware and compare-range aware, but durable hosted auth and workspace membership are still incomplete.
@@ -36,16 +37,17 @@
 ## Missing
 
 - GitHub sign-in
+- provider-backed hosted sign-in and sign-out UX
 - billing, entitlement gating, and ops hardening
 
 ## Remaining Risks
 
 - Continuing to build on singleton state would create migration pain later.
-- Demo-session auth improves attribution now, but still needs to be replaced with a real hosted auth provider.
-- GitHub publish is now substantially safer, but Disco Cloud still needs server-verified auth and durable workspace membership before teams can trust multi-user access.
+- Demo-session auth is now clearly separated from hosted auth hydration, but Disco still needs a real provider-backed sign-in path before hosted access is fully trustworthy.
+- GitHub publish is now substantially safer, and durable hosted workspace hydration exists, but Disco Cloud still needs provider-backed sign-in and stricter hosted gating before teams can trust multi-user access.
 - Self-serve onboarding is much closer, and hosted automation can now recover from missed events and older history gaps, but authenticated team operation still limits reliability.
 - Repo connection after install is now largely automatic for discovered repos, installation-scoped auth is in place, webhook state hydration works, compare-range sync is live, missed-event recovery exists, explicit backfill is available, and PR-mode writeback works, but authenticated Cloud access is still missing.
 
 ## Current Recommendation
 
-Move into hosted auth and workspace membership next. Disco now has a session shell, attributable review and publish actions, onboarding, automation, ingestion, hosted-safe commit-mode writeback, callback-safe install state, post-install repository discovery, installation-scoped server auth, webhook-aware onboarding, compare-range sync, missed-event recovery, explicit backfill, and PR-mode writeback; the biggest remaining ship blocker is server-verified multi-user Cloud access.
+Continue the hosted auth epic with provider-backed sign-in and stricter hosted access gating next. Disco now has a session shell, attributable review and publish actions, onboarding, automation, ingestion, hosted-safe commit-mode writeback, callback-safe install state, post-install repository discovery, installation-scoped server auth, webhook-aware onboarding, compare-range sync, missed-event recovery, explicit backfill, PR-mode writeback, and Convex auth-backed workspace hydration; the biggest remaining ship blocker is a true production hosted auth experience.

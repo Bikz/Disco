@@ -13,6 +13,7 @@ Disco has moved beyond a prototype engine and now has:
 The product is not ship-ready yet because the core hosted journeys are still missing:
 
 - real hosted auth provider and server-verified sessions
+- durable hosted workspace membership and auth-backed session hydration
 - real multi-project/workspace scoping
 - GitHub App webhook-backed automation and installation-scoped sync
 - hosted auth-backed reviewer attribution
@@ -53,6 +54,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - missed-event recovery via stored GitHub sync head cursor
 - explicit GitHub history backfill with paginated commit ingestion
 - GitHub PR-mode writeback with fast-forward-safe branch updates
+- Convex auth snapshots and hosted identity hydration
 
 ### Missing or not production-ready
 
@@ -75,6 +77,8 @@ Reason:
   now install Disco, sync from GitHub, recover history, and publish via commit
   or PR mode, but identity is still demo-session based instead of being a
   server-verified hosted auth model with durable workspace membership.
+- The hosted auth foundation now exists, but Disco still needs a real
+  provider-backed sign-in flow and stricter unauthenticated hosted gating.
 
 ## Active Epic
 
@@ -138,6 +142,7 @@ Replace demo-session identity with server-verified hosted auth and durable works
 - [x] Missed-event recovery via GitHub sync cursor
 - [x] Deeper backfill ingestion depth
 - [x] PR-mode GitHub writeback and conflict handling
+- [x] Convex auth snapshots and hosted identity hydration
 
 ## Next Phase
 
@@ -167,5 +172,9 @@ Add server-verified hosted auth and workspace membership so Disco Cloud can move
 - [x] GitHub installation tokens are used for hosted sync and writeback
 - [x] commit-mode and PR-mode GitHub writeback now both work for approved publishes
 - [x] hosted branch updates now fail safely instead of force-updating remote refs
+- [x] Convex snapshots now carry auth metadata and can hydrate hosted identity
+- [x] demo-owned workspaces can now be claimed by a hosted authenticated user
 - [ ] server-verified hosted auth provider
-- [ ] durable workspace membership and authenticated session hydration
+- [x] durable workspace membership and authenticated session hydration
+- [ ] provider-backed hosted sign-in and sign-out UX
+- [ ] stricter hosted access gating for unauthenticated Convex sessions

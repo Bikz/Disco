@@ -2,6 +2,7 @@ import { startTransition, useEffect, useEffectEvent, useState } from 'react';
 
 import { assertCanPerform } from '../core/authorization';
 import { createCloudViewerContext } from '../core/cloud';
+import { createCloudAuthSnapshot } from '../core/cloud-auth';
 import {
   addCloudChangeRequest,
   approveCloudDraft,
@@ -74,7 +75,11 @@ export function useLocalCloudProject() {
   const [webhookDeliveries, setWebhookDeliveries] = useState<
     CloudSnapshot['webhookDeliveries']
   >([]);
+  const [auth, setAuth] = useState<CloudSnapshot['auth']>(
+    createCloudAuthSnapshot('none', 'unauthenticated', 'fallback'),
+  );
   const applySnapshot = useEffectEvent((snapshot: CloudSnapshot) => {
+    setAuth(snapshot.auth);
     setFeed(snapshot.feed);
     setProject(snapshot.project);
     setViewer(snapshot.viewer);
@@ -112,6 +117,7 @@ export function useLocalCloudProject() {
   return {
     apiStatus,
     analytics,
+    auth,
     jobs,
     feed,
     latestDraft: project.drafts[0],

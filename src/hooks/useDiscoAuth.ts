@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { buildDiscoAuthSession } from '../core/cloud-auth';
 import type { DiscoCloudRuntime } from '../core/convex-runtime';
 import type {
+  CloudAuthSnapshot,
   CloudRole,
   CloudViewerContext,
   CloudViewerSessionUpdate,
@@ -10,21 +12,29 @@ import type {
 const AUTH_STORAGE_KEY = 'disco-cloud-auth-session';
 
 interface UseDiscoAuthOptions {
+  auth: CloudAuthSnapshot;
   runtime: DiscoCloudRuntime;
   viewer: CloudViewerContext;
   updateViewerSession: (payload: CloudViewerSessionUpdate) => Promise<void>;
 }
 
 export function useDiscoAuth(options: UseDiscoAuthOptions) {
-  const [session, setSession] = useState<DiscoAuthSession>(() =>
+  const [demoSession, setDemoSession] = useState<DiscoAuthSession>(() =>
     readStoredSession(),
   );
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string>();
   const viewer = options.viewer;
   const updateViewerSession = options.updateViewerSession;
+  const session = useMemo(
+    () => buildDiscoAuthSession(viewer, options.auth, demoSession),
+    [demoSession, options.auth, viewer],
+  );
 
-  const requiresSignIn = session.status !== 'signed-in';
+  const requiresSignIn =
+    session.mode === 'hosted'
+      ? session.status !== 'signed-in'
+      : session.status !== 'signed-in';
   const runtimeLabel = useMemo(
     () =>
       options.runtime.mode === 'convex-ready'
@@ -34,8 +44,8 @@ export function useDiscoAuth(options: UseDiscoAuthOptions) {
   );
 
   useEffect(() => {
-    writeStoredSession(session);
-  }, [session]);
+    writeStoredSession(demoSession);
+  }, [demoSession]);
 
   useEffect(() => {
     if (session.status !== 'signed-in') {
@@ -99,7 +109,7 @@ export function useDiscoAuth(options: UseDiscoAuthOptions) {
       return;
     }
 
-    setSession({
+    setDemoSession({
       status: 'signed-in',
       mode: 'demo',
       role: input.role,
@@ -114,7 +124,12 @@ export function useDiscoAuth(options: UseDiscoAuthOptions) {
   }
 
   function signOut() {
-    setSession({
+    if (session.mode === 'hosted') {
+      setError('Hosted sign-out is managed by your identity provider.');
+      return;
+    }
+
+    setDemoSession({
       status: 'signed-out',
       mode: 'demo',
     });
