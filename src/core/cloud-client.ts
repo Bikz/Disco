@@ -238,6 +238,12 @@ export async function updateCloudHostedPageSettings(
   });
 }
 
+export async function verifyCloudHostedDomain() {
+  return request<CloudSnapshot>('/api/projects/hosted-page/verify', {
+    method: 'POST',
+  });
+}
+
 export async function subscribeToCloudProject(email: string) {
   return request<CloudSnapshot>('/api/subscribers', {
     method: 'POST',

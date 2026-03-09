@@ -374,6 +374,25 @@ describe('cloud-store', () => {
     );
   });
 
+  test('preserves hosted domain wiring when only the verification state changes', () => {
+    const { state } = createTestState();
+    const configured = updateHostedPageSettings(state, {
+      customDomain: 'release.acme.test',
+      subdomain: 'acme-launches',
+    });
+    const verified = updateHostedPageSettings(configured, {
+      domainStatus: 'verified',
+    });
+    const hostedChannel = verified.project.channels.find(
+      (channel) => channel.kind === 'hosted-page',
+    );
+
+    assert.equal(hostedChannel?.customDomain, 'release.acme.test');
+    assert.equal(hostedChannel?.subdomain, 'acme-launches');
+    assert.equal(hostedChannel?.domainStatus, 'verified');
+    assert.equal(hostedChannel?.publishedUrl, 'https://release.acme.test');
+  });
+
   test('stores subscribers and reflects counts on hosted and email surfaces', () => {
     const { state } = createTestState();
 

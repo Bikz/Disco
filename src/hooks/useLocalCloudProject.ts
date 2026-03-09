@@ -154,6 +154,7 @@ export function useLocalCloudProject() {
     discoverGitHubRepositories,
     updateGitHubAppSettings,
     updateHostedSettings,
+    verifyHostedDomain,
     updateProjectIdentity,
     startGitHubAppInstall,
     updateRepositorySettings,
@@ -228,6 +229,18 @@ export function useLocalCloudProject() {
   async function updateHostedSettings(payload: HostedPageSettingsUpdate) {
     assertCanPerform(viewer.membership.role, 'project.settings');
     await mutate(() => updateCloudHostedPageSettings(payload));
+  }
+
+  async function verifyHostedDomain() {
+    assertCanPerform(viewer.membership.role, 'project.settings');
+    const hostedChannel = project.channels.find(
+      (channel) => channel.kind === 'hosted-page',
+    );
+    await mutate(() =>
+      updateCloudHostedPageSettings({
+        domainStatus: hostedChannel?.customDomain ? 'verified' : undefined,
+      }),
+    );
   }
 
   async function updateViewerSession(payload: CloudViewerSessionUpdate) {

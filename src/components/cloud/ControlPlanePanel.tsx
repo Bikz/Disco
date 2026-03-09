@@ -72,6 +72,7 @@ export function ControlPlanePanel(props: {
     name?: string;
     slug?: string;
   }) => Promise<void>;
+  onVerifyHostedDomain: () => Promise<void>;
   viewer: CloudViewerContext;
 }) {
   const [projectName, setProjectName] = useState(props.project.name);
@@ -127,6 +128,9 @@ export function ControlPlanePanel(props: {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>(
     'idle',
   );
+  const [verifyState, setVerifyState] = useState<
+    'idle' | 'verifying' | 'verified'
+  >('idle');
   const [draftTitle, setDraftTitle] = useState(props.latestDraft?.title ?? '');
   const [draftEntries, setDraftEntries] = useState(() =>
     normalizeDraftEntries(props.latestDraft),
@@ -194,6 +198,7 @@ export function ControlPlanePanel(props: {
     setSurfaceTone(props.hostedModel.theme.surfaceTone);
     setDensity(props.hostedModel.theme.density);
     setSaveState('idle');
+    setVerifyState('idle');
   }, [props.hostedModel]);
 
   useEffect(() => {
@@ -216,6 +221,9 @@ export function ControlPlanePanel(props: {
   const hostedPublishMeta = resolveHostedPublishMeta(
     props.hostedChannel,
     primaryDomain,
+  );
+  const domainVerificationMeta = resolveDomainVerificationMeta(
+    props.hostedModel,
   );
   const reviewerAssignments = resolveReviewerAssignments(
     props.latestDraft,
@@ -358,6 +366,9 @@ export function ControlPlanePanel(props: {
             }
             value={secondaryDomain}
           />
+          {domainVerificationMeta ? (
+            <DomainChip label="Domain status" value={domainVerificationMeta} />
+          ) : null}
         </div>
       </div>
       <form
@@ -575,10 +586,27 @@ export function ControlPlanePanel(props: {
               ? 'Saving hosted settings...'
               : 'Save hosted settings'}
           </button>
+          <button
+            className="control-bar__button control-bar__button--ghost"
+            disabled={
+              props.mutating ||
+              verifyState === 'verifying' ||
+              !permissions.canManageHostedSettings ||
+              !customDomain.trim()
+            }
+            onClick={() => void runHostedDomainVerification()}
+            type="button"
+          >
+            {verifyState === 'verifying'
+              ? 'Checking DNS...'
+              : 'Verify custom domain'}
+          </button>
           <span className="settings-form__status">
-            {saveState === 'saved'
-              ? 'Saved to Disco project settings'
-              : 'Writes to Disco project settings and local cloud state'}
+            {verifyState === 'verified'
+              ? 'Domain status refreshed from live DNS'
+              : saveState === 'saved'
+                ? 'Saved to Disco project settings'
+                : 'Writes to Disco project settings and local cloud state'}
           </span>
         </div>
       </form>
@@ -675,6 +703,12 @@ export function ControlPlanePanel(props: {
           }
         />
         <SignalRow title="Hosted publish" detail={hostedPublishMeta} />
+        {domainVerificationMeta ? (
+          <SignalRow
+            title="Domain verification"
+            detail={domainVerificationMeta}
+          />
+        ) : null}
         {followMeta ? (
           <SignalRow title="Hosted audience" detail={followMeta} />
         ) : null}
@@ -1181,6 +1215,25 @@ export function ControlPlanePanel(props: {
     }
   }
 
+  async function runHostedDomainVerification() {
+    if (!customDomain.trim()) {
+      return;
+    }
+
+    setVerifyState('verifying');
+
+    try {
+      await props.onVerifyHostedDomain();
+      setVerifyState('verified');
+    } finally {
+      setTimeout(() => {
+        setVerifyState((current) =>
+          current === 'verified' ? 'idle' : current,
+        );
+      }, 1500);
+    }
+  }
+
   function updateFeaturedLink(
     index: number,
     key: 'label' | 'url',
@@ -1369,6 +1422,27 @@ function resolveHostedFollowMeta(hostedModel: HostedSurfaceModel) {
       : `${formatCompactNumber(subscriberCount)} subscribers`;
 
   return [count, status].filter(Boolean).join(' • ');
+}
+
+function resolveDomainVerificationMeta(hostedModel: HostedSurfaceModel) {
+  if (!hostedModel.publishing.customDomain) {
+    return undefined;
+  }
+
+  const status = hostedModel.publishing.domainStatus;
+  if (!status) {
+    return 'Pending verification';
+  }
+
+  if (status === 'verified') {
+    return 'Verified and ready for traffic';
+  }
+
+  if (status === 'pending-verification') {
+    return 'Pending verification';
+  }
+
+  return 'Needs attention';
 }
 
 function readBoolean(

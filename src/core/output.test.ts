@@ -91,6 +91,7 @@ describe('output', () => {
       destinationLabel: 'Customer changelog',
       publishedUrl: 'https://updates.acme.test',
       lastPublishedAt: '2026-03-08T12:31:00.000Z',
+      domainStatus: 'verified',
       subscriberCount: 42,
       heroOverrides: {
         title: 'What shipped in Acme',
@@ -116,6 +117,7 @@ describe('output', () => {
     assert.equal(surface.publishing.status, 'published');
     assert.equal(surface.publishing.destinationLabel, 'Customer changelog');
     assert.equal(surface.publishing.customDomain, 'updates.acme.test');
+    assert.equal(surface.publishing.domainStatus, 'verified');
     assert.equal(surface.publishing.subdomain, 'acme-updates');
     assert.equal(surface.theme.accentTone, 'rose');
     assert.equal(surface.theme.surfaceTone, 'ink');

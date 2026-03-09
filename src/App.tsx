@@ -63,6 +63,7 @@ export default function App() {
     updateRepositorySettings,
     updateViewerSession,
     updateWorkspaceMemberRole,
+    verifyHostedDomain,
     runAutomationJobs,
     webhookDeliveries,
     writeback,
@@ -258,6 +259,7 @@ export default function App() {
             onUpdateDraft={updateDraft}
             onUpdateHostedSettings={updateHostedSettings}
             onUpdateProjectIdentity={updateProjectIdentity}
+            onVerifyHostedDomain={verifyHostedDomain}
             project={project}
             viewer={activeViewer}
             writeback={writeback}

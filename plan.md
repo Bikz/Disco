@@ -171,6 +171,10 @@ durable hosted artifact metadata instead of dashboard-era assumptions.
 - [x] workspace entitlement model for starter, growth, and enterprise
 - [x] server-side gating for webhook automation, backfill, widget access, advanced channel publish, and enterprise custom domains
 - [x] hosted page settings save path in the Bun API with Git-backed GitHub writeback
+- [x] artifact-first public route gating for hosted page, feed JSON, and widget JSON
+- [x] host-based public route resolution primitives for custom-domain-ready hosted pages
+- [x] Sentry and OTEL-backed observability hooks for the Bun API and worker
+- [x] custom-domain verification status and DNS check action in the hosted control plane
 
 ## Next Phase
 
@@ -201,6 +205,7 @@ Make Disco's monetization and public delivery surfaces production-ready.
 - [x] hosted publish now syncs public artifact metadata into Convex
 - [x] widget loader now supports scoped workspace/project public routes
 - [x] workspace plan gating and entitlements
-- [ ] artifact-first public serving and host resolution
-- [ ] custom-domain-ready dashboard status and verification flow
-- [ ] observability and alerts for hosted publish/webhook failures
+- [x] artifact-first public serving and host resolution
+- [x] custom-domain-ready dashboard status and verification flow
+- [x] Sentry and OTEL hooks for hosted publish, webhook ingress, and worker execution
+- [ ] alert routing and hosted failure runbooks

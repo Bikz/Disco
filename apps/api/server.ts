@@ -57,6 +57,7 @@ import {
   createServerConvexClient,
 } from '../../src/server/convex';
 import { readDiscoServerEnv } from '../../src/server/env';
+import { verifyHostedDomain } from '../../src/server/hosting/domains';
 import {
   badRequest,
   html,
@@ -738,6 +739,55 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
       snapshot: nextSnapshot,
     });
     await syncPublicArtifacts(nextSnapshot);
+    return json(nextSnapshot);
+  }
+
+  if (
+    request.method === 'POST' &&
+    url.pathname === '/api/projects/hosted-page/verify'
+  ) {
+    const session = await requireSession(request);
+    const snapshot = await getScopedSnapshotOrThrow(session);
+    const hostedChannel = snapshot.project.channels.find(
+      (channel) => channel.kind === 'hosted-page',
+    );
+    const customDomain = hostedChannel?.customDomain?.trim();
+    if (!customDomain) {
+      throw new RouteError(
+        400,
+        'Add a custom domain before verifying hosted DNS.',
+      );
+    }
+
+    const expectedTargetHost =
+      env.hostedDomainTarget ?? new URL(env.baseUrl).hostname;
+    const verification = await verifyHostedDomain(
+      customDomain,
+      expectedTargetHost,
+    );
+    const nextState = updateHostedPageSettings(snapshotToState(snapshot), {
+      domainStatus: verification.status,
+    });
+    const nextSnapshot = createCloudSnapshot(
+      {
+        ...nextState,
+        metadata: {
+          ...nextState.metadata,
+        },
+      },
+      snapshot.auth,
+    );
+
+    await convexMutation(convex, convexRefs.replaceSnapshot, {
+      snapshot: nextSnapshot,
+    });
+    await syncPublicArtifacts(nextSnapshot);
+    emitMetric('hosted.domain_verification', 1, {
+      request_id: requestId,
+      workspace_slug: snapshot.viewer.workspace.slug,
+      project_slug: snapshot.project.slug,
+      domain_status: verification.status,
+    });
     return json(nextSnapshot);
   }
 

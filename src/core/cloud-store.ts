@@ -586,6 +586,9 @@ export function updateHostedPageSettings(
   state: CloudState,
   settings: HostedPageSettingsUpdate,
 ): CloudState {
+  const hasCustomDomain = Object.hasOwn(settings, 'customDomain');
+  const hasSubdomain = Object.hasOwn(settings, 'subdomain');
+
   return {
     ...state,
     project: {
@@ -595,8 +598,12 @@ export function updateHostedPageSettings(
           return channel;
         }
 
-        const customDomain = normalizeOptionalString(settings.customDomain);
-        const subdomain = normalizeOptionalString(settings.subdomain);
+        const customDomain = hasCustomDomain
+          ? normalizeOptionalString(settings.customDomain)
+          : channel.customDomain;
+        const subdomain = hasSubdomain
+          ? normalizeOptionalString(settings.subdomain)
+          : channel.subdomain;
         const heroOverrides = {
           ...(channel.heroOverrides ?? {}),
           ...(settings.hero ?? {}),
@@ -617,6 +624,13 @@ export function updateHostedPageSettings(
         return {
           ...channel,
           customDomain,
+          domainStatus:
+            settings.domainStatus ??
+            (hasCustomDomain
+              ? customDomain
+                ? 'pending-verification'
+                : undefined
+              : channel.domainStatus),
           subdomain,
           publishedUrl: customDomain
             ? normalizeUrl(customDomain)

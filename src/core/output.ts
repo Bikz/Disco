@@ -35,6 +35,7 @@ export interface HostedSurfaceModel {
     destinationLabel: string;
     publishedUrl?: string;
     customDomain?: string;
+    domainStatus?: ProjectOutputChannel['domainStatus'];
     subdomain?: string;
   };
   theme: {
@@ -221,6 +222,7 @@ export function buildHostedSurfaceModel(
       destinationLabel: channel?.destinationLabel ?? 'Hosted changelog',
       publishedUrl,
       customDomain,
+      domainStatus: channel?.domainStatus,
       subdomain,
     },
     theme: {

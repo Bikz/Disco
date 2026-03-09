@@ -19,6 +19,7 @@ import {
   discoverCloudGitHubRepositories,
   fetchCloudSnapshot,
   updateCloudHostedPageSettings,
+  verifyCloudHostedDomain,
 } from '../core/cloud-client';
 import {
   buildHostedSurfaceModel,
@@ -510,6 +511,7 @@ export function useConvexCloudProject() {
     unsubscribeSubscriber,
     updateDraft,
     updateHostedSettings,
+    verifyHostedDomain,
     updateDeploySettings,
     completeGitHubAppInstall,
     discoverGitHubRepositories,
@@ -662,6 +664,14 @@ export function useConvexCloudProject() {
     await mutateWithLocalSideEffect(() =>
       updateCloudHostedPageSettings(payload),
     );
+  }
+
+  async function verifyHostedDomain() {
+    assertCanPerform(
+      currentSnapshot.viewer.membership.role,
+      'project.settings',
+    );
+    await mutateWithLocalSideEffect(() => verifyCloudHostedDomain());
   }
 
   async function subscribe(email: string) {

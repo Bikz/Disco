@@ -13,6 +13,7 @@ export interface DiscoServerEnv {
   stripePriceIdStarter?: string;
   stripePriceIdGrowth?: string;
   stripePriceIdEnterprise?: string;
+  hostedDomainTarget?: string;
   sentryDsn?: string;
   otelExporterOtlpEndpoint?: string;
   nodeEnv: string;
@@ -54,6 +55,7 @@ export function readDiscoServerEnv(
     stripePriceIdEnterprise: normalizeOptionalString(
       env.STRIPE_PRICE_ID_ENTERPRISE,
     ),
+    hostedDomainTarget: normalizeOptionalString(env.DISCO_HOSTED_DOMAIN_TARGET),
     sentryDsn: normalizeOptionalString(env.SENTRY_DSN),
     otelExporterOtlpEndpoint: normalizeOptionalString(
       env.OTEL_EXPORTER_OTLP_ENDPOINT,
