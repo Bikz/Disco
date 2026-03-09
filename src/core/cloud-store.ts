@@ -48,6 +48,7 @@ export interface CloudSnapshot {
   webhookDeliveries: WebhookDeliveryRecord[];
   jobs: CloudJobRecord[];
   writeback?: WritebackResult;
+  metadata?: CloudState['metadata'];
   hosted: ReturnType<typeof buildHostedSurfaceModel>;
   widget: ReturnType<typeof buildWidgetSurfaceModel>;
 }
@@ -69,6 +70,7 @@ export function createCloudSnapshot(
     webhookDeliveries: state.webhookDeliveries,
     jobs: state.jobs,
     writeback: state.lastWriteback,
+    metadata: state.metadata,
     hosted: buildHostedSurfaceModel(state.feed, undefined, hostedChannel),
     widget: buildWidgetSurfaceModel(state.feed),
   };

@@ -902,6 +902,17 @@ describe('cloud-store', () => {
     assert.equal(slackChannel?.status, 'draft');
   });
 
+  test('includes operational metadata in generated snapshots', () => {
+    const { state } = createTestState();
+    state.metadata.lastPublishAt = '2026-03-09T08:00:00.000Z';
+    state.metadata.lastGitHubSyncAt = '2026-03-09T08:15:00.000Z';
+    state.metadata.lastGitHubSyncHeadSha = 'head_789';
+
+    const snapshot = createCloudSnapshot(state);
+
+    assert.deepEqual(snapshot.metadata, state.metadata);
+  });
+
   test('aggregates analytics for subscriptions and deliveries', () => {
     let { state } = createTestState();
     state = subscribeToProject(state, 'team@acme.test');

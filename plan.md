@@ -180,6 +180,7 @@ durable hosted artifact metadata instead of dashboard-era assumptions.
 - [x] frontend route and panel code-splitting to remove the production bundle warning
 - [x] secure per-channel credential storage for Slack, Discord, and email delivery setup
 - [x] worker-backed publish and delivery execution using stored channel credentials
+- [x] Convex/API/worker snapshot metadata preservation for sync and publish recovery
 
 ## Next Phase
 

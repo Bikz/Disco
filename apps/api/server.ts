@@ -1428,9 +1428,13 @@ function snapshotToState(snapshot: CloudSnapshot): CloudState {
     analyticsEvents: [],
     lastWriteback: snapshot.writeback,
     metadata: {
-      stateVersion: 1,
+      stateVersion: snapshot.metadata?.stateVersion ?? 1,
       lastPublishAt:
-        snapshot.writeback?.publishedAt ?? snapshot.feed.project.publishedAt,
+        snapshot.metadata?.lastPublishAt ??
+        snapshot.writeback?.publishedAt ??
+        snapshot.feed.project.publishedAt,
+      lastGitHubSyncAt: snapshot.metadata?.lastGitHubSyncAt,
+      lastGitHubSyncHeadSha: snapshot.metadata?.lastGitHubSyncHeadSha,
     },
   };
 }

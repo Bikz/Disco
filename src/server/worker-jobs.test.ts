@@ -146,6 +146,12 @@ function createSnapshot(): CloudSnapshot {
     },
     webhookDeliveries: [],
     jobs: [],
+    metadata: {
+      stateVersion: 1,
+      lastPublishAt: '2026-03-08T12:00:00.000Z',
+      lastGitHubSyncAt: '2026-03-08T12:30:00.000Z',
+      lastGitHubSyncHeadSha: 'head_123',
+    },
     hosted: {
       hero: {
         eyebrow: 'Disco Cloud',
@@ -274,5 +280,10 @@ describe('worker-jobs', () => {
     );
     assert.equal(deliveredChannel?.deliveryState, 'delivered');
     assert.match(deliveredChannel?.deliverySummary ?? '', /2 subscribers/i);
+    assert.equal(replacedSnapshot.metadata?.lastGitHubSyncHeadSha, 'head_123');
+    assert.equal(
+      replacedSnapshot.metadata?.lastGitHubSyncAt,
+      '2026-03-08T12:30:00.000Z',
+    );
   });
 });

@@ -40,6 +40,7 @@
 - Disco deployments now run hosted smoke validation after Cloud Run rollout, covering API health, GitHub auth redirect, widget loader, and optional public project surfaces.
 - The Vite production build no longer emits the oversized main-bundle warning; hosted dashboard surfaces now load through route and panel-level code-splitting.
 - Slack, Discord, and email delivery setup now use secure credential metadata instead of plain destination strings alone, and the production worker can execute queued publish and delivery jobs with stored credentials.
+- Hosted snapshot metadata now survives Convex, Bun API, and worker round-trips, which keeps GitHub sync cursors and publish recovery state durable.
 
 ## Partial
 
