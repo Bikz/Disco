@@ -32,6 +32,9 @@
 - The hosted Bun API now supports current-session project bootstrap, session-scoped sync and backfill compatibility routes, and hosted draft approval that publishes through the GitHub-safe writeback path.
 - Hosted publishes now sync durable public artifact metadata for the hosted page, feed JSON, widget JSON, and widget loader script.
 - Stripe checkout, customer portal, and webhook reconciliation are now wired into the hosted backend and workspace billing state.
+- Disco now has a shared entitlement model for starter, growth, and enterprise plans.
+- Starter now blocks automatic GitHub webhook automation, explicit backfills, widget delivery, advanced channel publish, and enterprise-only custom domains from the server side.
+- Hosted page settings now save through the Bun API and can write the Disco project settings artifact back to GitHub instead of depending on the local-only runtime.
 
 ## Partial
 
@@ -42,11 +45,11 @@
 - GitHub onboarding is now durable through callback, repository discovery, installation-token-backed server auth, webhook state hydration, missed-event recovery, explicit deeper history backfill, and PR-mode writeback, but server-side entitlements and public artifact serving are still incomplete.
 - GitHub webhook ingress is now product-aware and compare-range aware, but observability, plan gating, and artifact-first public resolution are still partial.
 - Billing is now structurally in place, but plan enforcement and upgrade-driven feature gating are not done yet.
+- Billing is now structurally in place and the first server-side entitlement gates are live, but public artifact serving still leans on snapshot reads and there is not yet a full custom-domain verification lifecycle.
 - Public hosted/feed/widget paths now have durable artifact metadata, but public route resolution still leans primarily on live snapshot reads.
 
 ## Missing
 
-- server-side billing entitlement gating
 - artifact-first public route resolution
 - custom-domain verification lifecycle
 - observability, alerting, and hosted failure runbooks
@@ -56,6 +59,7 @@
 - Continuing to build on singleton state would create migration pain later.
 - Hosted auth now exists in code, but staging and production still need real credential validation before it can be trusted operationally.
 - Billing state exists, but without entitlement enforcement Disco still cannot monetize safely.
+- Billing state now has first-pass entitlement enforcement, but the public hosting surface still needs artifact-first resolution and better plan-aware UX polish.
 - Public artifacts are now durable metadata, but snapshot-first public serving still leaves room for coupling between dashboard state and public delivery.
 - Repo connection after install is now largely automatic for discovered repos, installation-scoped auth is in place, webhook state hydration works, compare-range sync is live, missed-event recovery exists, explicit backfill is available, PR-mode writeback works, and hosted publish updates public artifact metadata, but production operations still need stronger observability and entitlement controls.
 

@@ -168,6 +168,9 @@ durable hosted artifact metadata instead of dashboard-era assumptions.
 - [x] hosted control-plane Bun API parity for current-session bootstrap, backfill, repo discovery, and draft approval
 - [x] durable public artifact metadata sync on hosted publish
 - [x] widget loader support for scoped workspace/project public routes
+- [x] workspace entitlement model for starter, growth, and enterprise
+- [x] server-side gating for webhook automation, backfill, widget access, advanced channel publish, and enterprise custom domains
+- [x] hosted page settings save path in the Bun API with Git-backed GitHub writeback
 
 ## Next Phase
 
@@ -197,7 +200,7 @@ Make Disco's monetization and public delivery surfaces production-ready.
 - [x] Stripe checkout, portal, and webhook processing are in place
 - [x] hosted publish now syncs public artifact metadata into Convex
 - [x] widget loader now supports scoped workspace/project public routes
-- [ ] workspace plan gating and entitlements
+- [x] workspace plan gating and entitlements
 - [ ] artifact-first public serving and host resolution
 - [ ] custom-domain-ready dashboard status and verification flow
 - [ ] observability and alerts for hosted publish/webhook failures
