@@ -80,20 +80,42 @@ cp disco.config.example.json disco.config.json
 bun run generate
 ```
 
-4. Run the local Cloud API and app
+4. Run the local product runtime
 
 ```bash
-bun run api
+bun run convex:dev
+bun run api:dev
+bun run worker:dev
 bun run dev
 ```
 
-5. Open the hosted changelog surface
+5. Open the dashboard or hosted changelog surface
 
 ```bash
-open http://localhost:5173/changelog/<your-project-slug>
+open http://localhost:5173
+open http://localhost:8787/changelog/<workspace-slug>/<project-slug>
 ```
 
-The local app now includes both the Disco Cloud control plane and a public hosted changelog route powered by the same approved feed data.
+The local app now includes the Disco Cloud control plane, a production-shaped Bun
+API surface, a background worker, and public hosted endpoints powered by the
+same approved feed data.
+
+## Production Runtime
+
+Disco now runs as a Convex-first hosted product with three explicit runtime
+layers:
+
+- Vite/React frontend for the dashboard shell
+- Bun API for auth, webhooks, billing, public feed delivery, and hosted pages
+- Bun worker for durable background jobs like sync, draft generation, publish,
+  and notification fanout
+
+In production:
+
+- GitHub OAuth is for human sign-in only
+- GitHub App installation tokens are for repository access and writeback
+- Convex is the durable system of record for hosted state
+- the local disk-backed API remains development-only
 
 ## Convex Backend
 
@@ -105,18 +127,19 @@ Install and run the Convex side locally:
 bun run convex:dev
 ```
 
-Optional frontend runtime binding:
+Frontend runtime binding:
 
 ```bash
 export VITE_CONVEX_URL="https://<your-deployment>.convex.cloud"
+export VITE_DISCO_API_URL="http://localhost:8787"
 ```
 
-Optional hosted auth mode controls for the dashboard shell:
+Hosted auth mode controls for the dashboard shell:
 
 ```bash
 export VITE_DISCO_AUTH_MODE="required"
-export VITE_DISCO_AUTH_SIGN_IN_URL="https://auth.disco.test/sign-in"
-export VITE_DISCO_AUTH_SIGN_OUT_URL="https://auth.disco.test/sign-out"
+export VITE_DISCO_AUTH_SIGN_IN_URL="http://localhost:8787/api/auth/github/start"
+export VITE_DISCO_AUTH_SIGN_OUT_URL="http://localhost:8787/api/auth/logout"
 ```
 
 Supported values for `VITE_DISCO_AUTH_MODE`:
@@ -143,7 +166,10 @@ What ships in this slice:
 - the React app now mounts a Convex provider when `VITE_CONVEX_URL` is configured
 - the app reads and mutates Disco Cloud state through Convex when `VITE_CONVEX_URL` is configured
 - the dashboard can now require hosted sign-in in Convex-backed deployments instead of silently falling back to demo access
-- the local Disco API is still used for Git/writeback side effects like draft approval and hosted settings commits, so the Git-backed source of truth remains intact while the Cloud state moves to Convex
+- the Bun API is the production edge for hosted auth, webhooks, billing, and
+  public surfaces
+- the local Disco API remains available as a harness for non-production tests
+  and local-only flows
 
 ## Configuration
 
@@ -167,6 +193,19 @@ Default writeback artifacts:
 - `.disco/cloud-state.json`
 
 ## Environment Variables
+
+Use [`.env.example`](/Users/bikram/Developer/Disco/.env.example) as the source
+of truth for local and hosted setup. The most important groups are:
+
+- runtime: `DISCO_BASE_URL`, `DISCO_CONVEX_URL`, `DISCO_SESSION_SECRET`
+- frontend: `VITE_DISCO_API_URL`, `VITE_CONVEX_URL`, `VITE_DISCO_AUTH_*`
+- GitHub OAuth: `GITHUB_OAUTH_CLIENT_ID`,
+  `GITHUB_OAUTH_CLIENT_SECRET`, `GITHUB_OAUTH_CALLBACK_URL`
+- GitHub App: `DISCO_GITHUB_APP_ID`, `DISCO_GITHUB_APP_PRIVATE_KEY`,
+  `DISCO_GITHUB_WEBHOOK_SECRET`
+- billing: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
+  `STRIPE_PRICE_ID_*`
+- observability: `SENTRY_DSN`, `OTEL_EXPORTER_OTLP_ENDPOINT`
 
 AI enrichment:
 
@@ -202,15 +241,30 @@ installation id are available, Disco now prefers short-lived GitHub
 installation access tokens over the static fallback token for repository
 discovery, hosted sync, and GitHub writeback.
 
+Hosted auth and runtime server requirements:
+
+```bash
+export DISCO_BASE_URL="http://localhost:8787"
+export DISCO_CONVEX_URL="https://<your-deployment>.convex.cloud"
+export DISCO_SESSION_SECRET="replace-with-a-long-random-secret"
+export GITHUB_OAUTH_CLIENT_ID="..."
+export GITHUB_OAUTH_CLIENT_SECRET="..."
+export GITHUB_OAUTH_CALLBACK_URL="http://localhost:8787/api/auth/github/callback"
+export DISCO_GITHUB_WEBHOOK_SECRET="..."
+```
+
 ## CLI
 
 Stable commands:
 
 ```bash
 bun run api
+bun run api:dev
 bun run convex:dev
 bun run convex:codegen
 bun run convex:deploy
+bun run worker:dev
+bun run audit
 bun run disco:init
 bun run hooks:install
 bun run check
@@ -229,9 +283,29 @@ Behavior:
 - `generate:backfill` regenerates historical output without webhook delivery
 - `validate-config` checks the local product contract before generation
 
+## Hosted Endpoints
+
+The production Bun API is designed to serve:
+
+- `GET /api/health`
+- `GET /api/me`
+- `GET /api/auth/github/start`
+- `GET /api/auth/github/callback`
+- `POST /api/auth/logout`
+- `POST /api/webhooks/github`
+- `POST /api/webhooks/stripe`
+- `GET /changelog/:workspaceSlug/:projectSlug`
+- `GET /public/:workspaceSlug/:projectSlug/feed.json`
+- `GET /public/:workspaceSlug/:projectSlug/widget.json`
+- `GET /widget.js`
+
+The React dashboard also includes an embed surface that shows the public JSON
+feed URL, widget JSON URL, widget snippet, and iframe snippet for a project.
+
 ## Local Quality Gates
 
-Disco is designed to rely on local checks instead of GitHub Actions minutes.
+Disco relies on local checks first and GitHub Actions as a production safety
+net.
 
 ```bash
 bun run hooks:install
@@ -243,6 +317,30 @@ bun run check
 - `.githooks/pre-commit` runs `bun run check:fast`
 - `.githooks/pre-push` runs `bun run check`
 - generated and local artifacts are excluded from repo-wide Biome gates where appropriate
+
+The repo now also includes:
+
+- [`.github/workflows/ci.yml`](/Users/bikram/Developer/Disco/.github/workflows/ci.yml)
+  for install, Convex codegen, fast checks, build, audit, and secret scanning
+- [`.github/workflows/deploy.yml`](/Users/bikram/Developer/Disco/.github/workflows/deploy.yml)
+  for staging and production Cloud Run + Convex deployment scaffolding
+
+## Deployment Notes
+
+The deploy workflow assumes:
+
+- GitHub Actions OIDC is configured against Google Cloud Workload Identity
+- `CONVEX_DEPLOY_KEY` is present in GitHub secrets
+- Cloud Run service names and project settings are provided via repo variables
+  and secrets
+- API and worker are deployed from the same repo source with different Bun
+  commands:
+  - `bun run api:dev`
+  - `bun run worker:dev`
+
+This is intentionally scaffolding, not a one-click zero-config deployment. It
+captures the expected production runtime shape without hardcoding one team's
+cloud account into the repo.
 
 ## Architecture
 
