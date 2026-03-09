@@ -21,15 +21,16 @@
 - Push-triggered hosted sync now prefers exact GitHub compare ranges from webhook `before`/`after` SHAs instead of always rebuilding from a recent commit window.
 - Disco now persists the last successful GitHub sync head and uses it to recover manual or delayed syncs when no fresh webhook compare range is available.
 - Disco can now run an explicit deeper GitHub history backfill from the control plane, using paginated commit ingestion to recover older changelog coverage after install.
+- Disco now supports GitHub PR-mode writeback, and hosted branch updates fail safely instead of force-updating a remote ref when the managed branch changes.
 
 ## Partial
 
 - User identity now has a real session shell and backend viewer sync, but it is still demo-session auth rather than a server-verified hosted provider.
 - Hosted project selection is now first-class, and role-aware authorization is in place, but identity is still seeded rather than authenticated.
 - Channel setup can now capture destinations, but secret-backed delivery credentials and auth-bound ownership are still missing.
-- GitHub onboarding is now durable through callback, repository discovery, installation-token-backed server auth, webhook state hydration, missed-event recovery, and explicit deeper history backfill, but PR-mode writeback is still missing.
-- GitHub webhook ingress is now product-aware and compare-range aware, but conflict-aware publish handling is still incomplete.
-- GitHub ingestion exists for recent commits and can now backfill deeper history, but PR-mode and conflict handling are still missing.
+- GitHub onboarding is now durable through callback, repository discovery, installation-token-backed server auth, webhook state hydration, missed-event recovery, explicit deeper history backfill, and PR-mode writeback, but hosted multi-user auth is still missing.
+- GitHub webhook ingress is now product-aware and compare-range aware, but durable hosted auth and workspace membership are still incomplete.
+- GitHub ingestion exists for recent commits and can now backfill deeper history, and hosted publish supports commit or PR mode, but authenticated multi-user Cloud still needs work.
 - Hosted authorization is role-aware, but review and publish events are still not bound to an authenticated user session.
 
 ## Missing
@@ -41,11 +42,10 @@
 
 - Continuing to build on singleton state would create migration pain later.
 - Demo-session auth improves attribution now, but still needs to be replaced with a real hosted auth provider.
-- GitHub commit-mode writeback is now hosted-safe, but PR-mode and conflict-aware review flows are still missing.
-- GitHub ingestion is now substantially more resilient, but PR-mode and conflict-aware publish flows are still the biggest trust gap before a hosted alpha.
-- Self-serve onboarding is much closer, and hosted automation can now recover from missed events and older history gaps, but publish conflict handling still limits reliability.
-- Repo connection after install is now largely automatic for discovered repos, installation-scoped auth is in place, webhook state hydration works, compare-range sync is live, missed-event recovery exists, and explicit backfill is available, but conflict-aware publish handling still limits reliability.
+- GitHub publish is now substantially safer, but Disco Cloud still needs server-verified auth and durable workspace membership before teams can trust multi-user access.
+- Self-serve onboarding is much closer, and hosted automation can now recover from missed events and older history gaps, but authenticated team operation still limits reliability.
+- Repo connection after install is now largely automatic for discovered repos, installation-scoped auth is in place, webhook state hydration works, compare-range sync is live, missed-event recovery exists, explicit backfill is available, and PR-mode writeback works, but authenticated Cloud access is still missing.
 
 ## Current Recommendation
 
-Move into PR-mode writeback and conflict handling next. Disco now has a session shell, attributable review and publish actions, onboarding, automation, ingestion, hosted-safe commit-mode writeback, callback-safe install state, post-install repository discovery, installation-scoped server auth, webhook-aware onboarding, compare-range sync, missed-event recovery, and explicit backfill; the biggest remaining ship blocker is trustworthy publish behavior on real repositories.
+Move into hosted auth and workspace membership next. Disco now has a session shell, attributable review and publish actions, onboarding, automation, ingestion, hosted-safe commit-mode writeback, callback-safe install state, post-install repository discovery, installation-scoped server auth, webhook-aware onboarding, compare-range sync, missed-event recovery, explicit backfill, and PR-mode writeback; the biggest remaining ship blocker is server-verified multi-user Cloud access.

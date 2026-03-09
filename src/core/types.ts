@@ -568,6 +568,8 @@ export interface WritebackResult {
   branchUrl?: string;
   commitSha?: string;
   commitUrl?: string;
+  pullRequestNumber?: number;
+  pullRequestUrl?: string;
   writtenPaths: string[];
   publishedAt: string;
 }

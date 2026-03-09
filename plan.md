@@ -15,7 +15,6 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - real hosted auth provider and server-verified sessions
 - real multi-project/workspace scoping
 - GitHub App webhook-backed automation and installation-scoped sync
-- PR-mode writeback and conflict handling
 - hosted auth-backed reviewer attribution
 
 ## North Star User Journeys
@@ -53,6 +52,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - compare-range aware webhook sync from GitHub push boundaries
 - missed-event recovery via stored GitHub sync head cursor
 - explicit GitHub history backfill with paginated commit ingestion
+- GitHub PR-mode writeback with fast-forward-safe branch updates
 
 ### Missing or not production-ready
 
@@ -66,51 +66,46 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 
 ### Current phase
 
-PR-mode writeback and conflict handling is now the highest-ROI ship blocker.
+Hosted auth and workspace membership are now the highest-ROI ship blockers.
 
 Reason:
 
-- Disco now has a real session shell for sign-in, attributable review and publish actions, GitHub onboarding, webhook automation, API-backed sync, and hosted-safe commit-mode writeback.
-- The next blocked North Star journey is trustworthy hosted publish: users can now
-  complete a callback-safe install, discover repositories, use
-  installation-scoped server auth, hydrate onboarding from installation
-  webhooks, sync from webhook compare ranges, and recover from missed events via
-  a stored sync cursor, and they can now trigger an explicit deeper backfill for
-  onboarding recovery. The next missing layer is conflict-aware publish
-  semantics that teams can trust on real repositories.
+- Disco now has a real session shell for sign-in, attributable review and publish actions, GitHub onboarding, webhook automation, API-backed sync, hosted-safe commit-mode writeback, and PR-mode writeback.
+- The next blocked North Star journey is true hosted team operation: users can
+  now install Disco, sync from GitHub, recover history, and publish via commit
+  or PR mode, but identity is still demo-session based instead of being a
+  server-verified hosted auth model with durable workspace membership.
 
 ## Active Epic
 
-## Epic 10: GitHub PR Writeback and Conflict Handling
+## Epic 11: Hosted Auth and Workspace Membership
 
 ### Goal
 
-Make Disco publish flows trustworthy on real customer repositories by adding PR-mode writeback, conflict-aware handling, and clearer operator feedback when commit-mode is unsafe.
+Replace demo-session identity with server-verified hosted auth and durable workspace membership so Disco can support real team collaboration and authorization.
 
 ### Acceptance criteria
 
-- Disco can write approved artifacts to a dedicated GitHub branch and open a PR for review.
-- Publish attempts fail safely when branch or file conflicts would overwrite customer work.
-- The dashboard explains whether publish used direct commit mode or PR mode and surfaces recovery steps.
-- Local development remains usable with deterministic fallback behavior when hosted credentials are absent.
+- Hosted sessions are verified server-side instead of only living in client/demo state.
+- Review, publish, and setup actions are attributed to authenticated users with workspace roles.
+- Project selection and workspace membership persist cleanly across local and Convex-backed paths.
+- Local development still has an explicit fallback mode when hosted auth credentials are absent.
 
 ### Scope for this implementation slice
 
-- extend hosted writeback beyond direct commit mode
-- add conflict-aware GitHub file/branch handling
-- surface PR/writeback outcomes clearly in the control plane
-- preserve the existing commit-mode path as the fast default for lower-friction repos
+- add a real hosted auth provider path on top of the existing session shell
+- persist authenticated users and workspace membership in the Cloud model
+- enforce role-aware access from authenticated identity instead of seeded fallback state
+- preserve local fallback flows for development and tests
 
 ### Out of scope for this slice
 
 - billing and entitlement gating
-- full hosted auth provider rollout
 
 ## Next Epics
 
-1. Epic 10: GitHub PR Writeback and Conflict Handling
-2. Epic 11: Hosted Auth and Workspace Membership
-3. Epic 12: Billing, Entitlements, and Operational Hardening
+1. Epic 11: Hosted Auth and Workspace Membership
+2. Epic 12: Billing, Entitlements, and Operational Hardening
 
 ## Definition of Done for the current slice
 
@@ -142,35 +137,35 @@ Make Disco publish flows trustworthy on real customer repositories by adding PR-
 - [x] Compare-range aware GitHub webhook sync
 - [x] Missed-event recovery via GitHub sync cursor
 - [x] Deeper backfill ingestion depth
-- [ ] PR-mode GitHub writeback and conflict handling
+- [x] PR-mode GitHub writeback and conflict handling
 
 ## Next Phase
 
-### Epic 10: GitHub PR Writeback and Conflict Handling
+### Epic 11: Hosted Auth and Workspace Membership
 
 #### Goal
 
-Add conflict-aware GitHub PR writeback so hosted publishes are safe on production repositories with real collaboration and branch protections.
+Add server-verified hosted auth and workspace membership so Disco Cloud can move beyond demo-session identity.
 
 #### Acceptance criteria
 
-- Approved drafts can publish through a PR-oriented writeback path.
-- Direct commit mode and PR mode are both visible and intentional.
-- Writeback conflicts produce actionable operator feedback instead of ambiguous failures.
-- Hosted publish metadata captures branch, commit, and PR context when available.
+- Hosted auth can issue real user sessions for the dashboard.
+- Review and publish history remain attributable to the authenticated user.
+- Workspace membership and role enforcement are durable and not derived only from seeded local state.
+- Local development can still opt into the current fallback session shell without breaking tests.
 
 #### First implementation slice
 
-- add a GitHub PR writeback adapter beside the existing commit-mode adapter
-- detect and report conflicting file updates before publish completes
-- surface writeback mode, branch, and PR state in the dashboard
-- keep local writeback tests deterministic while adding hosted GitHub regression coverage
+- integrate the chosen hosted auth provider into the dashboard shell
+- persist authenticated users and workspace memberships in the Cloud model
+- replace seeded viewer bootstrap with authenticated session hydration when available
+- keep fallback auth explicit for local-only workflows and tests
 
 #### Current status
 
-- [x] GitHub compare-range sync and missed-event recovery are in place
-- [x] explicit historical backfill is available from the control plane
+- [x] GitHub compare-range sync, missed-event recovery, and explicit backfill are in place
 - [x] GitHub installation tokens are used for hosted sync and writeback
-- [x] commit-mode GitHub writeback already works for approved publishes
-- [ ] PR-mode GitHub writeback
-- [ ] conflict-aware publish errors and recovery guidance
+- [x] commit-mode and PR-mode GitHub writeback now both work for approved publishes
+- [x] hosted branch updates now fail safely instead of force-updating remote refs
+- [ ] server-verified hosted auth provider
+- [ ] durable workspace membership and authenticated session hydration

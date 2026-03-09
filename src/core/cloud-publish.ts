@@ -55,10 +55,10 @@ export async function publishApprovedDraft(
     resolveApprovedEntriesYamlPath(config, repoRoot),
     resolveProjectSettingsPath(config, repoRoot),
   ];
+  const writebackStrategy = config.review?.writebackStrategy ?? 'commit';
   const useGitHubWriteback =
     state.project.repository.provider === 'github' &&
-    Boolean(execution.githubToken) &&
-    (config.review?.writebackStrategy ?? 'commit') === 'commit';
+    Boolean(execution.githubToken);
 
   if (!useGitHubWriteback) {
     ensureCleanWriteback(repoRoot, managedPaths);
@@ -131,7 +131,7 @@ export async function publishApprovedDraft(
         publishedAt,
         token: execution.githubToken as string,
         fetchImpl: execution.fetchImpl,
-        strategy: 'commit',
+        strategy: writebackStrategy,
       })
     : commitWriteback(config, repoRoot, writtenPaths, publishedAt);
 

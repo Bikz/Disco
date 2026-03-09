@@ -1,5 +1,22 @@
 import type { WritebackResult, WritebackStrategy } from './types';
 
+interface GitHubPullRequest {
+  number?: number;
+  html_url?: string;
+}
+
+class GitHubRequestError extends Error {
+  status: number;
+  responseBody: string;
+
+  constructor(status: number, responseBody: string) {
+    super(`GitHub API request failed with ${status}.`);
+    this.name = 'GitHubRequestError';
+    this.status = status;
+    this.responseBody = responseBody;
+  }
+}
+
 export async function commitGitHubWriteback(input: {
   repository: {
     owner: string;
@@ -21,6 +38,7 @@ export async function commitGitHubWriteback(input: {
   const fetchImpl = input.fetchImpl ?? fetch;
   const commitMessage =
     input.commitMessage ?? 'Publish Disco changelog updates';
+  const strategy = input.strategy ?? 'commit';
   const branchHeadSha = await ensureBranch(
     input.repository,
     input.token,
@@ -55,9 +73,18 @@ export async function commitGitHubWriteback(input: {
     input.token,
     fetchImpl,
   );
+  const pullRequest =
+    strategy === 'pull-request'
+      ? await createOrReusePullRequest(
+          input.repository,
+          commitMessage,
+          input.token,
+          fetchImpl,
+        )
+      : undefined;
 
   return {
-    strategy: input.strategy ?? 'commit',
+    strategy,
     branch: input.repository.branch,
     branchUrl: buildBranchUrl(
       input.repository.repositoryUrl,
@@ -65,6 +92,8 @@ export async function commitGitHubWriteback(input: {
     ),
     commitSha,
     commitUrl: buildCommitUrl(input.repository.repositoryUrl, commitSha),
+    pullRequestNumber: pullRequest?.number,
+    pullRequestUrl: pullRequest?.html_url,
     writtenPaths: input.files.map((file) => file.path),
     publishedAt: input.publishedAt,
   } satisfies WritebackResult;
@@ -213,17 +242,74 @@ async function updateBranchRef(
   token: string,
   fetchImpl: typeof fetch,
 ) {
-  await requestGitHub(
-    repository,
-    `/git/refs/heads/${encodeURIComponent(branch)}`,
-    token,
-    fetchImpl,
-    'PATCH',
-    {
-      sha: commitSha,
-      force: true,
-    },
-  );
+  try {
+    await requestGitHub(
+      repository,
+      `/git/refs/heads/${encodeURIComponent(branch)}`,
+      token,
+      fetchImpl,
+      'PATCH',
+      {
+        sha: commitSha,
+        force: false,
+      },
+    );
+  } catch (error) {
+    if (error instanceof GitHubRequestError && error.status === 422) {
+      throw new Error(
+        'GitHub writeback branch changed remotely before Disco could publish. Re-run publish or choose a fresh writeback branch.',
+      );
+    }
+
+    throw error;
+  }
+}
+
+async function createOrReusePullRequest(
+  repository: {
+    owner: string;
+    name: string;
+    baseBranch: string;
+    branch: string;
+  },
+  commitMessage: string,
+  token: string,
+  fetchImpl: typeof fetch,
+) {
+  try {
+    return await requestGitHub<GitHubPullRequest>(
+      repository,
+      '/pulls',
+      token,
+      fetchImpl,
+      'POST',
+      {
+        title: commitMessage,
+        head: repository.branch,
+        base: repository.baseBranch,
+        body: 'Disco generated these changelog artifacts from reviewed updates.',
+      },
+    );
+  } catch (error) {
+    if (!(error instanceof GitHubRequestError) || error.status !== 422) {
+      throw error;
+    }
+
+    const existing = await requestGitHub<GitHubPullRequest[]>(
+      repository,
+      `/pulls?state=open&head=${encodeURIComponent(`${repository.owner}:${repository.branch}`)}&base=${encodeURIComponent(repository.baseBranch)}`,
+      token,
+      fetchImpl,
+    );
+    const pullRequest = existing[0];
+    if (pullRequest) {
+      return pullRequest;
+    }
+
+    throw new Error(
+      'GitHub pull request writeback could not be created. Confirm the writeback branch still differs from the base branch and try again.',
+    );
+  }
 }
 
 async function requestGitHub<T>(
@@ -252,7 +338,7 @@ async function requestGitHub<T>(
   );
 
   if (!response.ok) {
-    throw new Error(`GitHub API request failed with ${response.status}.`);
+    throw new GitHubRequestError(response.status, await response.text());
   }
 
   if (response.status === 204) {
@@ -279,8 +365,5 @@ function buildCommitUrl(repositoryUrl: string | undefined, sha: string) {
 }
 
 function isNotFoundError(error: unknown) {
-  return (
-    error instanceof Error &&
-    error.message.includes('GitHub API request failed with 404.')
-  );
+  return error instanceof GitHubRequestError && error.status === 404;
 }

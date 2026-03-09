@@ -727,6 +727,23 @@ export function ControlPlanePanel(props: {
               'No new commit'
             )}
           </span>
+          {props.writeback.pullRequestNumber ? (
+            <span>
+              Pull request:{' '}
+              {props.writeback.pullRequestUrl ? (
+                <a
+                  className="source-link"
+                  href={props.writeback.pullRequestUrl}
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  #{props.writeback.pullRequestNumber}
+                </a>
+              ) : (
+                `#${props.writeback.pullRequestNumber}`
+              )}
+            </span>
+          ) : null}
           <span>Published: {formatDate(props.writeback.publishedAt)}</span>
           <div className="chip-row">
             {props.writeback.writtenPaths.map((entryPath) => (
