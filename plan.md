@@ -50,6 +50,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - callback-safe GitHub App install lifecycle in the dashboard
 - post-install GitHub repository discovery with branch sync
 - installation-token-backed GitHub server auth for discovery, sync, and writeback
+- compare-range aware webhook sync from GitHub push boundaries
 
 ### Missing or not production-ready
 
@@ -57,24 +58,24 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - project scoping beyond a singleton state bridge
 - GitHub App webhook-backed automation
 - webhook ingress and idempotent jobs
-- compare-range and backfill ingestion depth
+- missed-event recovery and deeper historical backfill ingestion
 - billing and operational hardening
 
 ## Prioritization
 
 ### Current phase
 
-GitHub App webhook-backed automation depth and compare-range ingestion are now
-the highest-ROI ship blockers.
+GitHub App missed-event recovery and deeper historical ingestion are now the
+highest-ROI ship blockers.
 
 Reason:
 
 - Disco now has a real session shell for sign-in, attributable review and publish actions, GitHub onboarding, webhook automation, API-backed sync, and hosted-safe commit-mode writeback.
 - The next blocked North Star journey is automated hosted sync: users can now
   complete a callback-safe install, discover repositories, use
-  installation-scoped server auth, and hydrate onboarding from installation
-  webhooks, but compare-range depth and full missed-event recovery are still
-  incomplete.
+  installation-scoped server auth, hydrate onboarding from installation
+  webhooks, and sync from webhook compare ranges, but missed-event recovery and
+  deeper history backfills are still incomplete.
 - Closing that gap unlocks a real GitHub-native onboarding loop instead of a
   partially simulated install state.
 
@@ -140,8 +141,8 @@ Give Disco Cloud a real hosted identity and installation flow so teams can sign 
 - [x] Post-install GitHub repository discovery with default-branch sync
 - [x] Installation-token-backed GitHub server auth
 - [x] GitHub installation webhooks update onboarding state and gate push syncs by connected repo
-- [ ] GitHub webhook-backed sync
-- [ ] Compare-range and backfill ingestion depth
+- [x] Compare-range aware GitHub webhook sync
+- [ ] Missed-event recovery and backfill ingestion depth
 - [ ] PR-mode GitHub writeback and conflict handling
 
 ## Next Phase
@@ -175,10 +176,12 @@ Replace seeded viewer state with authenticated hosted users and a real GitHub Ap
 - [x] installation webhooks now hydrate onboarding state and keep unrelated push events out of the sync queue
 - [x] webhook ingress contract
 - [x] job queue and idempotency model
+- [x] compare-range sync now prefers webhook `before`/`after` boundaries over blind recent-commit windows
 - [x] background automation for draft generation and publish flows
 - [x] API-backed GitHub commit ingestion
 - [x] GitHub commit-mode writeback for approved publishes
 - [x] hosted session shell and attributed sessions
 - [x] real install callback and repo discovery flow
 - [x] GitHub installation tokens for per-install sync and writeback
-- [ ] compare-range aware GitHub sync with install-scoped auth
+- [x] compare-range aware GitHub sync with install-scoped auth
+- [ ] missed-event recovery and deeper history backfill

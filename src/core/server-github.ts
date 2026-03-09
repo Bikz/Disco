@@ -11,6 +11,10 @@ interface GitHubCommitListItem {
   sha: string;
 }
 
+interface GitHubCompareResponse {
+  commits?: Array<GitHubCommitListItem>;
+}
+
 interface GitHubCommitDetail {
   sha: string;
   commit?: {
@@ -55,6 +59,39 @@ export async function fetchGitHubRepoCommits(
 
   return Promise.all(
     commitList.slice(0, options.maxCount).map(async (commit) => {
+      const detail = await requestGitHub<GitHubCommitDetail>(
+        buildGitHubUrl(repository, `/commits/${commit.sha}`),
+        options.token,
+        fetchImpl,
+      );
+
+      return toRepoCommitRecord(detail);
+    }),
+  );
+}
+
+export async function fetchGitHubComparedCommits(
+  repository: GitHubRepositoryLocator,
+  options: {
+    baseSha: string;
+    headSha: string;
+    token: string;
+    fetchImpl?: typeof fetch;
+  },
+): Promise<RepoCommitRecord[]> {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const comparison = await requestGitHub<GitHubCompareResponse>(
+    buildGitHubUrl(
+      repository,
+      `/compare/${encodeURIComponent(options.baseSha)}...${encodeURIComponent(options.headSha)}`,
+    ),
+    options.token,
+    fetchImpl,
+  );
+  const compareCommits = comparison.commits ?? [];
+
+  return Promise.all(
+    compareCommits.map(async (commit) => {
       const detail = await requestGitHub<GitHubCommitDetail>(
         buildGitHubUrl(repository, `/commits/${commit.sha}`),
         options.token,

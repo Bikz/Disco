@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { fetchGitHubRepoCommits } from './server-github';
+import {
+  fetchGitHubComparedCommits,
+  fetchGitHubRepoCommits,
+} from './server-github';
 
 describe('server-github', () => {
   test('loads GitHub commits and normalizes them into repo records', async () => {
@@ -68,5 +71,67 @@ describe('server-github', () => {
     assert.equal(commits[0]?.scope, 'widget');
     assert.equal(commits[0]?.author, 'bikram');
     assert.deepEqual(commits[0]?.files, ['src/widget.tsx']);
+  });
+
+  test('loads compared GitHub commits between two webhook shas', async () => {
+    const fetchCalls: string[] = [];
+    const fetchImpl: typeof fetch = (async (input) => {
+      const url = String(input);
+      fetchCalls.push(url);
+
+      if (url.includes('/compare/base123...head456')) {
+        return new Response(
+          JSON.stringify({
+            commits: [
+              {
+                sha: 'head456',
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+
+      return new Response(
+        JSON.stringify({
+          sha: 'head456',
+          author: {
+            login: 'bikram',
+          },
+          commit: {
+            author: {
+              name: 'Bikram',
+              date: '2026-03-08T18:30:00.000Z',
+            },
+            message: 'fix: ship compare-range sync',
+          },
+          files: [
+            {
+              filename: 'src/core/server-github.ts',
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    }) as typeof fetch;
+
+    const commits = await fetchGitHubComparedCommits(
+      {
+        owner: 'acme',
+        name: 'platform',
+        branch: 'main',
+      },
+      {
+        baseSha: 'base123',
+        headSha: 'head456',
+        token: 'github-token',
+        fetchImpl,
+      },
+    );
+
+    assert.equal(fetchCalls.length, 2);
+    assert.equal(commits[0]?.hash, 'head456');
+    assert.equal(commits[0]?.subject, 'fix: ship compare-range sync');
+    assert.deepEqual(commits[0]?.files, ['src/core/server-github.ts']);
   });
 });

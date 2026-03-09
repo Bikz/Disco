@@ -667,6 +667,8 @@ export interface WebhookDeliveryRecord {
   event: string;
   repository?: string;
   ref?: string;
+  compareBaseSha?: string;
+  compareHeadSha?: string;
   receivedAt: string;
   status: WebhookDeliveryStatus;
   signatureStatus: WebhookSignatureStatus;

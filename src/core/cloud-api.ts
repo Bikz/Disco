@@ -171,6 +171,10 @@ export function createDiscoCloudApiServer(
         event,
         repository,
         ref: typeof payload.ref === 'string' ? payload.ref : undefined,
+        compareBaseSha:
+          typeof payload.before === 'string' ? payload.before : undefined,
+        compareHeadSha:
+          typeof payload.after === 'string' ? payload.after : undefined,
         signatureStatus,
         receivedAt: now(),
         queueJobs: shouldQueueJobs,

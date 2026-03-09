@@ -116,4 +116,119 @@ describe('cloud-automation', () => {
     assert.equal(nextState.feed.entries[0]?.sources[0]?.hash, 'fresh456');
     assert.equal(nextState.project.drafts.length >= 1, true);
   });
+
+  test('prefers compare-range sync when queued push deliveries include before and after shas', async () => {
+    const config = mergeConfig({
+      productName: 'Acme',
+      repoPath: '../acme',
+      repo: {
+        provider: 'github',
+      },
+      deploy: {
+        provider: 'none',
+        mode: 'git-only',
+      },
+    });
+    const feed = {
+      project: {
+        name: 'Acme',
+        slug: 'acme',
+        targetRepo: '../acme',
+        generatedAt: '2026-03-08T15:30:00.000Z',
+        publishedAt: '2026-03-08T16:00:00.000Z',
+        sourceOfTruth: 'git' as const,
+        reviewMode: 'app-writeback' as const,
+      },
+      overview: {
+        entries: 1,
+        commitsConsidered: 1,
+        customerVisibleCommits: 1,
+        shippingIntensity: 'quiet' as const,
+        mode: 'deploy' as const,
+        shippedAccuracy: 'git-inferred' as const,
+      },
+      entries: bundleCommits(commits, config),
+    };
+
+    let state = seedCloudStateFromFeed(
+      feed,
+      createCloudProject(feed, undefined, config),
+    );
+    state = {
+      ...state,
+      project: {
+        ...state.project,
+        repository: {
+          ...state.project.repository,
+          provider: 'github',
+          owner: 'acme',
+          name: 'platform',
+          branch: 'main',
+        },
+      },
+    };
+    state = queueGitHubWebhookDelivery(state, {
+      deliveryId: 'delivery_compare_1',
+      event: 'push',
+      repository: 'acme/platform',
+      ref: 'refs/heads/main',
+      compareBaseSha: 'base123',
+      compareHeadSha: 'head456',
+      signatureStatus: 'verified',
+    });
+
+    const fetchCalls: string[] = [];
+    const nextState = await runAutomationJobsWithConfig(state, config, {
+      githubToken: 'github-token',
+      at: '2026-03-08T20:05:00.000Z',
+      fetchImpl: (async (input) => {
+        const url = String(input);
+        fetchCalls.push(url);
+        if (url.includes('/compare/base123...head456')) {
+          return new Response(
+            JSON.stringify({
+              commits: [
+                {
+                  sha: 'head456',
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+
+        return new Response(
+          JSON.stringify({
+            sha: 'head456',
+            commit: {
+              author: {
+                name: 'Bikram',
+                date: '2026-03-08T19:59:00.000Z',
+              },
+              message: 'feat: ship compare-range webhook sync',
+            },
+            author: {
+              login: 'bikram',
+            },
+            files: [
+              {
+                filename: 'src/core/cloud-automation.ts',
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }) as typeof fetch,
+    });
+
+    assert.equal(
+      fetchCalls.some((url) => url.includes('/compare/base123...head456')),
+      true,
+    );
+    assert.equal(
+      fetchCalls.some((url) => url.includes('/commits?sha=')),
+      false,
+    );
+    assert.equal(nextState.feed.entries[0]?.sources[0]?.hash, 'head456');
+  });
 });

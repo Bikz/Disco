@@ -1,5 +1,8 @@
 import { runQueuedJobs } from './cloud-store';
-import { fetchGitHubRepoCommits } from './server-github';
+import {
+  fetchGitHubComparedCommits,
+  fetchGitHubRepoCommits,
+} from './server-github';
 import {
   bundleCommits,
   getVisibilityRules,
@@ -30,20 +33,41 @@ export async function runAutomationJobsWithConfig(
     return runQueuedJobs(state, options.at);
   }
 
-  const commits = await fetchGitHubRepoCommits(
-    {
-      owner: state.project.repository.owner,
-      name: state.project.repository.name,
-      branch: state.project.repository.branch,
-    },
-    {
-      days: config.bundling?.days ?? 120,
-      maxCount: getCollectionMaxCount(config),
-      token: options.githubToken,
-      fetchImpl: options.fetchImpl,
-      now: options.now,
-    },
+  const repository = {
+    owner: state.project.repository.owner,
+    name: state.project.repository.name,
+    branch: state.project.repository.branch,
+  };
+  const pendingSyncDeliveries = state.webhookDeliveries.filter(
+    (delivery) =>
+      delivery.event === 'push' &&
+      delivery.status === 'queued' &&
+      delivery.repository?.toLowerCase() ===
+        `${repository.owner}/${repository.name}`.toLowerCase() &&
+      delivery.jobIds.some((jobId) =>
+        state.jobs.some(
+          (job) =>
+            job.id === jobId &&
+            job.kind === 'sync-project' &&
+            job.status === 'queued',
+        ),
+      ),
   );
+  const compareRange = coalesceCompareRange(pendingSyncDeliveries);
+  const commits = compareRange
+    ? await fetchGitHubComparedCommits(repository, {
+        baseSha: compareRange.baseSha,
+        headSha: compareRange.headSha,
+        token: options.githubToken,
+        fetchImpl: options.fetchImpl,
+      })
+    : await fetchGitHubRepoCommits(repository, {
+        days: config.bundling?.days ?? 120,
+        maxCount: getCollectionMaxCount(config),
+        token: options.githubToken,
+        fetchImpl: options.fetchImpl,
+        now: options.now,
+      });
   const visibilityRules = getVisibilityRules(config);
   const visibleCommits = commits.filter((commit) =>
     isCustomerVisible(commit, visibilityRules),
@@ -82,4 +106,31 @@ function getCollectionMaxCount(config: DiscoConfig) {
   const maxEntries = config.bundling?.maxEntries ?? 36;
   const mode = config.bundling?.mode ?? 'deploy';
   return maxEntries * (mode === 'deploy' ? 4 : 14);
+}
+
+function coalesceCompareRange(
+  deliveries: CloudState['webhookDeliveries'],
+): { baseSha: string; headSha: string } | undefined {
+  const compareDeliveries = deliveries.filter(
+    (delivery) =>
+      delivery.compareBaseSha &&
+      delivery.compareHeadSha &&
+      !/^0+$/u.test(delivery.compareBaseSha) &&
+      !/^0+$/u.test(delivery.compareHeadSha),
+  );
+
+  if (compareDeliveries.length === 0) {
+    return undefined;
+  }
+
+  const earliestDelivery = compareDeliveries[compareDeliveries.length - 1];
+  const latestDelivery = compareDeliveries[0];
+  if (!earliestDelivery?.compareBaseSha || !latestDelivery?.compareHeadSha) {
+    return undefined;
+  }
+
+  return {
+    baseSha: earliestDelivery.compareBaseSha,
+    headSha: latestDelivery.compareHeadSha,
+  };
 }

@@ -1242,6 +1242,8 @@ export function queueGitHubWebhookDelivery(
     event: string;
     repository?: string;
     ref?: string;
+    compareBaseSha?: string;
+    compareHeadSha?: string;
     signatureStatus?: WebhookDeliveryRecord['signatureStatus'];
     receivedAt?: string;
     queueJobs?: boolean;
@@ -1268,6 +1270,8 @@ export function queueGitHubWebhookDelivery(
     event: input.event,
     repository: input.repository,
     ref: input.ref,
+    compareBaseSha: normalizeOptionalString(input.compareBaseSha),
+    compareHeadSha: normalizeOptionalString(input.compareHeadSha),
     receivedAt,
     status: jobs.length === 0 ? 'received' : 'queued',
     signatureStatus: input.signatureStatus ?? 'skipped',

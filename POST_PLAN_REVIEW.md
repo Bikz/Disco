@@ -18,22 +18,23 @@
 - GitHub App onboarding can now discover installed repositories from GitHub and sync the connected project's default branch after install.
 - Disco now prefers short-lived GitHub installation access tokens over the static fallback token when app server credentials and an installation id are available.
 - GitHub installation webhooks now update onboarding state directly, and unrelated push webhooks are recorded without triggering noisy sync jobs.
+- Push-triggered hosted sync now prefers exact GitHub compare ranges from webhook `before`/`after` SHAs instead of always rebuilding from a recent commit window.
 
 ## Partial
 
 - User identity now has a real session shell and backend viewer sync, but it is still demo-session auth rather than a server-verified hosted provider.
 - Hosted project selection is now first-class, and role-aware authorization is in place, but identity is still seeded rather than authenticated.
 - Channel setup can now capture destinations, but secret-backed delivery credentials and auth-bound ownership are still missing.
-- GitHub onboarding is now durable through callback, repository discovery, and installation-token-backed server auth, but webhook-backed automation is still missing.
+- GitHub onboarding is now durable through callback, repository discovery, installation-token-backed server auth, and webhook state hydration, but missed-event recovery is still missing.
 - GitHub webhook ingress is now product-aware, but compare-range sync depth and broader missed-event recovery are still incomplete.
+- Hosted sync is now compare-range aware for queued push deliveries, but missed-event recovery and deeper history backfills are still incomplete.
 - GitHub ingestion exists for recent commits, but shipped-boundary compare ranges and historical backfills are still missing.
 - Hosted authorization is role-aware, but review and publish events are still not bound to an authenticated user session.
 
 ## Missing
 
-- GitHub sign-in and compare-range aware webhook-backed GitHub App sync
-- webhook ingress, signature verification, and jobs
-- compare-range and historical backfill ingestion
+- GitHub sign-in and missed-event-resilient GitHub App sync
+- historical backfill ingestion and replay
 - billing, entitlement gating, and ops hardening
 
 ## Remaining Risks
@@ -41,10 +42,10 @@
 - Continuing to build on singleton state would create migration pain later.
 - Demo-session auth improves attribution now, but still needs to be replaced with a real hosted auth provider.
 - GitHub commit-mode writeback is now hosted-safe, but PR-mode and conflict-aware review flows are still missing.
-- GitHub ingestion still needs compare-range and backfill depth before Disco can claim full shipped-state confidence in hosted mode.
-- Self-serve onboarding is much closer, but hosted automation still needs compare-range sync and missed-event recovery before it can be considered production-safe.
-- Repo connection after install is now largely automatic for discovered repos, installation-scoped auth is in place, and webhook state hydration works, but shipped-boundary depth still limits reliability.
+- GitHub ingestion still needs missed-event recovery and backfill depth before Disco can claim full shipped-state confidence in hosted mode.
+- Self-serve onboarding is much closer, but hosted automation still needs resilient recovery when webhooks are delayed or missed before it can be considered production-safe.
+- Repo connection after install is now largely automatic for discovered repos, installation-scoped auth is in place, webhook state hydration works, and compare-range sync is live, but deeper history coverage still limits reliability.
 
 ## Current Recommendation
 
-Move into compare-range GitHub sync and missed-event recovery next. Disco now has a session shell, attributable review and publish actions, onboarding, automation, ingestion, hosted-safe commit-mode writeback, callback-safe install state, post-install repository discovery, installation-scoped server auth, and webhook-aware onboarding; the biggest remaining ship blocker is deeper shipped-boundary ingestion plus resilient recovery when events are delayed or missed.
+Move into missed-event recovery and historical backfill next. Disco now has a session shell, attributable review and publish actions, onboarding, automation, ingestion, hosted-safe commit-mode writeback, callback-safe install state, post-install repository discovery, installation-scoped server auth, webhook-aware onboarding, and compare-range sync; the biggest remaining ship blocker is resilient recovery when events are delayed or missed plus deeper shipped-boundary history.
