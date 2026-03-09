@@ -77,6 +77,27 @@ const convexFns = {
       },
       CloudSnapshot
     >,
+  inviteWorkspaceMember:
+    'cloud:inviteWorkspaceMemberMutation' as unknown as CloudMutationRef<
+      {
+        workspaceSlug?: string;
+        projectSlug?: string;
+        name: string;
+        email: string;
+        role: 'viewer' | 'editor' | 'publisher' | 'admin';
+      },
+      CloudSnapshot
+    >,
+  updateWorkspaceMemberRole:
+    'cloud:updateWorkspaceMemberRoleMutation' as unknown as CloudMutationRef<
+      {
+        workspaceSlug?: string;
+        projectSlug?: string;
+        memberId: string;
+        role: 'viewer' | 'editor' | 'publisher' | 'admin';
+      },
+      CloudSnapshot
+    >,
   generateDraft: 'cloud:generateDraft' as unknown as CloudMutationRef<
     { workspaceSlug?: string; projectSlug?: string },
     CloudSnapshot
@@ -315,6 +336,12 @@ export function useConvexCloudProject() {
   const updateViewerSessionMutation = useMutation(
     convexFns.updateViewerSession,
   );
+  const inviteWorkspaceMemberMutation = useMutation(
+    convexFns.inviteWorkspaceMember,
+  );
+  const updateWorkspaceMemberRoleMutation = useMutation(
+    convexFns.updateWorkspaceMemberRole,
+  );
   const generateDraftMutation = useMutation(convexFns.generateDraft);
   const updateDraftMutation = useMutation(convexFns.updateDraft);
   const assignReviewersMutation = useMutation(convexFns.assignReviewers);
@@ -490,6 +517,8 @@ export function useConvexCloudProject() {
     startGitHubAppInstall,
     updateRepositorySettings,
     updateViewerSession,
+    inviteWorkspaceMember,
+    updateWorkspaceMemberRole,
     runAutomationJobs,
     selectProject,
   };
@@ -553,6 +582,36 @@ export function useConvexCloudProject() {
       updateViewerSessionMutation({
         ...scope,
         ...payload,
+      }),
+    );
+  }
+
+  async function inviteWorkspaceMember(payload: {
+    name: string;
+    email: string;
+    role: 'viewer' | 'editor' | 'publisher' | 'admin';
+  }) {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.setup');
+    await mutate(() =>
+      inviteWorkspaceMemberMutation({
+        ...scope,
+        ...payload,
+      }),
+    );
+  }
+
+  async function updateWorkspaceMemberRole(
+    memberId: string,
+    payload: {
+      role: 'viewer' | 'editor' | 'publisher' | 'admin';
+    },
+  ) {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.setup');
+    await mutate(() =>
+      updateWorkspaceMemberRoleMutation({
+        ...scope,
+        memberId,
+        role: payload.role,
       }),
     );
   }

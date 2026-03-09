@@ -57,6 +57,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - Convex auth snapshots and hosted identity hydration
 - explicit hosted auth runtime modes for production gating
 - split auth gate and inline session surfaces
+- workspace access roster and role editing
 
 ### Missing or not production-ready
 
@@ -147,6 +148,7 @@ Replace demo-session identity with server-verified hosted auth and durable works
 - [x] Convex auth snapshots and hosted identity hydration
 - [x] explicit hosted auth runtime modes for production gating
 - [x] split auth gate and inline session surfaces
+- [x] workspace access roster and role editing
 
 ## Next Phase
 

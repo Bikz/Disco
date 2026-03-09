@@ -55,6 +55,7 @@ export type {
   ReviewMode,
   WebhookDeliveryRecord,
   Workspace,
+  WorkspaceMemberProfile,
   WorkspaceMembership,
   WritebackResult,
   WritebackStrategy,

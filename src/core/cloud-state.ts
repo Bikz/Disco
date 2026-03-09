@@ -1,4 +1,7 @@
-import { createCloudViewerContext } from './cloud';
+import {
+  createCloudViewerContext,
+  syncWorkspaceMembersWithViewer,
+} from './cloud';
 import type {
   ApprovedEntriesDocument,
   CloudProject,
@@ -26,10 +29,17 @@ export function createCloudState(
   project: CloudProject,
   approvedEntries = createApprovedEntriesDocument(feed),
 ): CloudState {
+  const viewer = createCloudViewerContext(project);
   return {
     feed,
-    project,
-    viewer: createCloudViewerContext(project),
+    project: {
+      ...project,
+      workspaceMembers: syncWorkspaceMembersWithViewer(
+        project.workspaceMembers,
+        viewer,
+      ),
+    },
+    viewer,
     approvedEntries,
     webhookDeliveries: [],
     jobs: [],

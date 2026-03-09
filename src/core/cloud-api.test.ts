@@ -763,6 +763,52 @@ describe('cloud api', () => {
     }
   });
 
+  test('manages workspace members over HTTP', async () => {
+    const harness = await createApiHarness();
+
+    try {
+      const invited = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/workspace/members`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            name: 'Taylor Launch',
+            email: 'taylor@acme.test',
+            role: 'editor',
+          }),
+        },
+      );
+      const memberId = invited.project.workspaceMembers.find(
+        (member) => member.email === 'taylor@acme.test',
+      )?.id;
+      assert.ok(memberId);
+
+      const updated = await requestJson<CloudSnapshot>(
+        `${harness.baseUrl}/api/workspace/members/${memberId}`,
+        {
+          method: 'PATCH',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            role: 'publisher',
+          }),
+        },
+      );
+
+      const invitedMember = updated.project.workspaceMembers.find(
+        (member) => member.id === memberId,
+      );
+      assert.equal(invitedMember?.status, 'invited');
+      assert.equal(invitedMember?.role, 'publisher');
+    } finally {
+      await closeServer(harness.server);
+    }
+  });
+
   test('prepares and completes the GitHub App install flow over HTTP', async () => {
     const harness = await createApiHarness();
 

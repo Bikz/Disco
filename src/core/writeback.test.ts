@@ -104,6 +104,7 @@ describe('writeback', () => {
         slug: 'acme',
         plan: 'growth' as const,
       },
+      workspaceMembers: [],
       repository: {
         id: 'repo_1',
         provider: 'github' as const,

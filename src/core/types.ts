@@ -351,6 +351,17 @@ export interface WorkspaceMembership {
   joinedAt: string;
 }
 
+export interface WorkspaceMemberProfile {
+  id: string;
+  name: string;
+  email: string;
+  role: CloudRole;
+  status: WorkspaceMembership['status'];
+  joinedAt: string;
+  imageUrl?: string;
+  authSubject?: string;
+}
+
 export interface CloudProjectReference {
   id: string;
   workspaceId: string;
@@ -704,6 +715,7 @@ export interface CloudProject {
   name: string;
   slug: string;
   workspace: Workspace;
+  workspaceMembers: WorkspaceMemberProfile[];
   repository: RepositoryConnection;
   githubApp: GitHubAppOnboarding;
   environments: ProjectEnvironment[];

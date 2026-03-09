@@ -11,6 +11,7 @@ import {
   createGeneratedDraft,
   getChannelDeliveryLog,
   ingestDeployEvent,
+  inviteWorkspaceMember,
   prepareGitHubAppInstall,
   publishChannel,
   queueGitHubWebhookDelivery,
@@ -29,6 +30,7 @@ import {
   updateProjectSetup,
   updateRepositoryConnection,
   updateViewerSession,
+  updateWorkspaceMemberRole,
 } from './cloud-store';
 import { mergeConfig } from './config';
 import { bundleCommits } from './generation';
@@ -725,6 +727,36 @@ describe('cloud-store', () => {
     assert.equal(updated.viewer.user.authSubject, 'demo:avery@acme.test');
     assert.equal(updated.viewer.membership.role, 'publisher');
     assert.ok(updated.viewer.user.lastSeenAt);
+    assert.equal(updated.project.workspaceMembers[0]?.email, 'avery@acme.test');
+    assert.equal(updated.project.workspaceMembers[0]?.role, 'publisher');
+    assert.equal(updated.project.workspaceMembers[0]?.status, 'active');
+  });
+
+  test('invites workspace members and updates their roles', () => {
+    const { state } = createTestState();
+    const invited = inviteWorkspaceMember(state, {
+      name: 'Taylor Launch',
+      email: 'taylor@acme.test',
+      role: 'editor',
+    });
+
+    assert.equal(invited.project.workspaceMembers.length, 2);
+    assert.equal(
+      invited.project.workspaceMembers[0]?.email,
+      'taylor@acme.test',
+    );
+    assert.equal(invited.project.workspaceMembers[0]?.status, 'invited');
+
+    const invitedMemberId = invited.project.workspaceMembers[0]?.id;
+    assert.ok(invitedMemberId);
+
+    const updatedRole = updateWorkspaceMemberRole(
+      invited,
+      invitedMemberId,
+      'publisher',
+    );
+
+    assert.equal(updatedRole.project.workspaceMembers[0]?.role, 'publisher');
   });
 
   test('tracks GitHub App onboarding across provider changes', () => {

@@ -10,7 +10,10 @@ import {
   assertCanPerform,
   type CloudCapability,
 } from '../src/core/authorization';
-import { createCloudViewerContext } from '../src/core/cloud';
+import {
+  createCloudViewerContext,
+  syncWorkspaceMembersWithViewer,
+} from '../src/core/cloud';
 import {
   canClaimWorkspaceOwnership,
   createCloudAuthSnapshot,
@@ -24,6 +27,7 @@ import {
   createGeneratedDraft,
   getChannelDeliveryLog,
   ingestDeployEvent,
+  inviteWorkspaceMember,
   prepareGitHubAppInstall,
   publishChannel as publishCloudChannelState,
   queueGitHubWebhookDelivery,
@@ -41,6 +45,7 @@ import {
   updateProjectSetup,
   updateRepositoryConnection,
   updateViewerSession as updateViewerSessionState,
+  updateWorkspaceMemberRole,
 } from '../src/core/cloud-store';
 import type {
   ChannelDeliveryRecord,
@@ -218,6 +223,62 @@ export const updateViewerSession = mutation({
         authSubject: args.authSubject,
         role: args.role,
       }),
+    ),
+});
+
+export const inviteWorkspaceMemberMutation = mutation({
+  args: {
+    ...scopeArgs,
+    name: v.string(),
+    email: v.string(),
+    role: v.union(
+      v.literal('viewer'),
+      v.literal('editor'),
+      v.literal('publisher'),
+      v.literal('admin'),
+    ),
+  },
+  handler: async (
+    ctx: GenericMutationCtx<AnyDataModel>,
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      name: string;
+      email: string;
+      role: CloudState['viewer']['membership']['role'];
+    },
+  ) =>
+    mutateStateWithCapability(ctx, args, 'project.setup', (state) =>
+      inviteWorkspaceMember(state, {
+        name: args.name,
+        email: args.email,
+        role: args.role,
+      }),
+    ),
+});
+
+export const updateWorkspaceMemberRoleMutation = mutation({
+  args: {
+    ...scopeArgs,
+    memberId: v.string(),
+    role: v.union(
+      v.literal('viewer'),
+      v.literal('editor'),
+      v.literal('publisher'),
+      v.literal('admin'),
+    ),
+  },
+  handler: async (
+    ctx: GenericMutationCtx<AnyDataModel>,
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      memberId: string;
+      role: CloudState['viewer']['membership']['role'];
+    },
+  ) =>
+    mutateStateWithCapability(ctx, args, 'project.setup', (state) =>
+      updateWorkspaceMemberRole(state, args.memberId, args.role),
     ),
 });
 
@@ -1151,22 +1212,31 @@ function applyHostedIdentity(
     state.viewer.user.imageUrl,
   );
 
+  const viewer: CloudViewerContext = {
+    ...state.viewer,
+    user: {
+      ...state.viewer.user,
+      name: nextName,
+      email: nextEmail,
+      imageUrl: nextImageUrl,
+      authSubject: nextAuthSubject,
+    },
+    membership: {
+      ...state.viewer.membership,
+      role: state.viewer.membership.role ?? 'admin',
+      status: 'active' as const,
+    },
+  };
+
   return {
     ...state,
-    viewer: {
-      ...state.viewer,
-      user: {
-        ...state.viewer.user,
-        name: nextName,
-        email: nextEmail,
-        imageUrl: nextImageUrl,
-        authSubject: nextAuthSubject,
-      },
-      membership: {
-        ...state.viewer.membership,
-        role: state.viewer.membership.role ?? 'admin',
-        status: 'active',
-      },
+    viewer,
+    project: {
+      ...state.project,
+      workspaceMembers: syncWorkspaceMembersWithViewer(
+        state.project.workspaceMembers,
+        viewer,
+      ),
     },
   };
 }

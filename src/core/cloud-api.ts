@@ -19,6 +19,7 @@ import {
   createGeneratedDraft,
   getChannelDeliveryLog,
   ingestDeployEvent,
+  inviteWorkspaceMember,
   prepareGitHubAppInstall,
   publishChannel,
   queueGitHubWebhookDelivery,
@@ -36,6 +37,7 @@ import {
   updateProjectSetup,
   updateRepositoryConnection,
   updateViewerSession,
+  updateWorkspaceMemberRole,
 } from './cloud-store';
 import { resolveProjectSettingsPath } from './config';
 import {
@@ -127,6 +129,64 @@ export function createDiscoCloudApiServer(
       });
       await persistState(state);
       return sendJson(response, 200, createCloudSnapshot(state));
+    }
+
+    if (
+      request.method === 'POST' &&
+      url.pathname === '/api/workspace/members'
+    ) {
+      const payload = await readJson(request);
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'project.setup',
+        async () => {
+          if (!isRecord(payload)) {
+            throw new Error('A valid workspace member payload is required.');
+          }
+
+          state = inviteWorkspaceMember(state, {
+            name: typeof payload.name === 'string' ? payload.name : '',
+            email: typeof payload.email === 'string' ? payload.email : '',
+            role:
+              typeof payload.role === 'string' && isCloudRole(payload.role)
+                ? payload.role
+                : 'viewer',
+          });
+          await persistState(state);
+          return createCloudSnapshot(state);
+        },
+      );
+    }
+
+    if (
+      request.method === 'PATCH' &&
+      url.pathname.startsWith('/api/workspace/members/')
+    ) {
+      const memberId = url.pathname.split('/').pop();
+      const payload = await readJson(request);
+      return handleAuthorizedMutation(
+        response,
+        state,
+        'project.setup',
+        async () => {
+          if (!memberId || !isRecord(payload)) {
+            throw new Error(
+              'A valid workspace member update payload is required.',
+            );
+          }
+
+          if (
+            !(typeof payload.role === 'string' && isCloudRole(payload.role))
+          ) {
+            throw new Error('A valid workspace member role is required.');
+          }
+
+          state = updateWorkspaceMemberRole(state, memberId, payload.role);
+          await persistState(state);
+          return createCloudSnapshot(state);
+        },
+      );
     }
 
     if (request.method === 'POST' && url.pathname === '/api/webhooks/github') {
@@ -1009,7 +1069,7 @@ async function handleAuthorizedMutation(
 
 function applyCorsHeaders(response: ServerResponse) {
   response.setHeader('access-control-allow-origin', '*');
-  response.setHeader('access-control-allow-methods', 'GET,POST,OPTIONS');
+  response.setHeader('access-control-allow-methods', 'GET,POST,PATCH,OPTIONS');
   response.setHeader(
     'access-control-allow-headers',
     'content-type,x-github-delivery,x-github-event,x-hub-signature-256',

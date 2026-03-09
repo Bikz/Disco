@@ -16,6 +16,7 @@ import {
   fetchCloudAutomation,
   fetchCloudSnapshot,
   generateCloudDraft,
+  inviteCloudWorkspaceMember,
   publishCloudChannel,
   recordCloudAnalyticsEvent,
   retryCloudChannel,
@@ -35,6 +36,7 @@ import {
   updateCloudHostedPageSettings,
   updateCloudRepository,
   updateCloudViewerSession,
+  updateCloudWorkspaceMemberRole,
 } from '../core/cloud-client';
 import { discoCloudProject, discoFeed } from '../data/disco-cloud';
 import type {
@@ -154,6 +156,8 @@ export function useLocalCloudProject() {
     startGitHubAppInstall,
     updateRepositorySettings,
     updateViewerSession,
+    inviteWorkspaceMember,
+    updateWorkspaceMemberRole,
     runAutomationJobs,
     selectProject,
   };
@@ -224,6 +228,25 @@ export function useLocalCloudProject() {
 
   async function updateViewerSession(payload: CloudViewerSessionUpdate) {
     await mutate(() => updateCloudViewerSession(payload));
+  }
+
+  async function inviteWorkspaceMember(payload: {
+    name: string;
+    email: string;
+    role: 'viewer' | 'editor' | 'publisher' | 'admin';
+  }) {
+    assertCanPerform(viewer.membership.role, 'project.setup');
+    await mutate(() => inviteCloudWorkspaceMember(payload));
+  }
+
+  async function updateWorkspaceMemberRole(
+    memberId: string,
+    payload: {
+      role: 'viewer' | 'editor' | 'publisher' | 'admin';
+    },
+  ) {
+    assertCanPerform(viewer.membership.role, 'project.setup');
+    await mutate(() => updateCloudWorkspaceMemberRole(memberId, payload));
   }
 
   async function startGitHubAppInstall() {

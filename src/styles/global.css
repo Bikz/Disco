@@ -992,6 +992,36 @@ select {
   margin-top: 18px;
 }
 
+.workspace-member-list {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.workspace-member-row {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr) 180px;
+  align-items: end;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--panel-outline);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.workspace-member-row__identity {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.workspace-member-row__identity span {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.workspace-member-row__role {
+  margin: 0;
+}
+
 .widget-preview strong,
 .review-summary__item strong {
   display: block;
@@ -1420,6 +1450,10 @@ select {
   }
 
   .settings-form__pair {
+    grid-template-columns: 1fr;
+  }
+
+  .workspace-member-row {
     grid-template-columns: 1fr;
   }
 

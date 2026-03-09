@@ -10,6 +10,7 @@ import type {
   PublishedChangelogEntry,
   ReviewDecision,
   Workspace,
+  WorkspaceMemberProfile,
   WorkspaceMembership,
 } from './types';
 
@@ -64,6 +65,7 @@ export function createCloudProject(
     name: feed.project.name,
     slug: feed.project.slug,
     workspace,
+    workspaceMembers: existingProject?.workspaceMembers ?? [],
     repository: {
       id: existingProject?.repository.id ?? 'repo_1',
       provider:
@@ -209,6 +211,39 @@ export function createCloudViewerContext(
         : [currentProject],
     currentProjectId: project.id,
   };
+}
+
+export function createWorkspaceMemberProfile(
+  viewer: CloudViewerContext,
+  existingMember?: WorkspaceMemberProfile,
+): WorkspaceMemberProfile {
+  return {
+    id: existingMember?.id ?? viewer.membership.id,
+    name: viewer.user.name,
+    email: viewer.user.email,
+    role: viewer.membership.role,
+    status: viewer.membership.status,
+    joinedAt: existingMember?.joinedAt ?? viewer.membership.joinedAt,
+    imageUrl: viewer.user.imageUrl,
+    authSubject: viewer.user.authSubject,
+  };
+}
+
+export function syncWorkspaceMembersWithViewer(
+  members: WorkspaceMemberProfile[],
+  viewer: CloudViewerContext,
+): WorkspaceMemberProfile[] {
+  const existingMember = members.find(
+    (member) =>
+      member.authSubject === viewer.user.authSubject ||
+      member.email.toLowerCase() === viewer.user.email.toLowerCase(),
+  );
+  const syncedViewer = createWorkspaceMemberProfile(viewer, existingMember);
+  const remainingMembers = members.filter(
+    (member) => member.id !== existingMember?.id,
+  );
+
+  return [syncedViewer, ...remainingMembers];
 }
 
 export function getReviewDecisionIdForDraft(draftId: string) {

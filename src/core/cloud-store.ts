@@ -3,6 +3,7 @@ import {
   createCloudViewerContext,
   createGitHubAppOnboarding,
   getReviewDecisionIdForDraft,
+  syncWorkspaceMembersWithViewer,
 } from './cloud';
 import { createCloudAuthSnapshot } from './cloud-auth';
 import { createApprovedEntriesDocument } from './cloud-state';
@@ -32,6 +33,7 @@ import type {
   ProjectOutputChannel,
   RepositoryConnectionUpdate,
   WebhookDeliveryRecord,
+  WorkspaceMemberProfile,
   WritebackResult,
 } from './types';
 
@@ -923,23 +925,112 @@ export function updateViewerSession(
   const nextImageUrl = normalizeOptionalString(updates.imageUrl);
   const nextAuthSubject = normalizeOptionalString(updates.authSubject);
 
+  const viewer = {
+    ...state.viewer,
+    user: {
+      ...state.viewer.user,
+      name: nextName ?? state.viewer.user.name,
+      email: nextEmail ?? state.viewer.user.email,
+      imageUrl: nextImageUrl ?? state.viewer.user.imageUrl,
+      authSubject: nextAuthSubject ?? state.viewer.user.authSubject,
+      lastSeenAt: now,
+    },
+    membership: {
+      ...state.viewer.membership,
+      role: updates.role ?? state.viewer.membership.role,
+    },
+  };
+
   return {
     ...state,
-    viewer: {
-      ...state.viewer,
-      user: {
-        ...state.viewer.user,
-        name: nextName ?? state.viewer.user.name,
-        email: nextEmail ?? state.viewer.user.email,
-        imageUrl: nextImageUrl ?? state.viewer.user.imageUrl,
-        authSubject: nextAuthSubject ?? state.viewer.user.authSubject,
-        lastSeenAt: now,
-      },
-      membership: {
-        ...state.viewer.membership,
-        role: updates.role ?? state.viewer.membership.role,
-      },
+    viewer,
+    project: {
+      ...state.project,
+      workspaceMembers: syncWorkspaceMembersWithViewer(
+        state.project.workspaceMembers,
+        viewer,
+      ),
     },
+  };
+}
+
+export function inviteWorkspaceMember(
+  state: CloudState,
+  invitation: {
+    name: string;
+    email: string;
+    role: CloudProject['workspaceMembers'][number]['role'];
+  },
+): CloudState {
+  const email = invitation.email.trim().toLowerCase();
+  const name = invitation.name.trim();
+  if (!email || !name) {
+    return state;
+  }
+
+  const existingMember = state.project.workspaceMembers.find(
+    (member) => member.email.toLowerCase() === email,
+  );
+  const nextMember: WorkspaceMemberProfile = {
+    ...existingMember,
+    id: existingMember?.id ?? `workspace_member_${Date.now()}`,
+    name,
+    email,
+    role: invitation.role,
+    status: existingMember?.status === 'active' ? 'active' : 'invited',
+    joinedAt: existingMember?.joinedAt ?? new Date().toISOString(),
+  };
+
+  return {
+    ...state,
+    project: {
+      ...state.project,
+      workspaceMembers: [
+        nextMember,
+        ...state.project.workspaceMembers.filter(
+          (member) => member.id !== existingMember?.id,
+        ),
+      ],
+    },
+  };
+}
+
+export function updateWorkspaceMemberRole(
+  state: CloudState,
+  memberId: string,
+  role: CloudProject['workspaceMembers'][number]['role'],
+): CloudState {
+  const currentViewerMember = state.project.workspaceMembers.find(
+    (member) => member.id === memberId,
+  );
+
+  if (!currentViewerMember) {
+    throw new Error(`Workspace member ${memberId} not found.`);
+  }
+
+  const project = {
+    ...state.project,
+    workspaceMembers: state.project.workspaceMembers.map((member) =>
+      member.id === memberId ? { ...member, role } : member,
+    ),
+  };
+  const viewer =
+    currentViewerMember.authSubject === state.viewer.user.authSubject ||
+    currentViewerMember.email.toLowerCase() ===
+      state.viewer.user.email.toLowerCase()
+      ? {
+          ...state.viewer,
+          membership: {
+            ...state.viewer.membership,
+            role,
+          },
+        }
+      : state.viewer;
+
+  return {
+    ...state,
+    project,
+    viewer,
   };
 }
 
@@ -1370,10 +1461,17 @@ export function seedCloudStateFromFeed(
   feed: DiscoFeed,
   project: CloudProject,
 ): CloudState {
+  const viewer = createCloudViewerContext(project);
   return {
     feed,
-    project,
-    viewer: createCloudViewerContext(project),
+    project: {
+      ...project,
+      workspaceMembers: syncWorkspaceMembersWithViewer(
+        project.workspaceMembers,
+        viewer,
+      ),
+    },
+    viewer,
     approvedEntries: createApprovedEntriesDocument(feed),
     webhookDeliveries: [],
     jobs: [],
@@ -1392,6 +1490,14 @@ export function syncCloudState(
   nextFeed: DiscoFeed,
 ): CloudState {
   const project = createCloudProject(nextFeed, state.project);
+  const viewer = createCloudViewerContext(project, state.viewer);
+  const syncedProject = {
+    ...project,
+    workspaceMembers: syncWorkspaceMembersWithViewer(
+      project.workspaceMembers,
+      viewer,
+    ),
+  };
 
   return {
     feed: {
@@ -1401,8 +1507,8 @@ export function syncCloudState(
         reviewMode: state.feed.project.reviewMode,
       },
     },
-    project,
-    viewer: createCloudViewerContext(project, state.viewer),
+    project: syncedProject,
+    viewer,
     approvedEntries: state.approvedEntries,
     webhookDeliveries: state.webhookDeliveries,
     jobs: state.jobs,

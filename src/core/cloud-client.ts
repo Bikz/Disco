@@ -43,6 +43,29 @@ export async function updateCloudViewerSession(
   });
 }
 
+export async function inviteCloudWorkspaceMember(payload: {
+  name: string;
+  email: string;
+  role: 'viewer' | 'editor' | 'publisher' | 'admin';
+}) {
+  return request<CloudSnapshot>('/api/workspace/members', {
+    body: JSON.stringify(payload),
+    method: 'POST',
+  });
+}
+
+export async function updateCloudWorkspaceMemberRole(
+  memberId: string,
+  payload: {
+    role: 'viewer' | 'editor' | 'publisher' | 'admin';
+  },
+) {
+  return request<CloudSnapshot>(`/api/workspace/members/${memberId}`, {
+    body: JSON.stringify(payload),
+    method: 'PATCH',
+  });
+}
+
 export async function fetchCloudAutomation() {
   return request<{
     jobs: CloudSnapshot['jobs'];

@@ -7,6 +7,7 @@ import { HostedChangelogPage } from './components/cloud/HostedChangelogPage';
 import { ProductSurfaces } from './components/cloud/ProductSurfaces';
 import { ProjectSetupPanel } from './components/cloud/ProjectSetupPanel';
 import { SessionCard } from './components/cloud/SessionCard';
+import { WorkspaceAccessPanel } from './components/cloud/WorkspaceAccessPanel';
 import { useDiscoCloudRuntime } from './components/providers/DiscoCloudProvider';
 import { UpdateCard } from './components/UpdateCard';
 import {
@@ -35,6 +36,7 @@ export default function App() {
     markDeployConfigured,
     markRepositoryConnected,
     mutating,
+    inviteWorkspaceMember,
     publishChannel,
     project,
     viewer,
@@ -57,6 +59,7 @@ export default function App() {
     updateProjectIdentity,
     updateRepositorySettings,
     updateViewerSession,
+    updateWorkspaceMemberRole,
     runAutomationJobs,
     webhookDeliveries,
     writeback,
@@ -264,6 +267,14 @@ export default function App() {
         onUpdateChannelSettings={updateChannelSettings}
         onUpdateDeploySettings={updateDeploySettings}
         onUpdateRepositorySettings={updateRepositorySettings}
+        project={project}
+        viewer={activeViewer}
+      />
+
+      <WorkspaceAccessPanel
+        authMode={auth.session.mode}
+        onInviteWorkspaceMember={inviteWorkspaceMember}
+        onUpdateWorkspaceMemberRole={updateWorkspaceMemberRole}
         project={project}
         viewer={activeViewer}
       />
