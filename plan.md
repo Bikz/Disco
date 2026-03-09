@@ -56,6 +56,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - GitHub PR-mode writeback with fast-forward-safe branch updates
 - Convex auth snapshots and hosted identity hydration
 - explicit hosted auth runtime modes for production gating
+- split auth gate and inline session surfaces
 
 ### Missing or not production-ready
 
@@ -145,6 +146,7 @@ Replace demo-session identity with server-verified hosted auth and durable works
 - [x] PR-mode GitHub writeback and conflict handling
 - [x] Convex auth snapshots and hosted identity hydration
 - [x] explicit hosted auth runtime modes for production gating
+- [x] split auth gate and inline session surfaces
 
 ## Next Phase
 

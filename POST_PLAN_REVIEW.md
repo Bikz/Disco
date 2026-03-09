@@ -24,6 +24,7 @@
 - Disco now supports GitHub PR-mode writeback, and hosted branch updates fail safely instead of force-updating a remote ref when the managed branch changes.
 - Convex snapshots now carry auth metadata, and hosted authenticated users can hydrate and claim demo-owned workspace membership.
 - Convex-backed deployments can now explicitly require hosted sign-in instead of silently falling back to demo access.
+- The auth UX now separates the full-page access gate from the inline signed-in session card, which makes hosted and demo states clearer.
 
 ## Partial
 

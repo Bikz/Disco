@@ -1,4 +1,4 @@
-import { AuthPanel } from './components/cloud/AuthPanel';
+import { AuthGate } from './components/cloud/AuthGate';
 import { AutomationHealthPanel } from './components/cloud/AutomationHealthPanel';
 import { ControlPlanePanel } from './components/cloud/ControlPlanePanel';
 import { GitHubInstallCallbackPage } from './components/cloud/GitHubInstallCallbackPage';
@@ -6,6 +6,7 @@ import { GitHubOnboardingPanel } from './components/cloud/GitHubOnboardingPanel'
 import { HostedChangelogPage } from './components/cloud/HostedChangelogPage';
 import { ProductSurfaces } from './components/cloud/ProductSurfaces';
 import { ProjectSetupPanel } from './components/cloud/ProjectSetupPanel';
+import { SessionCard } from './components/cloud/SessionCard';
 import { useDiscoCloudRuntime } from './components/providers/DiscoCloudProvider';
 import { UpdateCard } from './components/UpdateCard';
 import {
@@ -118,14 +119,13 @@ export default function App() {
 
   if (auth.requiresSignIn) {
     return (
-      <AuthPanel
+      <AuthGate
         defaultEmail={activeViewer.user.email}
         defaultName={activeViewer.user.name}
         error={auth.error}
         hostedAuthRequired={auth.hostedAuthRequired}
         hostedSignInUrl={auth.hostedSignInUrl}
         onSignIn={auth.signIn}
-        onSignOut={auth.signOut}
         runtimeLabel={auth.runtimeLabel}
         session={auth.session}
         syncing={auth.syncing}
@@ -139,13 +139,8 @@ export default function App() {
       <div className="background-orbit background-orbit--right" />
 
       <section className="hero page-header">
-        <AuthPanel
-          defaultEmail={activeViewer.user.email}
-          defaultName={activeViewer.user.name}
+        <SessionCard
           error={auth.error}
-          hostedAuthRequired={auth.hostedAuthRequired}
-          hostedSignInUrl={auth.hostedSignInUrl}
-          onSignIn={auth.signIn}
           onSignOut={auth.signOut}
           runtimeLabel={auth.runtimeLabel}
           session={auth.session}

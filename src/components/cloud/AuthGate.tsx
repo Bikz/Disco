@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import type { CloudRole, DiscoAuthSession } from '../../lib/types';
 
-interface AuthPanelProps {
+interface AuthGateProps {
   runtimeLabel: string;
   session: DiscoAuthSession;
   syncing: boolean;
@@ -12,70 +12,20 @@ interface AuthPanelProps {
   defaultName: string;
   defaultEmail: string;
   onSignIn: (input: { name: string; email: string; role: CloudRole }) => void;
-  onSignOut: () => void;
 }
 
 const roleOptions: CloudRole[] = ['admin', 'publisher', 'editor', 'viewer'];
 
-export function AuthPanel(props: AuthPanelProps) {
+export function AuthGate(props: AuthGateProps) {
   const [name, setName] = useState(props.defaultName);
   const [email, setEmail] = useState(props.defaultEmail);
-  const [role, setRole] = useState<CloudRole>(props.session.role ?? 'admin');
+  const [role, setRole] = useState<CloudRole>('admin');
 
   useEffect(() => {
-    if (props.session.status === 'signed-in') {
-      setName(props.session.user?.name ?? props.defaultName);
-      setEmail(props.session.user?.email ?? props.defaultEmail);
-      setRole(props.session.role ?? 'admin');
-      return;
-    }
-
     setName(props.defaultName);
     setEmail(props.defaultEmail);
     setRole('admin');
-  }, [
-    props.defaultEmail,
-    props.defaultName,
-    props.session.role,
-    props.session.status,
-    props.session.user?.email,
-    props.session.user?.name,
-  ]);
-
-  if (props.session.status === 'signed-in') {
-    const isHostedSession = props.session.mode === 'hosted';
-    return (
-      <section className="auth-card auth-card--active" aria-live="polite">
-        <div>
-          <span className="auth-card__eyebrow">Session</span>
-          <strong>{props.session.user?.name}</strong>
-          <p>
-            Signed in through{' '}
-            {isHostedSession ? 'hosted authentication' : 'demo access'} for{' '}
-            <strong>{props.runtimeLabel}</strong>. Review and publish events
-            will use this identity.
-          </p>
-        </div>
-        <div className="auth-card__actions">
-          <span className="auth-card__meta">
-            {props.session.user?.email} · {props.session.role}
-          </span>
-          {isHostedSession ? (
-            <span className="auth-card__meta">Managed by Convex auth</span>
-          ) : (
-            <button
-              className="button button--secondary"
-              onClick={props.onSignOut}
-              type="button"
-            >
-              Sign out
-            </button>
-          )}
-        </div>
-        {props.error ? <p className="auth-card__error">{props.error}</p> : null}
-      </section>
-    );
-  }
+  }, [props.defaultEmail, props.defaultName]);
 
   if (props.hostedAuthRequired || props.session.mode === 'hosted') {
     return (
@@ -87,7 +37,7 @@ export function AuthPanel(props: AuthPanelProps) {
           <div className="hero__grid">
             <div>
               <p className="hero__kicker">Hosted authentication detected.</p>
-              <h1>Finalizing your Disco workspace access.</h1>
+              <h1>Finalize your Disco workspace access.</h1>
               <p className="hero__body">
                 {props.hostedAuthRequired
                   ? 'This Disco Cloud environment requires hosted sign-in before the dashboard can load.'
@@ -95,7 +45,11 @@ export function AuthPanel(props: AuthPanelProps) {
               </p>
             </div>
 
-            <section className="auth-card" aria-live="polite">
+            <section
+              aria-busy={props.syncing}
+              aria-live="polite"
+              className="auth-card"
+            >
               <span className="auth-card__eyebrow">Hosted access</span>
               <p className="auth-card__hint">
                 Runtime: <strong>{props.runtimeLabel}</strong>
@@ -143,6 +97,7 @@ export function AuthPanel(props: AuthPanelProps) {
           </div>
 
           <form
+            aria-busy={props.syncing}
             className="auth-card"
             onSubmit={(event) => {
               event.preventDefault();
