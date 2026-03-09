@@ -73,7 +73,7 @@ describe('cloud api', () => {
       skipWebhook: true,
       skipEnrichment: true,
     });
-    const state = await loadCloudState(feed, workspace);
+    const state = await loadCloudState(feed, workspace, config);
     const server = createDiscoCloudApiServer({
       config,
       initialState: state,
@@ -737,7 +737,7 @@ async function createApiHarness(options?: { role?: CloudRole }) {
     skipWebhook: true,
     skipEnrichment: true,
   });
-  const state = await loadCloudState(feed, workspace);
+  const state = await loadCloudState(feed, workspace, config);
   if (options?.role) {
     state.viewer = {
       ...state.viewer,

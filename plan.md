@@ -16,7 +16,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - real multi-project/workspace scoping
 - GitHub App callbacks and install token lifecycle
 - compare-range and backfill ingestion depth
-- production GitHub writeback
+- hosted auth-backed reviewer attribution
 
 ## North Star User Journeys
 
@@ -45,6 +45,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - subscriber capture
 - guided onboarding with editable repository and deploy settings
 - guided onboarding with editable channel destinations
+- production GitHub commit-mode writeback
 
 ### Missing or not production-ready
 
@@ -52,54 +53,54 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - project scoping beyond a singleton state bridge
 - GitHub App install flow
 - webhook ingress and idempotent jobs
-- production GitHub API writeback
+- compare-range and backfill ingestion depth
 - billing and operational hardening
 
 ## Prioritization
 
 ### Current phase
 
-Hosted GitHub ingestion is now the highest-ROI ship blocker.
+Hosted auth and GitHub App install are now the highest-ROI ship blockers.
 
 Reason:
 
-- Disco now has GitHub onboarding, webhook automation, and a first API-backed sync path.
-- The remaining hosted gap is ingestion depth: compare ranges, backfills, and real shipped-boundary computation.
-- Closing that gap gets us much closer to trustworthy production writeback and monetizable hosted automation.
+- Disco now has GitHub onboarding, webhook automation, API-backed sync, and hosted-safe commit-mode writeback.
+- The next blocked North Star journey is self-serve onboarding: a user still cannot authenticate into Disco Cloud or complete a real GitHub App install flow.
+- Closing that gap unlocks attributable review, durable workspace membership, and real repo connection instead of seeded demo state.
 
 ## Active Epic
 
-## Epic 4: Webhook Ingress, Security, and Job Backbone
+## Epic 7: Hosted Auth and GitHub App Install Flow
 
 ### Goal
 
-Give Disco Cloud a production-quality automation backbone: verified webhook ingress, idempotent event handling, and a durable job model that can drive draft generation and publish actions.
+Give Disco Cloud a real hosted identity and installation flow so teams can sign in, connect GitHub, and perform attributable review and publish actions.
 
 ### Acceptance criteria
 
-- webhook payloads have a first-class domain model and are persisted durably
-- GitHub webhook verification and idempotency are designed and scaffolded
-- Disco can enqueue background work instead of coupling product flows to request lifetimes
-- local development retains a simple harness for replaying webhook events
+- hosted users can authenticate into the dashboard
+- GitHub App installation state can be initiated and completed through a real flow
+- review and publish actions are attributed to the signed-in user
+- local development still has a deterministic fallback when hosted credentials are absent
 
 ### Scope for this implementation slice
 
-- add webhook delivery and job records to the shared Cloud model
-- create a verified ingress contract for GitHub webhook payloads
-- add local/job harness primitives that can replay and inspect queued work
-- surface webhook/job health in the dashboard
+- add hosted auth session plumbing and route-level gating
+- add install-state transitions and callback-safe persistence for GitHub App onboarding
+- thread authenticated user identity through review, approval, and publish events
+- preserve current local development flows behind explicit fallback behavior
 
 ### Out of scope for this slice
 
-- API-first GitHub commit ingestion
-- production GitHub writeback
+- compare-range ingestion and historical backfills
+- billing and entitlement gating
 
 ## Next Epics
 
-1. Epic 4: Webhook Ingress, Security, and Job Backbone
-2. Epic 5: API-First GitHub Ingestion and Backfills
-3. Epic 6: Approval, Publish, and GitHub Writeback
-4. Epic 7: Hosted Auth and Attributed User Sessions
+1. Epic 7: Hosted Auth and GitHub App Install Flow
+2. Epic 8: Compare-Range Ingestion and Historical Backfills
+3. Epic 9: GitHub PR Writeback and Conflict Handling
+4. Epic 10: Billing, Entitlements, and Operational Hardening
 
 ## Definition of Done for the current slice
 
@@ -122,32 +123,33 @@ Give Disco Cloud a production-quality automation backbone: verified webhook ingr
 - [x] Webhook deliveries and queued jobs in the shared Cloud model
 - [x] Local API and Convex automation health surfaces
 - [x] API-backed GitHub sync path for hosted automation jobs
+- [x] Hosted-safe GitHub commit-mode writeback for approved changelog publishes
 - [ ] Hosted auth and user attribution
 - [ ] Real GitHub App install and callback flow
 - [ ] Compare-range and backfill ingestion depth
-- [ ] Production GitHub writeback
+- [ ] PR-mode GitHub writeback and conflict handling
 
 ## Next Phase
 
-### Epic 6: Approval, Publish, and GitHub Writeback
+### Epic 7: Hosted Auth and GitHub App Install Flow
 
 #### Goal
 
-Replace the remaining local-only writeback path with production GitHub API writeback so hosted Disco can commit approved artifacts back to customer repos safely.
+Replace seeded viewer state with authenticated hosted users and a real GitHub App installation lifecycle.
 
 #### Acceptance criteria
 
-- Approved draft publish can write back to GitHub without local git access.
-- Branch creation and file updates happen through GitHub APIs.
-- Disco can choose direct commit or PR mode through a hosted-safe execution path.
-- The control plane reports GitHub writeback success and failure clearly.
+- Hosted sessions gate protected routes and actions cleanly.
+- Review, change-request, approval, and publish actions are attributed to the signed-in user.
+- GitHub onboarding can represent real install initiation, callback completion, and repo selection readiness.
+- Local development remains usable without blocking on external credentials.
 
 #### First implementation slice
 
-- add a GitHub writeback service for branch and file updates
-- move the hosted publish flow off local git assumptions
-- preserve the current local git writeback path for OSS/CLI mode
-- surface GitHub writeback metadata in the control plane
+- add hosted auth session abstractions and route guards
+- thread authenticated users through Cloud actions and history
+- scaffold GitHub App callback/install persistence in the project model
+- surface real onboarding progress and blockers in the dashboard
 
 #### Current status
 
@@ -157,5 +159,6 @@ Replace the remaining local-only writeback path with production GitHub API write
 - [x] job queue and idempotency model
 - [x] background automation for draft generation and publish flows
 - [x] API-backed GitHub commit ingestion
-- [ ] compare-range ingestion for shipped boundaries
-- [ ] historical backfills and range-based draft generation
+- [x] GitHub commit-mode writeback for approved publishes
+- [ ] hosted auth and attributed sessions
+- [ ] real install callback and repo discovery flow

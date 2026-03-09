@@ -85,12 +85,12 @@ describe('cloud publish flow', () => {
     assert.ok(feed.entries.length > 0);
     assert.equal(feed.project.name, 'Acme');
 
-    let state = await loadCloudState(feed, workspace);
+    let state = await loadCloudState(feed, workspace, config);
     state = createGeneratedDraft(state);
     assert.ok(state.project.drafts[0]);
     await persistCloudState(state, workspace);
 
-    const persistedDraftState = await loadCloudState(feed, workspace);
+    const persistedDraftState = await loadCloudState(feed, workspace, config);
     const draft = persistedDraftState.project.drafts[0];
     assert.ok(draft);
 
@@ -110,7 +110,11 @@ describe('cloud publish flow', () => {
       await readFile(path.join(workspace, 'output/disco.entries.json'), 'utf8'),
     ) as { entries: Array<{ id: string }> };
     const statePath = resolveCloudStatePath(workspace);
-    const reloadedState = await loadCloudState(result.state.feed, workspace);
+    const reloadedState = await loadCloudState(
+      result.state.feed,
+      workspace,
+      config,
+    );
 
     assert.equal(result.snapshot.feed.project.publishedAt, publishedAt);
     assert.equal(result.state.lastWriteback?.publishedAt, publishedAt);
@@ -140,6 +144,152 @@ describe('cloud publish flow', () => {
       true,
     );
     assert.equal(runGit(workspace, ['status', '--short']).trim(), '');
+  });
+
+  test('uses GitHub API writeback when a hosted token is provided', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'disco-e2e-'));
+    const workspace = path.join(root, 'workspace');
+    const targetRepo = path.join(root, 'target-repo');
+    const publishedAt = '2026-03-08T21:30:00.000Z';
+
+    await initRepo(workspace, {
+      '.gitignore': '.disco\n',
+      'README.md': '# Disco workspace\n',
+      'disco.config.json': JSON.stringify(
+        {
+          productName: 'Acme',
+          repoPath: targetRepo,
+          bundling: {
+            mode: 'deploy',
+            days: 30,
+            maxEntries: 12,
+          },
+          repo: {
+            provider: 'github',
+            repositoryUrl: 'https://github.com/acme/platform',
+          },
+          deploy: {
+            provider: 'none',
+            mode: 'git-only',
+          },
+          outputs: {
+            feedPath: 'output/changelog-feed.json',
+            entriesPath: 'output/disco.entries.json',
+            entriesYamlPath: 'output/disco.entries.yaml',
+            projectSettingsPath: 'output/disco.project.json',
+          },
+          review: {
+            writebackBranch: 'disco/published-changelog',
+            writebackStrategy: 'commit',
+          },
+        },
+        null,
+        2,
+      ),
+    });
+
+    await initRepo(targetRepo, {
+      'README.md': '# Target repo\n',
+    });
+    await commitFile(
+      targetRepo,
+      'src/app/changelog/page.tsx',
+      'export const changelogPage = true;\n',
+      'feat: launch hosted changelog page',
+    );
+
+    const config = await loadDiscoConfig(workspace);
+    const outputPath = resolveConfiguredOutputPath(config, workspace);
+    const feed = await generateUpdates({
+      config,
+      outputPath,
+      skipWebhook: true,
+      skipEnrichment: true,
+    });
+    let state = await loadCloudState(feed, workspace, config);
+    state = createGeneratedDraft(state);
+    const draft = state.project.drafts[0];
+    assert.ok(draft);
+
+    const result = await publishApprovedDraft(
+      state,
+      config,
+      draft.id,
+      workspace,
+      publishedAt,
+      {
+        githubToken: 'github-token',
+        fetchImpl: (async (input, init) => {
+          const url = String(input);
+          if (url.endsWith('/git/ref/heads/disco%2Fpublished-changelog')) {
+            return new Response('{}', { status: 404 });
+          }
+
+          if (url.endsWith('/git/ref/heads/main')) {
+            return new Response(
+              JSON.stringify({
+                object: {
+                  sha: 'base-sha',
+                },
+              }),
+              { status: 200 },
+            );
+          }
+
+          if (url.endsWith('/git/refs')) {
+            return new Response(JSON.stringify({}), { status: 201 });
+          }
+
+          if (url.endsWith('/git/commits/base-sha')) {
+            return new Response(
+              JSON.stringify({
+                tree: {
+                  sha: 'base-tree',
+                },
+              }),
+              { status: 200 },
+            );
+          }
+
+          if (url.endsWith('/git/trees')) {
+            return new Response(
+              JSON.stringify({
+                sha: 'tree-sha',
+              }),
+              { status: 201 },
+            );
+          }
+
+          if (url.endsWith('/git/commits')) {
+            return new Response(
+              JSON.stringify({
+                sha: 'remote-commit-sha',
+              }),
+              { status: 201 },
+            );
+          }
+
+          if (
+            url.endsWith('/git/refs/heads/disco%2Fpublished-changelog') &&
+            init?.method === 'PATCH'
+          ) {
+            return new Response(null, { status: 204 });
+          }
+
+          throw new Error(`Unexpected GitHub writeback request: ${url}`);
+        }) as typeof fetch,
+      },
+    );
+
+    assert.equal(result.state.lastWriteback?.commitSha, 'remote-commit-sha');
+    assert.equal(
+      result.state.lastWriteback?.commitUrl,
+      'https://github.com/acme/platform/commit/remote-commit-sha',
+    );
+    assert.equal(
+      result.state.lastWriteback?.branchUrl,
+      'https://github.com/acme/platform/tree/disco%2Fpublished-changelog',
+    );
   });
 });
 

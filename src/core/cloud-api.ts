@@ -480,6 +480,9 @@ export function createDiscoCloudApiServer(
               draftId,
               repoRoot,
               now(),
+              {
+                githubToken: process.env.DISCO_GITHUB_TOKEN,
+              },
             );
             state = result.state;
             await persistState(state);

@@ -1,3 +1,4 @@
+import path from 'node:path';
 import {
   approveDraft,
   type CloudSnapshot,
@@ -9,6 +10,7 @@ import {
   resolveConfiguredOutputPath,
   resolveProjectSettingsPath,
 } from './config';
+import { commitGitHubWriteback } from './server-github-writeback';
 import type { CloudState, DiscoConfig } from './types';
 import {
   buildFeedFromApprovedEntries,
@@ -18,6 +20,7 @@ import {
   ensureWritebackBranch,
   mergeApprovedEntries,
   readApprovedEntriesDocument,
+  serializeApprovedEntriesYaml,
   toApprovedEntry,
   writeApprovedArtifacts,
   writeProjectSettingsArtifact,
@@ -34,6 +37,10 @@ export async function publishApprovedDraft(
   draftId: string,
   repoRoot = process.cwd(),
   publishedAt = new Date().toISOString(),
+  execution: {
+    githubToken?: string;
+    fetchImpl?: typeof fetch;
+  } = {},
 ): Promise<PublishApprovedDraftResult> {
   const draft = state.project.drafts.find(
     (candidate) => candidate.id === draftId,
@@ -48,8 +55,15 @@ export async function publishApprovedDraft(
     resolveApprovedEntriesYamlPath(config, repoRoot),
     resolveProjectSettingsPath(config, repoRoot),
   ];
-  ensureCleanWriteback(repoRoot, managedPaths);
-  ensureWritebackBranch(config, repoRoot);
+  const useGitHubWriteback =
+    state.project.repository.provider === 'github' &&
+    Boolean(execution.githubToken) &&
+    (config.review?.writebackStrategy ?? 'commit') === 'commit';
+
+  if (!useGitHubWriteback) {
+    ensureCleanWriteback(repoRoot, managedPaths);
+    ensureWritebackBranch(config, repoRoot);
+  }
 
   const approvedEntries = draft.entries.map((entry) =>
     toApprovedEntry(state.feed, draftId, entry, publishedAt),
@@ -75,12 +89,51 @@ export async function publishApprovedDraft(
   writtenPaths.push(
     await writeProjectSettingsArtifact(config, settingsDocument, repoRoot),
   );
-  const writeback = commitWriteback(
-    config,
-    repoRoot,
-    writtenPaths,
-    publishedAt,
-  );
+  const writeback = useGitHubWriteback
+    ? await commitGitHubWriteback({
+        repository: {
+          owner: state.project.repository.owner,
+          name: state.project.repository.name,
+          baseBranch: state.project.repository.branch,
+          branch: config.review?.writebackBranch ?? 'disco/published-changelog',
+          repositoryUrl: config.repo?.repositoryUrl,
+        },
+        files: [
+          {
+            path: path.relative(
+              repoRoot,
+              resolveApprovedEntriesPath(config, repoRoot),
+            ),
+            content: JSON.stringify(nextDocument, null, 2),
+          },
+          {
+            path: path.relative(
+              repoRoot,
+              resolveApprovedEntriesYamlPath(config, repoRoot),
+            ),
+            content: `${serializeApprovedEntriesYaml(nextDocument)}\n`,
+          },
+          {
+            path: path.relative(
+              repoRoot,
+              resolveConfiguredOutputPath(config, repoRoot),
+            ),
+            content: JSON.stringify(nextFeed, null, 2),
+          },
+          {
+            path: path.relative(
+              repoRoot,
+              resolveProjectSettingsPath(config, repoRoot),
+            ),
+            content: JSON.stringify(settingsDocument, null, 2),
+          },
+        ],
+        publishedAt,
+        token: execution.githubToken as string,
+        fetchImpl: execution.fetchImpl,
+        strategy: 'commit',
+      })
+    : commitWriteback(config, repoRoot, writtenPaths, publishedAt);
 
   const nextState = {
     ...approveDraft(

@@ -12,6 +12,7 @@
 - GitHub App onboarding now exists as a durable project-scoped setup surface.
 - Webhook deliveries and queued jobs are now durable, visible parts of the Cloud model.
 - Hosted automation can now refresh from GitHub REST data when a GitHub token is configured.
+- Hosted publish can now write approved changelog artifacts back to GitHub through the Git Data API without relying on local git access.
 
 ## Partial
 
@@ -21,22 +22,23 @@
 - Channel setup can now capture destinations, but secret-backed delivery credentials and auth-bound ownership are still missing.
 - GitHub onboarding is modeled and editable, but real install callbacks, repo discovery, and webhook lifecycle are still missing.
 - GitHub ingestion exists for recent commits, but shipped-boundary compare ranges and historical backfills are still missing.
+- Hosted authorization is role-aware, but review and publish events are still not bound to an authenticated user session.
 
 ## Missing
 
 - GitHub sign-in and GitHub App install flow
 - webhook ingress, signature verification, and jobs
-- production GitHub API ingestion and writeback
+- compare-range and historical backfill ingestion
 - billing, entitlement gating, and ops hardening
 
 ## Remaining Risks
 
 - Continuing to build on singleton state would create migration pain later.
 - Auth without real hosted sessions will eventually limit reviewer attribution and auditability.
-- GitHub writeback still depends on the local path, so the hosted publish loop is not production-ready yet.
+- GitHub commit-mode writeback is now hosted-safe, but PR-mode and conflict-aware review flows are still missing.
 - GitHub ingestion still needs compare-range and backfill depth before Disco can claim full shipped-state confidence in hosted mode.
-- Writeback cannot become production-ready until GitHub API execution replaces the remaining local-only path.
+- Self-serve onboarding still stalls before value because users cannot yet authenticate or complete a real GitHub App install lifecycle.
 
 ## Current Recommendation
 
-Move into GitHub API writeback next, while keeping compare-range and backfill work on deck. Disco now has onboarding, automation, and a first hosted ingestion path; the biggest remaining trust gap is publishing approved artifacts without local git access.
+Move into hosted auth and GitHub App install flow next. Disco now has onboarding, automation, ingestion, and hosted-safe commit-mode writeback; the biggest remaining ship blocker is that the self-serve GitHub-first journey is still simulated instead of real.

@@ -203,11 +203,17 @@ export async function writeApprovedArtifacts(
 
   await Promise.all([
     writeJson(entriesPath, document),
-    writeFile(entriesYamlPath, `${toYaml(document)}\n`),
+    writeFile(entriesYamlPath, `${serializeApprovedEntriesYaml(document)}\n`),
     writeJson(feedPath, feed),
   ]);
 
   return [entriesPath, entriesYamlPath, feedPath];
+}
+
+export function serializeApprovedEntriesYaml(
+  document: ApprovedEntriesDocument,
+) {
+  return toYaml(document);
 }
 
 export async function writeProjectSettingsArtifact(
