@@ -94,6 +94,26 @@ const refs = {
     },
     PublicArtifactRecord | null
   >,
+  upsertPublicArtifact: 'cloud:upsertPublicArtifact' as unknown as MutationRef<
+    {
+      workspaceId: string;
+      projectId: string;
+      kind: 'hosted-page' | 'feed-json' | 'widget-json' | 'widget-script';
+      path: string;
+      contentType: string;
+      etag?: string;
+      publishedAt: string;
+      updatedAt?: string;
+      host?: string;
+      customDomain?: string;
+      domainStatus?:
+        | 'not-configured'
+        | 'pending-verification'
+        | 'verified'
+        | 'attention';
+    },
+    Record<string, unknown>
+  >,
   enqueueJob: 'cloud:enqueueJob' as unknown as MutationRef<
     {
       workspaceSlug: string;
