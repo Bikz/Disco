@@ -1,5 +1,6 @@
 import { AuthGate } from './components/cloud/AuthGate';
 import { AutomationHealthPanel } from './components/cloud/AutomationHealthPanel';
+import { BillingPanel } from './components/cloud/BillingPanel';
 import { ControlPlanePanel } from './components/cloud/ControlPlanePanel';
 import { GitHubInstallCallbackPage } from './components/cloud/GitHubInstallCallbackPage';
 import { GitHubOnboardingPanel } from './components/cloud/GitHubOnboardingPanel';
@@ -35,6 +36,7 @@ export default function App() {
     markChannelsConfigured,
     markDeployConfigured,
     markRepositoryConnected,
+    openBillingPortal,
     mutating,
     inviteWorkspaceMember,
     publishChannel,
@@ -46,6 +48,7 @@ export default function App() {
     discoverGitHubRepositories,
     selectProject,
     subscribe,
+    startBillingCheckout,
     submitReview,
     startGitHubAppInstall,
     syncProject,
@@ -308,6 +311,15 @@ export default function App() {
         writebackCommitSha={writeback?.commitSha}
         writebackMode={writebackMode}
         widgetCount={widgetModel.count}
+      />
+
+      <BillingPanel
+        apiStatus={apiStatus}
+        mutating={mutating}
+        onManageBilling={openBillingPortal}
+        onUpgradePlan={startBillingCheckout}
+        project={project}
+        viewer={activeViewer}
       />
 
       <ProjectSetupPanel

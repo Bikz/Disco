@@ -11,6 +11,8 @@ import {
   configureCloudChannels,
   configureCloudDeploy,
   connectCloudRepository,
+  createBillingCheckoutSession,
+  createBillingPortalSession,
   createCloudProject,
   discoverCloudGitHubRepositories,
   fetchCloudAutomation,
@@ -157,9 +159,11 @@ export function useLocalCloudProject() {
     updateRepositorySettings,
     updateViewerSession,
     inviteWorkspaceMember,
+    openBillingPortal,
     updateWorkspaceMemberRole,
     runAutomationJobs,
     selectProject,
+    startBillingCheckout,
   };
 
   function selectProject(_projectSlug: string) {
@@ -425,6 +429,46 @@ export function useLocalCloudProject() {
 
     assertCanPerform(viewer.membership.role, 'draft.publish');
     await mutate(() => approveCloudDraft(project.drafts[0].id));
+  }
+
+  async function startBillingCheckout(
+    plan: 'starter' | 'growth' | 'enterprise',
+  ) {
+    if (viewer.membership.role !== 'admin') {
+      throw new Error('Only workspace admins can manage Disco billing.');
+    }
+
+    setMutating(true);
+    try {
+      const result = await createBillingCheckoutSession(plan);
+      if (typeof window !== 'undefined') {
+        window.location.assign(result.url);
+      }
+      setApiStatus('connected');
+    } catch {
+      setApiStatus('fallback');
+    } finally {
+      setMutating(false);
+    }
+  }
+
+  async function openBillingPortal() {
+    if (viewer.membership.role !== 'admin') {
+      throw new Error('Only workspace admins can manage Disco billing.');
+    }
+
+    setMutating(true);
+    try {
+      const result = await createBillingPortalSession();
+      if (typeof window !== 'undefined') {
+        window.location.assign(result.url);
+      }
+      setApiStatus('connected');
+    } catch {
+      setApiStatus('fallback');
+    } finally {
+      setMutating(false);
+    }
   }
 
   async function mutate(fn: () => Promise<CloudSnapshot>) {

@@ -14,6 +14,8 @@ import { createCloudAuthSnapshot } from '../core/cloud-auth';
 import {
   approveCloudDraft,
   backfillCloudProject,
+  createBillingCheckoutSession,
+  createBillingPortalSession,
   discoverCloudGitHubRepositories,
   fetchCloudSnapshot,
   updateCloudHostedPageSettings,
@@ -518,9 +520,11 @@ export function useConvexCloudProject() {
     updateRepositorySettings,
     updateViewerSession,
     inviteWorkspaceMember,
+    openBillingPortal,
     updateWorkspaceMemberRole,
     runAutomationJobs,
     selectProject,
+    startBillingCheckout,
   };
 
   async function syncProject() {
@@ -614,6 +618,40 @@ export function useConvexCloudProject() {
         role: payload.role,
       }),
     );
+  }
+
+  async function startBillingCheckout(
+    plan: 'starter' | 'growth' | 'enterprise',
+  ) {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.setup');
+    setMutating(true);
+    try {
+      const result = await createBillingCheckoutSession(plan);
+      if (typeof window !== 'undefined') {
+        window.location.assign(result.url);
+      }
+      setApiStatus('connected');
+    } catch {
+      applyFallbackStatus();
+    } finally {
+      setMutating(false);
+    }
+  }
+
+  async function openBillingPortal() {
+    assertCanPerform(currentSnapshot.viewer.membership.role, 'project.setup');
+    setMutating(true);
+    try {
+      const result = await createBillingPortalSession();
+      if (typeof window !== 'undefined') {
+        window.location.assign(result.url);
+      }
+      setApiStatus('connected');
+    } catch {
+      applyFallbackStatus();
+    } finally {
+      setMutating(false);
+    }
   }
 
   async function updateHostedSettings(payload: HostedPageSettingsUpdate) {

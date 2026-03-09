@@ -7,6 +7,9 @@ import {
   buildHostedSurfaceModel,
   buildWidgetSurfaceModel,
 } from '../../src/core/output';
+import { resolveGitHubServerAccessToken } from '../../src/core/server-github-app-auth';
+import { fetchGitHubRepositories } from '../../src/core/server-github-repositories';
+import { verifyGitHubWebhookSignature } from '../../src/core/server-webhooks';
 import type { DraftBatchUpdate } from '../../src/core/types';
 import {
   createGitHubLogoutResponse,
@@ -189,36 +192,161 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
       return badRequest('A GitHub delivery id is required.');
     }
 
-    const body = (await request.json()) as {
-      workspaceSlug?: string;
-      projectSlug?: string;
-      payload?: Record<string, unknown>;
-    };
-    const workspaceSlug = body.workspaceSlug ?? 'demo-workspace';
-    const projectSlug = body.projectSlug;
-    const syncJob = await convexMutation(convex, convexRefs.enqueueJob, {
-      workspaceSlug,
-      projectSlug,
-      kind: 'sync-project',
-      payload: {
-        event,
-        payload: body.payload,
-      },
+    const rawPayload = await request.text();
+    const signatureStatus = verifyGitHubWebhookSignature(
+      rawPayload,
+      request.headers.get('x-hub-signature-256') ?? undefined,
+      env.githubWebhookSecret,
+    );
+    if (signatureStatus === 'invalid') {
+      return unauthorized('GitHub webhook signature verification failed.');
+    }
+
+    const existing = await convexQuery(convex, convexRefs.getWebhookDelivery, {
+      provider: 'github',
       deliveryId,
     });
-    const draftJob = await convexMutation(convex, convexRefs.enqueueJob, {
-      workspaceSlug,
-      projectSlug,
-      kind: 'generate-draft',
-      payload: {
+    if (existing) {
+      await convexMutation(convex, convexRefs.recordWebhookDelivery, {
+        provider: 'github',
+        workspaceId:
+          typeof existing.workspaceId === 'string'
+            ? existing.workspaceId
+            : undefined,
+        projectId:
+          typeof existing.projectId === 'string'
+            ? existing.projectId
+            : undefined,
+        deliveryId,
         event,
-      },
-      deliveryId: `${deliveryId}:draft`,
+        repository:
+          typeof existing.repository === 'string'
+            ? existing.repository
+            : undefined,
+        ref: typeof existing.ref === 'string' ? existing.ref : undefined,
+        compareBaseSha:
+          typeof existing.compareBaseSha === 'string'
+            ? existing.compareBaseSha
+            : undefined,
+        compareHeadSha:
+          typeof existing.compareHeadSha === 'string'
+            ? existing.compareHeadSha
+            : undefined,
+        receivedAt: new Date().toISOString(),
+        status: 'duplicate',
+        signatureStatus,
+        jobIds: Array.isArray(existing.jobIds)
+          ? existing.jobIds.filter(
+              (value): value is string => typeof value === 'string',
+            )
+          : [],
+        note: 'Duplicate GitHub delivery ignored.',
+      });
+      return json(
+        {
+          accepted: true,
+          duplicate: true,
+          delivery: existing,
+          queuedJobs: [],
+        },
+        { status: 202 },
+      );
+    }
+
+    const parsed = rawPayload.length > 0 ? JSON.parse(rawPayload) : {};
+    const wrapped = isWrappedGitHubWebhookPayload(parsed) ? parsed : null;
+    const payload = wrapped?.payload ?? parsed;
+    const repository =
+      resolveGitHubRepositoryFullName(payload) ?? wrapped?.repository;
+    const workspaceSlug = wrapped?.workspaceSlug;
+    const projectSlug = wrapped?.projectSlug;
+    const compareBaseSha = resolveGitHubCompareBaseSha(payload);
+    const compareHeadSha = resolveGitHubCompareHeadSha(payload);
+
+    const queuedJobs: Array<{ jobId: string }> = [];
+    if (workspaceSlug) {
+      if (
+        (event === 'installation' || event === 'installation_repositories') &&
+        payload &&
+        typeof payload === 'object'
+      ) {
+        const installation = extractGitHubInstallationDetails(payload);
+        if (installation) {
+          const token = await resolveGitHubServerAccessToken({
+            installationId: installation.installationId,
+          });
+          const repositories = token
+            ? await fetchGitHubRepositories({
+                accountLogin: installation.accountLogin,
+                accountType: installation.accountType,
+                installationId: installation.installationId,
+                token,
+              })
+            : [];
+          await convexMutation(convex, convexRefs.saveGitHubInstallation, {
+            workspaceSlug,
+            projectSlug,
+            installationId: installation.installationId,
+            accountLogin: installation.accountLogin,
+            accountType: installation.accountType,
+            repositorySelection: installation.repositorySelection,
+            repositories,
+          });
+        }
+      }
+
+      if (projectSlug && event === 'push') {
+        queuedJobs.push(
+          await convexMutation(convex, convexRefs.enqueueJob, {
+            workspaceSlug,
+            projectSlug,
+            kind: 'sync-project',
+            payload: {
+              event,
+              repository,
+              compareBaseSha,
+              compareHeadSha,
+            },
+            deliveryId,
+          }),
+        );
+        queuedJobs.push(
+          await convexMutation(convex, convexRefs.enqueueJob, {
+            workspaceSlug,
+            projectSlug,
+            kind: 'generate-draft',
+            payload: {
+              event,
+            },
+            deliveryId: `${deliveryId}:draft`,
+          }),
+        );
+      }
+    }
+
+    await convexMutation(convex, convexRefs.recordWebhookDelivery, {
+      provider: 'github',
+      deliveryId,
+      event,
+      repository,
+      ref: resolveGitHubRef(payload) ?? wrapped?.ref,
+      compareBaseSha,
+      compareHeadSha,
+      receivedAt: new Date().toISOString(),
+      status: queuedJobs.length > 0 ? 'queued' : 'received',
+      signatureStatus,
+      jobIds: queuedJobs.map((job) => job.jobId),
+      note:
+        queuedJobs.length > 0
+          ? `Queued ${queuedJobs.length} worker job${queuedJobs.length === 1 ? '' : 's'}.`
+          : 'Stored webhook delivery without an attached Disco project scope.',
     });
+
     return json(
       {
         accepted: true,
-        queuedJobs: [syncJob, draftJob],
+        duplicate: false,
+        queuedJobs,
       },
       { status: 202 },
     );
@@ -581,7 +709,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
   }
 
   if (request.method === 'POST' && url.pathname === '/api/billing/checkout') {
-    const session = await requireSession(request);
+    const session = await requireWorkspaceAdmin(request);
     const payload = (await request.json().catch(() => ({}))) as {
       plan?: 'starter' | 'growth' | 'enterprise';
     };
@@ -607,7 +735,7 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
   }
 
   if (request.method === 'POST' && url.pathname === '/api/billing/portal') {
-    const session = await requireSession(request);
+    const session = await requireWorkspaceAdmin(request);
     if (!env.stripeSecretKey) {
       return badRequest('Stripe billing is not configured.');
     }
@@ -716,6 +844,14 @@ async function requireSession(request: Request) {
   return session;
 }
 
+async function requireWorkspaceAdmin(request: Request) {
+  const session = await requireSession(request);
+  if (session.role !== 'admin') {
+    throw new Error('Only Disco workspace admins can manage billing.');
+  }
+  return session;
+}
+
 function renderHostedHtml(
   productName: string,
   title: string,
@@ -749,6 +885,95 @@ function renderHostedHtml(
     </main>
   </body>
 </html>`;
+}
+
+function isWrappedGitHubWebhookPayload(value: unknown): value is {
+  workspaceSlug?: string;
+  projectSlug?: string;
+  repository?: string;
+  ref?: string;
+  payload?: Record<string, unknown>;
+} {
+  return Boolean(value && typeof value === 'object' && 'payload' in value);
+}
+
+function resolveGitHubRepositoryFullName(payload: unknown) {
+  if (!payload || typeof payload !== 'object') {
+    return undefined;
+  }
+
+  const repository = (payload as { repository?: { full_name?: string } })
+    .repository;
+  return typeof repository?.full_name === 'string'
+    ? repository.full_name
+    : undefined;
+}
+
+function resolveGitHubRef(payload: unknown) {
+  if (!payload || typeof payload !== 'object') {
+    return undefined;
+  }
+
+  const ref = (payload as { ref?: string }).ref;
+  return typeof ref === 'string' ? ref : undefined;
+}
+
+function resolveGitHubCompareBaseSha(payload: unknown) {
+  if (!payload || typeof payload !== 'object') {
+    return undefined;
+  }
+
+  const before = (payload as { before?: string }).before;
+  return typeof before === 'string' ? before : undefined;
+}
+
+function resolveGitHubCompareHeadSha(payload: unknown) {
+  if (!payload || typeof payload !== 'object') {
+    return undefined;
+  }
+
+  const after = (payload as { after?: string }).after;
+  return typeof after === 'string' ? after : undefined;
+}
+
+function extractGitHubInstallationDetails(payload: unknown) {
+  if (!payload || typeof payload !== 'object') {
+    return undefined;
+  }
+
+  const installation = (
+    payload as {
+      installation?: {
+        id?: number | string;
+        account?: { login?: string; type?: string };
+        repository_selection?: 'selected' | 'all';
+      };
+    }
+  ).installation;
+  const accountLogin = installation?.account?.login;
+  const accountType = installation?.account?.type;
+  const installationId =
+    typeof installation?.id === 'number' || typeof installation?.id === 'string'
+      ? String(installation.id)
+      : undefined;
+
+  if (
+    !installationId ||
+    typeof accountLogin !== 'string' ||
+    (accountType !== 'User' && accountType !== 'Organization')
+  ) {
+    return undefined;
+  }
+
+  return {
+    installationId,
+    accountLogin,
+    accountType:
+      accountType === 'Organization'
+        ? ('organization' as const)
+        : ('user' as const),
+    repositorySelection: installation?.repository_selection ?? 'selected',
+  };
 }
 
 function buildWidgetLoaderScript(baseUrl: string) {

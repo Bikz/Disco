@@ -89,6 +89,21 @@ export async function signOutCloudSession() {
   });
 }
 
+export async function createBillingCheckoutSession(
+  plan: 'starter' | 'growth' | 'enterprise',
+) {
+  return request<{ url: string }>('/api/billing/checkout', {
+    method: 'POST',
+    body: JSON.stringify({ plan }),
+  });
+}
+
+export async function createBillingPortalSession() {
+  return request<{ url: string }>('/api/billing/portal', {
+    method: 'POST',
+  });
+}
+
 export async function syncCloudProject() {
   return request<CloudSnapshot>('/api/projects/sync', {
     method: 'POST',
