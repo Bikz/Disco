@@ -1776,7 +1776,11 @@ export const failJob = mutation({
         error: args.error,
       });
     }
-    return { ok: true };
+    return {
+      ok: true,
+      status: nextStatus,
+      retryAt: args.retryAt,
+    };
   },
 });
 

@@ -72,37 +72,52 @@ async function runWorkerLoop() {
       });
       logInfo('Completed Disco worker job.', {
         job_id: claimed.jobId,
+        job_kind: claimed.kind,
         workspace_slug: claimed.workspaceSlug,
         project_slug: claimed.projectSlug,
       });
       emitMetric('worker.job.completed', 1, {
         job_id: claimed.jobId,
+        job_kind: claimed.kind,
         workspace_slug: claimed.workspaceSlug,
         project_slug: claimed.projectSlug,
       });
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Unknown Disco worker error.';
-      await convexMutation(convex, convexRefs.failJob, {
+      const failure = await convexMutation(convex, convexRefs.failJob, {
         jobId: claimed.jobId,
         workerId,
         error: message,
       });
       logError('Disco worker job failed.', error, {
         job_id: claimed.jobId,
+        job_kind: claimed.kind,
         workspace_slug: claimed.workspaceSlug,
         project_slug: claimed.projectSlug,
       });
       captureServerError(error, {
         job_id: claimed.jobId,
+        job_kind: claimed.kind,
         workspace_slug: claimed.workspaceSlug,
         project_slug: claimed.projectSlug,
       });
       emitMetric('worker.job.failed', 1, {
         job_id: claimed.jobId,
+        job_kind: claimed.kind,
+        retry_status: failure?.status,
         workspace_slug: claimed.workspaceSlug,
         project_slug: claimed.projectSlug,
       });
+      if (failure?.status === 'queued' && failure.retryAt) {
+        emitMetric('worker.job.retry_scheduled', 1, {
+          job_id: claimed.jobId,
+          job_kind: claimed.kind,
+          retry_at: failure.retryAt,
+          workspace_slug: claimed.workspaceSlug,
+          project_slug: claimed.projectSlug,
+        });
+      }
     }
   }
 }

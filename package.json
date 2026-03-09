@@ -9,6 +9,7 @@
     "api": "bun run ./scripts/disco-cloud-api.ts",
     "api:dev": "bun run ./apps/api/server.ts",
     "worker:dev": "bun run ./scripts/disco-worker.ts",
+    "alerts:sync": "bun run ./scripts/sync-alert-policies.ts",
     "convex:dev": "convex dev",
     "convex:codegen": "convex codegen",
     "convex:deploy": "convex deploy",

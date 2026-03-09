@@ -453,11 +453,18 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
     }
 
     const payload = await request.text();
-    verifyStripeWebhookSignature({
-      payload,
-      signatureHeader: request.headers.get('stripe-signature'),
-      webhookSecret: env.stripeWebhookSecret,
-    });
+    try {
+      verifyStripeWebhookSignature({
+        payload,
+        signatureHeader: request.headers.get('stripe-signature'),
+        webhookSecret: env.stripeWebhookSecret,
+      });
+    } catch (error) {
+      emitMetric('webhook.stripe.invalid_signature', 1, {
+        request_id: requestId,
+      });
+      throw error;
+    }
 
     const event = parseStripeWebhookEvent(payload);
     const object = event.data.object;
@@ -495,6 +502,11 @@ async function routeRequest(request: Request, url: URL, requestId: string) {
       status: 'processed',
       occurredAt: new Date(event.created * 1000).toISOString(),
       processedAt: new Date().toISOString(),
+    });
+    emitMetric('billing.stripe.webhook.processed', 1, {
+      request_id: requestId,
+      stripe_event_type: event.type,
+      workspace_slug: workspaceSlug,
     });
 
     return json({ accepted: true }, { status: 202 });

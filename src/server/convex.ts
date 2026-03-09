@@ -209,7 +209,7 @@ const refs = {
   >,
   failJob: 'cloud:failJob' as unknown as MutationRef<
     { jobId: string; workerId?: string; error: string; retryAt?: string },
-    { ok: boolean }
+    { ok: boolean; status: 'queued' | 'failed'; retryAt?: string }
   >,
   recordWebhookDelivery:
     'cloud:recordNormalizedWebhookDelivery' as unknown as MutationRef<

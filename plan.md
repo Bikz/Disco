@@ -175,6 +175,7 @@ durable hosted artifact metadata instead of dashboard-era assumptions.
 - [x] host-based public route resolution primitives for custom-domain-ready hosted pages
 - [x] Sentry and OTEL-backed observability hooks for the Bun API and worker
 - [x] custom-domain verification status and DNS check action in the hosted control plane
+- [x] deployable Cloud Monitoring alert policies and operator runbooks
 
 ## Next Phase
 
@@ -208,4 +209,4 @@ Make Disco's monetization and public delivery surfaces production-ready.
 - [x] artifact-first public serving and host resolution
 - [x] custom-domain-ready dashboard status and verification flow
 - [x] Sentry and OTEL hooks for hosted publish, webhook ingress, and worker execution
-- [ ] alert routing and hosted failure runbooks
+- [x] alert routing and hosted failure runbooks

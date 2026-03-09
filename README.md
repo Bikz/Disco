@@ -100,6 +100,13 @@ The local app now includes the Disco Cloud control plane, a production-shaped Bu
 API surface, a background worker, and public hosted endpoints powered by the
 same approved feed data.
 
+Operational commands:
+
+```bash
+bun run check
+bun run alerts:sync
+```
+
 ## Production Runtime
 
 Disco now runs as a Convex-first hosted product with three explicit runtime
@@ -206,6 +213,8 @@ of truth for local and hosted setup. The most important groups are:
 - billing: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
   `STRIPE_PRICE_ID_*`
 - observability: `SENTRY_DSN`, `OTEL_EXPORTER_OTLP_ENDPOINT`
+- hosted domains and ops: `DISCO_HOSTED_DOMAIN_TARGET`,
+  `GCP_MONITORING_NOTIFICATION_CHANNELS`, `DISCO_RUNBOOK_BASE_URL`
 
 AI enrichment:
 
