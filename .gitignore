@@ -5,3 +5,4 @@ output
 .env.local
 disco.config.json
 .disco
+.local
