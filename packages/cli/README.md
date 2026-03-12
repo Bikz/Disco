@@ -1,0 +1,18 @@
+# disco
+
+`disco` is the public CLI for generating Disco changelog feeds from git history.
+
+Common commands:
+
+```bash
+disco init
+disco generate
+disco preview
+disco validate-config
+```
+
+See the root repository docs for installation and configuration:
+
+- [Getting Started](https://github.com/Bikz/Disco/blob/main/docs/getting-started.md)
+- [Config Reference](https://github.com/Bikz/Disco/blob/main/docs/config-reference.md)
+- [Widget & Embed Guide](https://github.com/Bikz/Disco/blob/main/docs/widget-embed-guide.md)

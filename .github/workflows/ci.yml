@@ -40,6 +40,9 @@ jobs:
       - name: Build packages
         run: bun run build
 
+      - name: Validate packed tarballs
+        run: bun run pack:check
+
       - name: Audit dependencies
         run: bun run audit
 

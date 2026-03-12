@@ -4,10 +4,36 @@
   "license": "Apache-2.0",
   "type": "module",
   "description": "CLI for generating Disco changelog feeds from git history.",
+  "homepage": "https://github.com/Bikz/Disco#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Bikz/Disco.git",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/Bikz/Disco/issues"
+  },
+  "main": "./dist/disco.js",
+  "types": "./dist/disco.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
     "@disco/core": "0.1.0"
   },
   "bin": {
-    "disco": "./src/disco.ts"
+    "disco": "./dist/disco.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/generate-updates.d.ts",
+      "import": "./dist/generate-updates.js"
+    },
+    "./package.json": "./package.json"
   }
 }

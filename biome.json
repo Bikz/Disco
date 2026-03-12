@@ -15,6 +15,7 @@
     "includes": [
       "**",
       "!dist",
+      "!**/dist",
       "!node_modules",
       "!.disco",
       "!.orchids",

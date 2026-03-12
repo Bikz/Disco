@@ -4,13 +4,42 @@
   "license": "Apache-2.0",
   "type": "module",
   "description": "Open-core changelog generation engine for Disco.",
+  "homepage": "https://github.com/Bikz/Disco#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Bikz/Disco.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "url": "https://github.com/Bikz/Disco/issues"
+  },
   "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
     "@google/genai": "^1.44.0"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./node": "./src/node.ts",
-    "./types": "./src/types.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js"
+    },
+    "./types": {
+      "types": "./dist/types.d.ts",
+      "import": "./dist/types.js"
+    },
+    "./package.json": "./package.json"
   }
 }

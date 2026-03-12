@@ -7,7 +7,7 @@ filtering, grouping, rule-based narrative generation, and optional AI polish.
 
 ## OSS Scope
 
-This repository is the future public `disco` repo. It contains:
+This repository is the public `disco` repo. It contains:
 
 - `@disco/core`
   - changelog filtering, grouping, generation, provider contracts, feed output,
@@ -16,6 +16,11 @@ This repository is the future public `disco` repo. It contains:
   - local and CI workflows for `init`, `generate`, `preview`,
     `validate-config`, and webhook delivery
 - examples and docs for local usage
+
+Published package targets:
+
+- `@disco/core`
+- `disco`
 
 Disco Cloud, the hosted review/publish product, lives in a separate private
 repository.
@@ -96,6 +101,8 @@ failing.
 - [Config Reference](/Users/bikram/Developer/Disco/docs/config-reference.md)
 - [Feed Schema](/Users/bikram/Developer/Disco/docs/feed-schema.md)
 - [Widget & Embed Guide](/Users/bikram/Developer/Disco/docs/widget-embed-guide.md)
+- [Package Release Process](/Users/bikram/Developer/Disco/docs/package-release.md)
+- [Disco Cloud Integration](/Users/bikram/Developer/Disco/docs/cloud-integration.md)
 - [Upgrade to Disco Cloud](/Users/bikram/Developer/Disco/docs/cloud-upgrade.md)
 - [Open-Source Strategy](/Users/bikram/Developer/Disco/docs/open-source-strategy.md)
 - [Contributing](/Users/bikram/Developer/Disco/CONTRIBUTING.md)
