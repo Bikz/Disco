@@ -84,6 +84,21 @@ bun run webhook:deliver
 bun run check
 ```
 
+## Automate on Deploy
+
+The typical OSS automation pattern is to run Disco as part of your app's build
+or deploy pipeline so the generated feed matches what ships.
+
+Common setups:
+
+- prebuild hook in the app repo
+- GitHub Actions step before deployment
+- post-deploy webhook or deploy hook
+
+See
+[docs/getting-started.md](/Users/bikram/Developer/Disco/docs/getting-started.md)
+for concrete examples of each pattern.
+
 ## Output Artifacts
 
 Disco writes a stable feed plus optional approved-entry artifacts:
