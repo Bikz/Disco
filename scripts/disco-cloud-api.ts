@@ -5,6 +5,12 @@ import {
 } from '../src/core/server';
 import { discoFeed } from '../src/data/disco-cloud';
 
+if (process.env.NODE_ENV === 'production') {
+  throw new Error(
+    'scripts/disco-cloud-api.ts is a local demo server and cannot run in production. Use apps/api/server.ts instead.',
+  );
+}
+
 const config = await loadDiscoConfig();
 const state = await loadCloudState(discoFeed, process.cwd(), config);
 const server = createDiscoCloudApiServer({

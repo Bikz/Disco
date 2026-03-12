@@ -100,6 +100,10 @@ The local app now includes the Disco Cloud control plane, a production-shaped Bu
 API surface, a background worker, and public hosted endpoints powered by the
 same approved feed data.
 
+`bun run api` / `scripts/disco-cloud-api.ts` remain development-only helpers.
+Production deployments must use `bun run api:dev` against `apps/api/server.ts`
+and a hosted Convex backend.
+
 Operational commands:
 
 ```bash
@@ -117,6 +121,10 @@ layers:
 - Bun API for auth, webhooks, billing, public feed delivery, and hosted pages
 - Bun worker for durable background jobs like sync, draft generation, publish,
   and notification fanout
+
+The Bun API now also serves the built dashboard bundle from `dist/` in hosted
+deployments, so production Cloud Run rollouts expose both the control plane and
+the public changelog surfaces from the same runtime boundary.
 
 In production:
 
@@ -206,6 +214,7 @@ Use [`.env.example`](/Users/bikram/Developer/Disco/.env.example) as the source
 of truth for local and hosted setup. The most important groups are:
 
 - runtime: `DISCO_BASE_URL`, `DISCO_CONVEX_URL`, `DISCO_SESSION_SECRET`
+- secure channel delivery: `DISCO_CHANNEL_CREDENTIALS_SECRET`
 - frontend: `VITE_DISCO_API_URL`, `VITE_CONVEX_URL`, `VITE_DISCO_AUTH_*`
 - GitHub OAuth: `GITHUB_OAUTH_CLIENT_ID`,
   `GITHUB_OAUTH_CLIENT_SECRET`, `GITHUB_OAUTH_CALLBACK_URL`
@@ -235,15 +244,21 @@ Optional GitHub onboarding and hosted sync token for local development:
 export DISCO_GITHUB_TOKEN="ghp_..."
 ```
 
-`DISCO_GITHUB_TOKEN` is currently used by the local Cloud API for GitHub
-repository discovery, API-backed sync, and hosted writeback flows while the full
-installation-token lifecycle is still being wired.
+`DISCO_GITHUB_TOKEN` is a local-development fallback only. Production Disco
+Cloud uses GitHub App installation tokens for repository discovery, sync, and
+writeback, and will fail closed if only `DISCO_GITHUB_TOKEN` is configured.
 
 Optional GitHub App server credentials for installation-scoped access:
 
 ```bash
 export DISCO_GITHUB_APP_ID="123456"
 export DISCO_GITHUB_APP_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----"
+```
+
+Optional internal worker secret for production-style local testing:
+
+```bash
+export DISCO_INTERNAL_API_SECRET="replace-with-a-separate-worker-secret"
 ```
 
 When `DISCO_GITHUB_APP_ID`, `DISCO_GITHUB_APP_PRIVATE_KEY`, and a project
@@ -257,6 +272,7 @@ Hosted auth and runtime server requirements:
 export DISCO_BASE_URL="http://localhost:8787"
 export DISCO_CONVEX_URL="https://<your-deployment>.convex.cloud"
 export DISCO_SESSION_SECRET="replace-with-a-long-random-secret"
+export DISCO_CHANNEL_CREDENTIALS_SECRET="replace-with-a-second-long-random-secret"
 export GITHUB_OAUTH_CLIENT_ID="..."
 export GITHUB_OAUTH_CLIENT_SECRET="..."
 export GITHUB_OAUTH_CALLBACK_URL="http://localhost:8787/api/auth/github/callback"
@@ -365,7 +381,7 @@ The current shape is:
 - `scripts/generate-updates.ts`
   CLI-facing orchestration around the core pipeline
 - `scripts/disco-cloud-api.ts`
-  local hosted-control-plane API entrypoint
+  local hosted-control-plane API entrypoint only; disabled in production
 
 ## Current Product Direction
 

@@ -17,6 +17,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - production-grade observability and alerting
 - staging-validated deploy/runbook confidence
 - final hosted auth credential rollout and production environment wiring
+- hosted security hardening and tenant-isolation verification
 
 ## North Star User Journeys
 
@@ -65,6 +66,8 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - Stripe checkout, portal, and webhook billing flow
 - session-scoped hosted control-plane API parity for sync, backfill, repo discovery, and draft approval
 - durable public artifact metadata for hosted page, feed JSON, widget JSON, and widget loader publishing
+- hardened hosted auth/session boundaries and published-only public surfaces
+- artifact-backed public payload storage for hosted HTML, feed JSON, and widget JSON
 
 ### Missing or not production-ready
 
@@ -167,6 +170,7 @@ durable hosted artifact metadata instead of dashboard-era assumptions.
 - [x] Stripe checkout, portal, and webhook billing flow
 - [x] hosted control-plane Bun API parity for current-session bootstrap, backfill, repo discovery, and draft approval
 - [x] durable public artifact metadata sync on hosted publish
+- [x] durable public artifact payload storage and serving for hosted HTML, feed JSON, and widget JSON
 - [x] widget loader support for scoped workspace/project public routes
 - [x] workspace entitlement model for starter, growth, and enterprise
 - [x] server-side gating for webhook automation, backfill, widget access, advanced channel publish, and enterprise custom domains
@@ -178,6 +182,12 @@ durable hosted artifact metadata instead of dashboard-era assumptions.
 - [x] deployable Cloud Monitoring alert policies and operator runbooks
 - [x] deploy-time hosted smoke validation for API, auth, widget, and public surfaces
 - [x] frontend route and panel code-splitting to remove the production bundle warning
+- [x] secure per-channel credential storage for Slack, Discord, and email delivery setup
+- [x] worker-backed publish and delivery execution using stored channel credentials
+- [x] Convex/API/worker snapshot metadata preservation for sync and publish recovery
+- [x] production runtime now fails closed instead of silently booting the demo shell
+- [x] Bun API now serves the built dashboard bundle and deploy workflows inject hosted frontend runtime env
+- [x] hosted auth/session, worker secret, and public-surface hardening for tenant isolation and approved-only output
 
 ## Next Phase
 

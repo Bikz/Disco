@@ -18,6 +18,7 @@ import {
 import {
   canClaimWorkspaceOwnership,
   createCloudAuthSnapshot,
+  isFallbackAuthSubject,
 } from '../src/core/cloud-auth';
 import type { CloudSnapshot } from '../src/core/cloud-store';
 import {
@@ -41,6 +42,7 @@ import {
   unsubscribeSubscriber,
   updateDraftBatch,
   updateGitHubAppOnboarding,
+  updateProjectChannelCredential,
   updateProjectChannelSettings,
   updateProjectEnvironment,
   updateProjectSetup,
@@ -59,6 +61,7 @@ import type {
   ProjectEnvironmentUpdate,
   RepositoryConnectionUpdate,
 } from '../src/core/types';
+import { canAutoGrantHostedWorkspaceAccess } from '../src/server/auth/workspace-access';
 
 const query = queryGeneric;
 const mutation = mutationGeneric;
@@ -758,6 +761,188 @@ export const updateChannel = mutation({
     ),
 });
 
+export const getChannelCredential = query({
+  args: {
+    ...scopeArgs,
+    channelId: v.string(),
+  },
+  handler: async (
+    ctx: GenericQueryCtx<AnyDataModel>,
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      channelId: string;
+    },
+  ) => {
+    const document = await getSnapshotDocument(ctx, args);
+    if (!document) {
+      return null;
+    }
+
+    const state = document.state as CloudState;
+    const record =
+      (await ctx.db.query('channelCredentials').collect()).find(
+        (candidate) =>
+          String(candidate.workspaceId) ===
+            String(state.project.workspace.id) &&
+          String(candidate.projectId) === String(state.project.id) &&
+          candidate.channelId === args.channelId,
+      ) ?? null;
+
+    if (!record) {
+      return null;
+    }
+
+    return {
+      id: String(record._id),
+      workspaceId: String(record.workspaceId),
+      projectId: String(record.projectId),
+      channelId: record.channelId,
+      channelKind: record.channelKind,
+      credentialKind: record.credentialKind,
+      encryptedValue: record.encryptedValue,
+      endpointHint: record.endpointHint,
+      status: record.status,
+      configuredAt: record.configuredAt,
+      updatedAt: record.updatedAt,
+      configuredByUserId: record.configuredByUserId
+        ? String(record.configuredByUserId)
+        : undefined,
+      updatedByLabel: record.updatedByLabel,
+    };
+  },
+});
+
+export const upsertChannelCredential = mutation({
+  args: {
+    ...scopeArgs,
+    channelId: v.string(),
+    channelKind: v.union(
+      v.literal('slack'),
+      v.literal('discord'),
+      v.literal('email-digest'),
+    ),
+    credentialKind: v.union(
+      v.literal('webhook-url'),
+      v.literal('provider-token'),
+    ),
+    encryptedValue: v.optional(v.string()),
+    endpointHint: v.optional(v.string()),
+    credentialLabel: v.optional(v.string()),
+    status: v.optional(
+      v.union(
+        v.literal('missing'),
+        v.literal('configured'),
+        v.literal('invalid'),
+      ),
+    ),
+    updatedByLabel: v.string(),
+    updatedAt: v.string(),
+    clear: v.optional(v.boolean()),
+  },
+  handler: async (
+    ctx: GenericMutationCtx<AnyDataModel>,
+    args: {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      channelId: string;
+      channelKind: 'slack' | 'discord' | 'email-digest';
+      credentialKind: 'webhook-url' | 'provider-token';
+      encryptedValue?: string;
+      endpointHint?: string;
+      status?: 'missing' | 'configured' | 'invalid';
+      updatedByLabel: string;
+      updatedAt: string;
+      clear?: boolean;
+    },
+  ) => {
+    const document = await requireSnapshotDocument(ctx, args);
+    const state = document.state as CloudState;
+    assertCanPerform(state.viewer.membership.role, 'project.setup');
+    const workspace = await findWorkspaceBySlug(
+      ctx,
+      state.project.workspace.slug,
+    );
+    const project = workspace
+      ? await findProjectBySlug(ctx, workspace._id, state.project.slug)
+      : null;
+    if (!workspace || !project) {
+      throw new Error('Unable to resolve the Disco project for credentials.');
+    }
+
+    const channel = state.project.channels.find(
+      (candidate) => candidate.id === args.channelId,
+    );
+    if (!channel || channel.kind !== args.channelKind) {
+      throw new Error(`Channel ${args.channelId} is not configurable.`);
+    }
+
+    const existing =
+      (await ctx.db.query('channelCredentials').collect()).find(
+        (candidate) =>
+          String(candidate.workspaceId) === String(workspace._id) &&
+          String(candidate.projectId) === String(project._id) &&
+          candidate.channelId === args.channelId,
+      ) ?? null;
+    const viewerUser =
+      (await ctx.db.query('users').collect()).find(
+        (candidate) =>
+          (state.viewer.user.authSubject &&
+            candidate.authSubject === state.viewer.user.authSubject) ||
+          candidate.email.toLowerCase() ===
+            state.viewer.user.email.trim().toLowerCase(),
+      ) ?? null;
+
+    if (args.clear) {
+      if (existing) {
+        await ctx.db.delete(existing._id);
+      }
+    } else if (args.encryptedValue && args.endpointHint) {
+      const payload = {
+        workspaceId: workspace._id,
+        projectId: project._id,
+        channelId: args.channelId,
+        channelKind: args.channelKind,
+        credentialKind: args.credentialKind,
+        encryptedValue: args.encryptedValue,
+        endpointHint: args.endpointHint,
+        status: args.status ?? 'configured',
+        updatedAt: args.updatedAt,
+        updatedByLabel: args.updatedByLabel,
+        updatedByUserId: viewerUser?._id,
+        lastValidatedAt: undefined,
+        lastError: undefined,
+      };
+
+      if (existing) {
+        await ctx.db.patch(existing._id, payload);
+      } else {
+        await ctx.db.insert('channelCredentials', payload);
+      }
+    } else {
+      throw new Error('Channel credentials require an encrypted value.');
+    }
+
+    const nextState = updateProjectChannelCredential(state, {
+      id: args.channelId,
+      clear: args.clear,
+      secretValue: args.clear ? undefined : args.encryptedValue,
+      endpointHint: args.clear ? undefined : args.endpointHint,
+      credentialLabel: args.clear ? undefined : args.endpointHint,
+      status: args.clear ? 'missing' : args.status,
+      updatedAt: args.updatedAt,
+      updatedBy: args.updatedByLabel,
+      kind: args.credentialKind,
+    });
+    await ctx.db.patch(document._id, {
+      state: nextState,
+      updatedAt: args.updatedAt,
+    });
+
+    return await createScopedSnapshot(ctx, nextState);
+  },
+});
+
 export const markRepositoryConnected = mutation({
   args: scopeArgs,
   handler: async (
@@ -1030,8 +1215,13 @@ export const getSessionByToken = query({
       (await ctx.db.query('workspaceMembers').collect()).find(
         (record) =>
           String(record.workspaceId) === String(workspace._id) &&
-          String(record.userId) === String(user._id),
+          String(record.userId) === String(user._id) &&
+          record.status === 'active',
       );
+
+    if (workspace && !membership) {
+      return null;
+    }
 
     return {
       sessionToken: args.sessionToken,
@@ -1069,11 +1259,22 @@ export const syncServerSession = mutation({
     const now = new Date().toISOString();
     const users = await ctx.db.query('users').collect();
     let userRecord =
-      users.find(
-        (record) =>
-          record.authSubject === args.user.authSubject ||
-          record.email.toLowerCase() === args.user.email.toLowerCase(),
-      ) ?? null;
+      users.find((record) => record.authSubject === args.user.authSubject) ??
+      null;
+
+    if (!userRecord) {
+      const emailMatch =
+        users.find(
+          (record) =>
+            record.email.toLowerCase() === args.user.email.toLowerCase(),
+        ) ?? null;
+      if (emailMatch && !isFallbackAuthSubject(emailMatch.authSubject)) {
+        throw new Error(
+          'This GitHub account cannot be linked automatically to an existing Disco user.',
+        );
+      }
+      userRecord = emailMatch;
+    }
 
     if (!userRecord) {
       const userId = await ctx.db.insert('users', {
@@ -1087,6 +1288,14 @@ export const syncServerSession = mutation({
       });
       userRecord = await ctx.db.get(userId);
     } else {
+      if (
+        userRecord.authSubject !== args.user.authSubject &&
+        !isFallbackAuthSubject(userRecord.authSubject)
+      ) {
+        throw new Error(
+          'This GitHub account cannot be linked automatically to an existing Disco user.',
+        );
+      }
       await ctx.db.patch(userRecord._id, {
         authSubject: args.user.authSubject,
         email: args.user.email,
@@ -1122,14 +1331,35 @@ export const syncServerSession = mutation({
         String(record.userId) === String(userRecord?._id),
     );
     if (!membership) {
-      const role =
-        String(workspace.ownerUserId) === String(userRecord._id)
-          ? 'admin'
-          : 'viewer';
+      const ownerUserRecord = workspace.ownerUserId
+        ? ((await ctx.db.get(workspace.ownerUserId)) ?? null)
+        : null;
+      const canClaimExistingWorkspace = canAutoGrantHostedWorkspaceAccess({
+        ownerAuthSubject: ownerUserRecord?.authSubject,
+        ownerEmail: ownerUserRecord?.email,
+        requesterEmail: args.user.email,
+      });
+
+      if (!canClaimExistingWorkspace) {
+        throw new Error(
+          'Access to this Disco workspace must be granted by an existing admin.',
+        );
+      }
+
+      if (String(workspace.ownerUserId) !== String(userRecord._id)) {
+        await ctx.db.patch(workspace._id, {
+          ownerUserId: userRecord._id,
+        });
+        workspace = {
+          ...workspace,
+          ownerUserId: userRecord._id,
+        };
+      }
+
       const membershipId = await ctx.db.insert('workspaceMembers', {
         workspaceId: workspace._id,
         userId: userRecord._id,
-        role,
+        role: 'admin',
         status: 'active',
         joinedAt: now,
       });
@@ -2051,6 +2281,7 @@ export const upsertPublicArtifact = mutation({
     ),
     path: v.string(),
     contentType: v.string(),
+    body: v.optional(v.string()),
     etag: v.optional(v.string()),
     publishedAt: v.string(),
     updatedAt: v.optional(v.string()),
@@ -2078,6 +2309,7 @@ export const upsertPublicArtifact = mutation({
       kind: args.kind,
       path: args.path,
       contentType: args.contentType,
+      body: args.body,
       etag: args.etag,
       publishedAt: args.publishedAt,
       updatedAt: args.updatedAt ?? args.publishedAt,
@@ -2205,6 +2437,7 @@ export const getPublicArtifact = query({
       payload: {
         path: record.path,
         contentType: record.contentType,
+        body: record.body,
         etag: record.etag,
         host: record.host,
       },
@@ -2277,6 +2510,10 @@ async function getSnapshotDocument(
     return true;
   });
 
+  if (scope?.workspaceSlug || scope?.projectSlug) {
+    return scoped ?? null;
+  }
+
   return scoped ?? documents[0] ?? null;
 }
 
@@ -2305,9 +2542,13 @@ function snapshotToState(snapshot: CloudSnapshot): CloudState {
     analyticsEvents: [],
     lastWriteback: snapshot.writeback,
     metadata: {
-      stateVersion: 1,
+      stateVersion: snapshot.metadata?.stateVersion ?? 1,
       lastPublishAt:
-        snapshot.writeback?.publishedAt ?? snapshot.feed.project.publishedAt,
+        snapshot.metadata?.lastPublishAt ??
+        snapshot.writeback?.publishedAt ??
+        snapshot.feed.project.publishedAt,
+      lastGitHubSyncAt: snapshot.metadata?.lastGitHubSyncAt,
+      lastGitHubSyncHeadSha: snapshot.metadata?.lastGitHubSyncHeadSha,
     },
   };
 }
@@ -2327,8 +2568,13 @@ function replaceStateFromSnapshot(
     lastWriteback: snapshot.writeback,
     metadata: {
       ...previousState.metadata,
+      ...snapshot.metadata,
+      stateVersion:
+        snapshot.metadata?.stateVersion ?? previousState.metadata.stateVersion,
       lastPublishAt:
-        snapshot.writeback?.publishedAt ?? snapshot.feed.project.publishedAt,
+        snapshot.metadata?.lastPublishAt ??
+        snapshot.writeback?.publishedAt ??
+        snapshot.feed.project.publishedAt,
     },
   };
 }

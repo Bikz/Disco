@@ -224,6 +224,17 @@ export default defineSchema({
     publishedUrl: v.optional(v.string()),
     lastPublishedAt: v.optional(v.string()),
     subscriberCount: v.optional(v.number()),
+    credentialStatus: v.optional(
+      v.union(
+        v.literal('missing'),
+        v.literal('configured'),
+        v.literal('invalid'),
+      ),
+    ),
+    credentialLabel: v.optional(v.string()),
+    credentialUpdatedAt: v.optional(v.string()),
+    credentialUpdatedBy: v.optional(v.string()),
+    credentialEndpointHint: v.optional(v.string()),
     domainStatus: v.optional(
       v.union(
         v.literal('not-configured'),
@@ -235,6 +246,35 @@ export default defineSchema({
   })
     .index('by_project', ['projectId'])
     .index('by_project_and_kind', ['projectId', 'kind']),
+  channelCredentials: defineTable({
+    workspaceId: v.id('workspaces'),
+    projectId: v.id('projects'),
+    channelId: v.string(),
+    channelKind: v.union(
+      v.literal('slack'),
+      v.literal('discord'),
+      v.literal('email-digest'),
+    ),
+    credentialKind: v.union(
+      v.literal('webhook-url'),
+      v.literal('provider-token'),
+    ),
+    encryptedValue: v.string(),
+    endpointHint: v.string(),
+    status: v.union(
+      v.literal('missing'),
+      v.literal('configured'),
+      v.literal('invalid'),
+    ),
+    configuredAt: v.string(),
+    updatedAt: v.string(),
+    configuredByUserId: v.optional(v.id('users')),
+    updatedByLabel: v.string(),
+    lastValidatedAt: v.optional(v.string()),
+    lastError: v.optional(v.string()),
+  })
+    .index('by_project_and_channel', ['projectId', 'channelId'])
+    .index('by_workspace_and_channel', ['workspaceId', 'channelId']),
   githubInstallations: defineTable({
     workspaceId: v.id('workspaces'),
     provider: v.literal('github'),
@@ -494,6 +534,7 @@ export default defineSchema({
     ),
     path: v.string(),
     contentType: v.string(),
+    body: v.optional(v.string()),
     etag: v.optional(v.string()),
     publishedAt: v.string(),
     updatedAt: v.string(),

@@ -12,6 +12,11 @@ interface ChannelPublishResult {
   error?: string;
 }
 
+export interface ChannelPublishCredentials {
+  webhookUrl?: string;
+  providerToken?: string;
+}
+
 type ChannelPublisher = (
   snapshot: CloudSnapshot,
   channel: ProjectOutputChannel,
@@ -52,6 +57,7 @@ export async function publishToChannel(
   snapshot: CloudSnapshot,
   channel: ProjectOutputChannel,
   config: DiscoConfig,
+  credentials: ChannelPublishCredentials = {},
 ): Promise<ChannelPublishResult> {
   const publisher = publishers[channel.kind];
   if (!publisher) {
@@ -62,7 +68,31 @@ export async function publishToChannel(
     };
   }
 
-  return publisher(snapshot, channel, config);
+  if (channel.kind === 'email-digest' && !credentials.providerToken) {
+    return {
+      status: 'failed',
+      summary: 'Email digest delivery is not configured.',
+      error:
+        'Configure an email delivery credential before publishing this channel.',
+    };
+  }
+
+  return publisher(
+    snapshot,
+    channel,
+    credentials.webhookUrl
+      ? {
+          ...config,
+          webhookUrl: credentials.webhookUrl,
+          webhookFormat:
+            channel.kind === 'slack'
+              ? 'slack'
+              : channel.kind === 'discord'
+                ? 'discord'
+                : config.webhookFormat,
+        }
+      : config,
+  );
 }
 
 async function deliverWebhook(

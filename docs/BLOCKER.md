@@ -1,74 +1,97 @@
-# Blocker: Production Hosted Sign-In Requires Live Identity Provider Configuration
+# Blocker: Live Hosted Environment Validation Requires External Credentials and Cloud Access
 
 ## What happened
 
-Disco Cloud now has:
+Disco is now locally production-shaped:
 
-- Convex-backed auth snapshots
-- hosted identity hydration and workspace claiming
-- production-safe auth runtime modes
-- hosted sign-in and sign-out URL support
-- demo fallback preserved for local development
+- GitHub-only human login is wired through the Bun API
+- GitHub App install, webhook, repo discovery, compare-range sync, backfill, and writeback flows are implemented
+- Convex is the durable hosted state path
+- Bun API and worker are the production runtime boundary
+- Stripe checkout, portal, and webhook reconciliation are implemented
+- public hosted page, feed JSON, widget JSON, and widget loader are live in the Bun API
+- the Bun API now serves the built dashboard bundle
+- CI, deploy workflows, smoke checks, Sentry/OTEL hooks, alert sync, and runbooks are in the repo
+- production now fails closed instead of silently booting the demo runtime
 
-The remaining missing piece in the core hosted journey is a fully working,
-provider-backed sign-in flow that can be exercised end to end in the dashboard
-and validated against real hosted sessions.
+The remaining gap is no longer inside the repository: the full SaaS needs a
+real hosted environment with valid credentials and provider configuration to be
+exercised end to end.
 
 ## Why this blocks progress
 
-At this point, the remaining work is not a purely local repo problem. To finish
-the hosted auth journey safely, Disco needs real external identity-provider
-configuration, including at least one of:
+The remaining acceptance criteria depend on systems that do not exist in this
+workspace alone:
 
-- a live Convex auth deployment wired to a real OIDC provider
-- the provider choice Disco should standardize on for production
-- sign-in/sign-out endpoints that are backed by real session issuance, not just
-  placeholder URLs
+- GitHub OAuth client and callback configured against a live deployed URL
+- GitHub App credentials plus a real installation against a live org/repo
+- Convex hosted deployment and deploy key
+- Stripe live or test workspace with real webhook delivery
+- Google Cloud / Cloud Run staging or production services
+- GitHub Environment secrets and variables for the deploy workflow
+- optional Sentry / OTEL endpoints for real signal validation
 
-Without that configuration, any further auth implementation would be speculative
-and risk baking the wrong provider contract into the product.
+Without those external resources, I can keep changing code locally, but I
+cannot truthfully prove:
 
-Because user journey 1 ("sign in with GitHub / hosted identity and create a
-project") is still incomplete, it would be a mistake to move on to unrelated
-new features before this is resolved.
+- real GitHub sign-in and session persistence in hosted mode
+- real GitHub App installation callbacks and webhook signature validation
+- real repository reads and writeback against GitHub APIs from the deployed app
+- real Stripe checkout, portal, and webhook entitlements
+- real staging deployment and post-deploy smoke success
+
+At this point, continuing to code around those unknowns would be speculative and
+lower-value than documenting the exact external path needed to finish.
 
 ## What was tried
 
-- Added Convex auth session metadata to Cloud snapshots.
-- Added hosted identity hydration and durable workspace claiming.
-- Added explicit hosted-auth runtime modes for production gating.
-- Added hosted sign-in and sign-out URL support in the dashboard shell.
-- Split the auth gate from the signed-in session card to make hosted vs demo
-  flows coherent.
-- Preserved demo fallback for local development and tests so the repo remains
-  operable without external credentials.
+- completed the Bun API and worker runtime
+- moved durable runtime behavior to Convex
+- added production-safe auth and session handling
+- implemented GitHub App token caching, repo discovery, webhook ingestion, and
+  compare-range sync
+- implemented safe GitHub commit and PR writeback
+- added secure channel credential storage and worker-backed delivery
+- added public hosted/feed/widget routes and dashboard bundle serving
+- added Stripe billing endpoints and webhook handling
+- added CI, Cloud Run deploy workflows, smoke checks, observability hooks, and
+  alert policy sync
+- tightened production runtime guards so misconfigured deploys fail closed
 
-These changes fully prepared Disco for real hosted auth, but they do not create
-real provider sessions by themselves.
+These changes leave the codebase ready for real hosted validation, but they do
+not provide the external accounts, secrets, and infrastructure needed to finish
+the last mile.
 
 ## Possible paths forward
 
-1. **Provide real provider configuration**
-   - Supply the production or staging Convex auth/OIDC configuration and the
-     corresponding sign-in/sign-out endpoints.
-   - Best path if the goal is to keep the current Convex auth direction.
+1. **Provision a staging environment**
+   - create or confirm a Convex deployment
+   - create or confirm a GCP project / Cloud Run target
+   - configure GitHub Environment secrets and variables used by
+     `.github/workflows/deploy.yml`
 
-2. **Choose and standardize a hosted provider contract**
-   - If Convex auth should remain the long-term path, document the exact
-     provider and deployment contract.
-   - If a different hosted provider should own login, decide that before more
-     auth code is added.
+2. **Configure GitHub production integrations**
+   - create or reuse a GitHub OAuth app for human sign-in
+   - create or reuse a GitHub App for repo access and webhook delivery
+   - install the app on at least one real test repository
 
-3. **Create a dedicated staging auth environment**
-   - Stand up a staging Convex deployment with real OIDC credentials so the
-     remaining auth journey can be finished and validated safely before
-     production.
+3. **Configure billing**
+   - create Stripe test products/prices
+   - register the webhook endpoint against the deployed API
+   - provide the Stripe secrets and price IDs
+
+4. **Run the hosted deploy and smoke loop**
+   - run the staging deploy workflow
+   - verify `/api/health`, GitHub OAuth redirect, widget loader, hosted page,
+     and public feed
+   - complete a real sign-in, install, sync, draft, publish, and billing cycle
 
 ## Immediate next step once unblocked
 
-Once real provider configuration exists, the next implementation slice should:
+Once those credentials and environments exist, the next execution pass should:
 
-1. mount the real hosted auth provider in the dashboard
-2. validate the full sign-in -> snapshot hydration -> workspace membership ->
-   sign-out loop end to end
-3. remove any remaining demo-only affordances from hosted-required environments
+1. deploy staging through the GitHub workflow
+2. run the hosted smoke suite against the live URL
+3. validate the full GitHub sign-in -> install -> sync -> draft -> publish loop
+4. validate Stripe checkout and portal flows
+5. record any live-environment bugs as the final production hardening pass

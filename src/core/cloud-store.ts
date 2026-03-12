@@ -28,6 +28,7 @@ import type {
   GitHubAppOnboardingUpdate,
   HostedPageSettingsUpdate,
   OutputChannelKind,
+  ProjectChannelCredentialUpdate,
   ProjectChannelUpdate,
   ProjectEnvironmentUpdate,
   ProjectOutputChannel,
@@ -47,6 +48,7 @@ export interface CloudSnapshot {
   webhookDeliveries: WebhookDeliveryRecord[];
   jobs: CloudJobRecord[];
   writeback?: WritebackResult;
+  metadata?: CloudState['metadata'];
   hosted: ReturnType<typeof buildHostedSurfaceModel>;
   widget: ReturnType<typeof buildWidgetSurfaceModel>;
 }
@@ -68,6 +70,7 @@ export function createCloudSnapshot(
     webhookDeliveries: state.webhookDeliveries,
     jobs: state.jobs,
     writeback: state.lastWriteback,
+    metadata: state.metadata,
     hosted: buildHostedSurfaceModel(state.feed, undefined, hostedChannel),
     widget: buildWidgetSurfaceModel(state.feed),
   };
@@ -1298,19 +1301,102 @@ export function updateProjectChannelSettings(
           channel.destinationLabel;
         const publishedUrl =
           normalizeOptionalString(updates.publishedUrl) ?? channel.publishedUrl;
+        const credentialStatus =
+          updates.credentialStatus ?? channel.credentialStatus;
+        const credentialLabel =
+          normalizeOptionalString(updates.credentialLabel) ??
+          channel.credentialLabel;
+        const credentialUpdatedAt =
+          normalizeOptionalString(updates.credentialUpdatedAt) ??
+          channel.credentialUpdatedAt;
+        const credentialUpdatedBy =
+          normalizeOptionalString(updates.credentialUpdatedBy) ??
+          channel.credentialUpdatedBy;
+        const credentialEndpointHint =
+          normalizeOptionalString(updates.credentialEndpointHint) ??
+          channel.credentialEndpointHint;
         const requiresDestination =
           channel.kind === 'slack' ||
           channel.kind === 'discord' ||
           channel.kind === 'email-digest';
+        const requiresCredential =
+          channel.kind === 'slack' ||
+          channel.kind === 'discord' ||
+          channel.kind === 'email-digest';
         const configured =
-          !requiresDestination ||
-          (destinationLabel?.trim().length ?? 0) > 0 ||
-          (publishedUrl?.trim().length ?? 0) > 0;
+          (!requiresDestination ||
+            (destinationLabel?.trim().length ?? 0) > 0 ||
+            (publishedUrl?.trim().length ?? 0) > 0) &&
+          (!requiresCredential || credentialStatus === 'configured');
 
         return {
           ...channel,
           destinationLabel,
           publishedUrl,
+          credentialStatus,
+          credentialLabel,
+          credentialUpdatedAt,
+          credentialUpdatedBy,
+          credentialEndpointHint,
+          status:
+            channel.publishStatus === 'published'
+              ? channel.status
+              : configured
+                ? 'draft'
+                : 'attention',
+        };
+      }),
+    },
+  };
+}
+
+export function updateProjectChannelCredential(
+  state: CloudState,
+  updates: ProjectChannelCredentialUpdate & {
+    credentialLabel?: string;
+    endpointHint?: string;
+    status?: 'missing' | 'configured' | 'invalid';
+    updatedAt: string;
+    updatedBy?: string;
+  },
+): CloudState {
+  return {
+    ...state,
+    project: {
+      ...state.project,
+      channels: state.project.channels.map((channel) => {
+        if (channel.id !== updates.id) {
+          return channel;
+        }
+
+        const credentialStatus =
+          updates.status ??
+          (updates.clear || !normalizeOptionalString(updates.secretValue)
+            ? ('missing' as const)
+            : ('configured' as const));
+        const hasDestination =
+          (channel.destinationLabel?.trim().length ?? 0) > 0 ||
+          (channel.publishedUrl?.trim().length ?? 0) > 0;
+        const configured =
+          channel.kind === 'slack' ||
+          channel.kind === 'discord' ||
+          channel.kind === 'email-digest'
+            ? credentialStatus === 'configured' && hasDestination
+            : hasDestination;
+
+        return {
+          ...channel,
+          credentialStatus,
+          credentialLabel:
+            credentialStatus === 'configured'
+              ? updates.credentialLabel
+              : undefined,
+          credentialEndpointHint:
+            credentialStatus === 'configured' || credentialStatus === 'invalid'
+              ? updates.endpointHint
+              : undefined,
+          credentialUpdatedAt: updates.updatedAt,
+          credentialUpdatedBy: updates.updatedBy,
           status:
             channel.publishStatus === 'published'
               ? channel.status

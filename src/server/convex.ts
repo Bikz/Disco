@@ -2,7 +2,12 @@ import { ConvexHttpClient } from 'convex/browser';
 import type { FunctionReference } from 'convex/server';
 import { anyApi } from 'convex/server';
 import type { CloudSnapshot } from '../core/cloud-store';
-import type { CloudRole, DiscoFeed, DraftBatchUpdate } from '../core/types';
+import type {
+  ChannelCredentialRecord,
+  CloudRole,
+  DiscoFeed,
+  DraftBatchUpdate,
+} from '../core/types';
 
 export interface DiscoServerSessionRecord {
   _id?: string;
@@ -34,11 +39,16 @@ export interface ServerAuthIdentity {
 }
 
 export interface PublicArtifactRecord {
-  [key: string]: unknown;
   workspaceSlug: string;
   projectSlug: string;
   artifactKind: 'feed' | 'widget' | 'page';
-  payload: Record<string, unknown>;
+  payload: {
+    path: string;
+    contentType: string;
+    body?: string;
+    etag?: string;
+    host?: string;
+  };
   updatedAt: string;
 }
 
@@ -120,6 +130,7 @@ const refs = {
       kind: 'hosted-page' | 'feed-json' | 'widget-json' | 'widget-script';
       path: string;
       contentType: string;
+      body?: string;
       etag?: string;
       publishedAt: string;
       updatedAt?: string;
@@ -133,6 +144,32 @@ const refs = {
     },
     Record<string, unknown>
   >,
+  getChannelCredential: 'cloud:getChannelCredential' as unknown as QueryRef<
+    {
+      workspaceSlug?: string;
+      projectSlug?: string;
+      channelId: string;
+    },
+    ChannelCredentialRecord | null
+  >,
+  upsertChannelCredential:
+    'cloud:upsertChannelCredential' as unknown as MutationRef<
+      {
+        workspaceSlug?: string;
+        projectSlug?: string;
+        channelId: string;
+        channelKind: 'slack' | 'discord' | 'email-digest';
+        credentialKind: 'webhook-url' | 'provider-token';
+        encryptedValue?: string;
+        endpointHint?: string;
+        credentialLabel?: string;
+        status?: 'missing' | 'configured' | 'invalid';
+        updatedByLabel: string;
+        updatedAt: string;
+        clear?: boolean;
+      },
+      CloudSnapshot
+    >,
   enqueueJob: 'cloud:enqueueJob' as unknown as MutationRef<
     {
       workspaceSlug: string;

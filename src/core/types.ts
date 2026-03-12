@@ -27,6 +27,8 @@ export type ChannelDeliveryState =
   | 'delivering'
   | 'delivered'
   | 'failed';
+export type ChannelCredentialStatus = 'missing' | 'configured' | 'invalid';
+export type ChannelCredentialKind = 'webhook-url' | 'provider-token';
 export type CloudRole = 'viewer' | 'editor' | 'publisher' | 'admin';
 export type CloudAuthStatus = 'signed-in' | 'signed-out';
 export type CloudAuthMode = 'demo' | 'hosted';
@@ -434,6 +436,30 @@ export interface ProjectChannelUpdate {
   id: string;
   destinationLabel?: string;
   publishedUrl?: string;
+  credentialStatus?: ChannelCredentialStatus;
+  credentialLabel?: string;
+  credentialUpdatedAt?: string;
+  credentialUpdatedBy?: string;
+  credentialEndpointHint?: string;
+}
+
+export interface ProjectChannelCredentialUpdate {
+  id: string;
+  secretValue?: string;
+  clear?: boolean;
+  destinationLabel?: string;
+  publishedUrl?: string;
+  kind?: ChannelCredentialKind;
+}
+
+export interface ResolvedChannelCredential {
+  channelId: string;
+  kind: Extract<OutputChannelKind, 'slack' | 'discord' | 'email-digest'>;
+  credentialKind: ChannelCredentialKind;
+  secret: string;
+  label?: string;
+  endpointHint?: string;
+  updatedAt: string;
 }
 
 export interface GitHubAppOnboarding {
@@ -675,6 +701,11 @@ export interface ProjectOutputChannel {
   deliveryLog?: ChannelDeliveryRecord[];
   deliverySummary?: string;
   subscriberCount?: number;
+  credentialStatus?: ChannelCredentialStatus;
+  credentialLabel?: string;
+  credentialUpdatedAt?: string;
+  credentialUpdatedBy?: string;
+  credentialEndpointHint?: string;
   subdomain?: string;
   customDomain?: string;
   domainStatus?: HostedDomainStatus;
@@ -839,6 +870,22 @@ export interface BillingEventRecord {
   error?: string;
 }
 
+export interface ChannelCredentialRecord {
+  id: string;
+  workspaceId: string;
+  projectId: string;
+  channelId: string;
+  channelKind: Extract<OutputChannelKind, 'slack' | 'discord' | 'email-digest'>;
+  credentialKind: ChannelCredentialKind;
+  encryptedValue: string;
+  endpointHint: string;
+  status: ChannelCredentialStatus;
+  configuredAt: string;
+  updatedAt: string;
+  configuredByUserId?: string;
+  updatedByLabel: string;
+}
+
 export type PublicArtifactKind =
   | 'hosted-page'
   | 'feed-json'
@@ -852,6 +899,7 @@ export interface PublicArtifactRecord {
   kind: PublicArtifactKind;
   path: string;
   contentType: string;
+  body?: string;
   etag?: string;
   publishedAt: string;
   updatedAt: string;

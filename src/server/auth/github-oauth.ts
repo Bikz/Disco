@@ -105,24 +105,32 @@ export async function createGitHubOAuthCallbackResponse(input: {
     profile,
   });
   const location =
-    statePayload.returnTo ??
+    sanitizeReturnToPath(statePayload.returnTo) ??
     `/${session.identity.workspaceSlug}/${statePayload.projectSlug ?? ''}`.replace(
       /\/$/u,
       '',
     ) ??
     '/';
 
-  return redirect(location, 302, {
-    'set-cookie': [
-      createSessionCookie(session.sessionToken, input.env),
-      createCookie(OAUTH_STATE_COOKIE, '', {
-        httpOnly: true,
-        sameSite: 'Lax',
-        secure: input.env.nodeEnv === 'production',
-        path: '/',
-        maxAgeSeconds: 0,
-      }),
-    ].join(', '),
+  const headers = new Headers({ location });
+  headers.append(
+    'set-cookie',
+    createSessionCookie(session.sessionToken, input.env),
+  );
+  headers.append(
+    'set-cookie',
+    createCookie(OAUTH_STATE_COOKIE, '', {
+      httpOnly: true,
+      sameSite: 'Lax',
+      secure: input.env.nodeEnv === 'production',
+      path: '/',
+      maxAgeSeconds: 0,
+    }),
+  );
+
+  return new Response(null, {
+    status: 302,
+    headers,
   });
 }
 
@@ -240,4 +248,12 @@ function parseOAuthState(state: string) {
   } catch {
     throw new Error('Invalid GitHub OAuth state.');
   }
+}
+
+export function sanitizeReturnToPath(returnTo: string | undefined) {
+  if (!returnTo || !returnTo.startsWith('/') || returnTo.startsWith('//')) {
+    return undefined;
+  }
+
+  return returnTo;
 }

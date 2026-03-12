@@ -25,6 +25,7 @@ import {
   updateDraftBatch,
   updateGitHubAppOnboarding,
   updateHostedPageSettings,
+  updateProjectChannelCredential,
   updateProjectChannelSettings,
   updateProjectEnvironment,
   updateProjectSetup,
@@ -194,15 +195,15 @@ describe('cloud-store', () => {
     assert.equal(widgetChannel?.publishStatus, 'published');
     assert.equal(widgetChannel?.lastPublishedAt, '2026-03-08T16:00:00.000Z');
     assert.equal(widgetChannel?.destinationLabel, 'Embeddable widget ready');
-    assert.equal(slackChannel?.status, 'live');
-    assert.equal(slackChannel?.publishStatus, 'published');
-    assert.equal(slackChannel?.lastPublishedAt, '2026-03-08T16:00:00.000Z');
-    assert.equal(discordChannel?.status, 'draft');
+    assert.equal(slackChannel?.status, 'attention');
+    assert.equal(slackChannel?.publishStatus, 'draft');
+    assert.equal(slackChannel?.lastPublishedAt, undefined);
+    assert.equal(discordChannel?.status, 'attention');
     assert.equal(discordChannel?.publishStatus, 'draft');
     assert.equal(discordChannel?.lastPublishedAt, undefined);
-    assert.equal(emailChannel?.status, 'live');
-    assert.equal(emailChannel?.publishStatus, 'published');
-    assert.equal(emailChannel?.lastPublishedAt, '2026-03-08T16:00:00.000Z');
+    assert.equal(emailChannel?.status, 'attention');
+    assert.equal(emailChannel?.publishStatus, 'draft');
+    assert.equal(emailChannel?.lastPublishedAt, undefined);
   });
 
   test('creates drafts, approves the matching review item, and upgrades shipped accuracy', () => {
@@ -503,15 +504,15 @@ describe('cloud-store', () => {
       hostedChannel?.deliverySummary ?? '',
       /1 followers? are subscribed/i,
     );
-    assert.match(slackChannel?.deliverySummary ?? '', /delivered to slack/i);
+    assert.match(
+      slackChannel?.deliverySummary ?? '',
+      /secure delivery credential/i,
+    );
     assert.equal(
       hostedChannel?.lastPublishedAt,
       nextState.feed.project.publishedAt,
     );
-    assert.equal(
-      slackChannel?.lastPublishedAt,
-      nextState.feed.project.publishedAt,
-    );
+    assert.equal(slackChannel?.lastPublishedAt, undefined);
   });
 
   test('updates draft copy before approval', () => {
@@ -867,7 +868,49 @@ describe('cloud-store', () => {
       (channel) => channel.id === 'channel_slack',
     );
     assert.equal(slackChannel?.destinationLabel, '#product-updates');
-    assert.equal(slackChannel?.status, 'live');
+    assert.equal(slackChannel?.status, 'attention');
+  });
+
+  test('stores secure channel credential metadata without exposing the secret', () => {
+    const { state } = createTestState();
+
+    const nextState = updateProjectChannelCredential(
+      updateProjectChannelSettings(state, {
+        id: 'channel_slack',
+        destinationLabel: '#product-updates',
+      }),
+      {
+        id: 'channel_slack',
+        secretValue: 'encrypted-value',
+        credentialLabel: 'Slack webhook configured',
+        endpointHint: 'hooks.slack.com/.../ABC123',
+        updatedAt: '2026-03-09T10:00:00.000Z',
+        updatedBy: 'Bikram',
+      },
+    );
+
+    const slackChannel = nextState.project.channels.find(
+      (channel) => channel.id === 'channel_slack',
+    );
+    assert.equal(slackChannel?.credentialStatus, 'configured');
+    assert.equal(slackChannel?.credentialLabel, 'Slack webhook configured');
+    assert.equal(
+      slackChannel?.credentialEndpointHint,
+      'hooks.slack.com/.../ABC123',
+    );
+    assert.equal(slackChannel?.credentialUpdatedBy, 'Bikram');
+    assert.equal(slackChannel?.status, 'draft');
+  });
+
+  test('includes operational metadata in generated snapshots', () => {
+    const { state } = createTestState();
+    state.metadata.lastPublishAt = '2026-03-09T08:00:00.000Z';
+    state.metadata.lastGitHubSyncAt = '2026-03-09T08:15:00.000Z';
+    state.metadata.lastGitHubSyncHeadSha = 'head_789';
+
+    const snapshot = createCloudSnapshot(state);
+
+    assert.deepEqual(snapshot.metadata, state.metadata);
   });
 
   test('aggregates analytics for subscriptions and deliveries', () => {

@@ -1,11 +1,15 @@
+import { resolveDiscoCloudRuntime } from '../core/convex-runtime';
 import { useConvexCloudProject } from './useConvexCloudProject';
+import { useDisabledCloudProject } from './useDisabledCloudProject';
 import { useLocalCloudProject } from './useLocalCloudProject';
 
-const prefersHostedApi = Boolean(import.meta.env.VITE_DISCO_API_URL);
-const prefersConvex = Boolean(import.meta.env.VITE_CONVEX_URL);
+const runtime = resolveDiscoCloudRuntime(import.meta.env);
 
-export const useCloudProject = prefersConvex
-  ? useConvexCloudProject
-  : prefersHostedApi
-    ? useLocalCloudProject
-    : useLocalCloudProject;
+export const useCloudProject =
+  runtime.mode === 'convex-ready'
+    ? useConvexCloudProject
+    : runtime.mode === 'production-misconfigured'
+      ? useDisabledCloudProject
+      : runtime.apiUrl
+        ? useLocalCloudProject
+        : useLocalCloudProject;

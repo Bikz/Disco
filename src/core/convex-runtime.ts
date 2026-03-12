@@ -1,4 +1,7 @@
-export type DiscoCloudBackendMode = 'local-api' | 'convex-ready';
+export type DiscoCloudBackendMode =
+  | 'local-api'
+  | 'convex-ready'
+  | 'production-misconfigured';
 export type DiscoCloudAuthMode =
   | 'demo-fallback'
   | 'hosted-optional'
@@ -17,25 +20,38 @@ export interface DiscoCloudRuntime {
 }
 
 export function resolveDiscoCloudRuntime(
-  env: Record<string, string | undefined>,
+  env: Record<string, string | boolean | undefined>,
 ): DiscoCloudRuntime {
   const convexUrl = normalizeOptionalString(env.VITE_CONVEX_URL);
   const apiUrl = normalizeOptionalString(env.VITE_DISCO_API_URL);
   const signInUrl = normalizeOptionalString(env.VITE_DISCO_AUTH_SIGN_IN_URL);
   const signOutUrl = normalizeOptionalString(env.VITE_DISCO_AUTH_SIGN_OUT_URL);
+  const isProduction = env.PROD === true || env.NODE_ENV === 'production';
   const hostedAuthMode = normalizeHostedAuthMode(
     env.VITE_DISCO_AUTH_MODE,
     signInUrl ?? (apiUrl ? `${apiUrl}/api/auth/github/start` : undefined),
   );
 
   if (!convexUrl) {
+    if (!apiUrl && isProduction) {
+      return {
+        mode: 'production-misconfigured',
+        configured: false,
+        authStrategy: 'none',
+        authMode: 'hosted-required',
+        label: 'Production config required',
+        signInUrl,
+        signOutUrl,
+      };
+    }
+
     return {
       mode: 'local-api',
-      configured: false,
+      configured: Boolean(apiUrl),
       apiUrl,
       authStrategy: 'none',
       authMode: 'demo-fallback',
-      label: 'Local API',
+      label: apiUrl ? 'Hosted API' : 'Local API',
       signInUrl:
         signInUrl ?? (apiUrl ? `${apiUrl}/api/auth/github/start` : undefined),
       signOutUrl,
@@ -57,7 +73,7 @@ export function resolveDiscoCloudRuntime(
 }
 
 function normalizeHostedAuthMode(
-  value: string | undefined,
+  value: string | boolean | undefined,
   signInUrl?: string,
 ): DiscoCloudAuthMode {
   const normalized = normalizeOptionalString(value)?.toLowerCase();
@@ -73,7 +89,7 @@ function normalizeHostedAuthMode(
   return 'demo-fallback';
 }
 
-function normalizeOptionalString(value: string | undefined) {
+function normalizeOptionalString(value: string | boolean | undefined) {
   if (typeof value !== 'string') {
     return undefined;
   }

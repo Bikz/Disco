@@ -83,6 +83,7 @@ export default function App() {
     viewer,
     recordAnalytics,
     retryChannel,
+    runtimeError,
     completeGitHubAppInstall,
     discoverGitHubRepositories,
     selectProject,
@@ -94,6 +95,7 @@ export default function App() {
     triggerGitHubWebhook,
     unsubscribeSubscriber,
     updateDraft,
+    updateChannelCredentials,
     updateChannelSettings,
     updateDeploySettings,
     updateGitHubAppSettings,
@@ -214,6 +216,36 @@ export default function App() {
           project={project}
         />
       </Suspense>
+    );
+  }
+
+  if (runtimeError) {
+    return (
+      <main className="shell shell--auth">
+        <div className="background-orbit background-orbit--left" />
+        <div className="background-orbit background-orbit--right" />
+        <section className="hero auth-hero">
+          <span className="hero__eyebrow">Disco Cloud</span>
+          <div className="hero__grid">
+            <div>
+              <p className="hero__kicker">Production configuration required.</p>
+              <h1>Disco cannot boot the dashboard without a hosted backend.</h1>
+              <p className="hero__body">
+                Configure `VITE_CONVEX_URL` or `VITE_DISCO_API_URL` for this
+                deployment. Production intentionally refuses to fall back to the
+                local demo runtime.
+              </p>
+            </div>
+            <section className="auth-card" role="alert">
+              <span className="auth-card__eyebrow">Runtime boundary</span>
+              <p className="auth-card__hint">
+                Runtime: <strong>{runtime.label}</strong>
+              </p>
+              <p className="auth-card__error">{runtimeError}</p>
+            </section>
+          </div>
+        </section>
+      </main>
     );
   }
 
@@ -379,6 +411,7 @@ export default function App() {
           onMarkChannelsConfigured={markChannelsConfigured}
           onMarkDeployConfigured={markDeployConfigured}
           onMarkRepositoryConnected={markRepositoryConnected}
+          onUpdateChannelCredentials={updateChannelCredentials}
           onUpdateChannelSettings={updateChannelSettings}
           onUpdateDeploySettings={updateDeploySettings}
           onUpdateRepositorySettings={updateRepositorySettings}

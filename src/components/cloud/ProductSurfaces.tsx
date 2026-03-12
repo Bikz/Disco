@@ -166,6 +166,15 @@ export function ProductSurfaces(props: {
                     ? primaryDomain
                     : (channel.publishedUrl ?? channel.kind)}
                 </span>
+                {channel.kind === 'slack' ||
+                channel.kind === 'discord' ||
+                channel.kind === 'email-digest' ? (
+                  <span>
+                    {channel.credentialStatus === 'configured'
+                      ? `${channel.kind === 'email-digest' ? 'Provider token' : 'Secure webhook'}: ${channel.credentialEndpointHint ?? 'configured'}`
+                      : `${channel.kind === 'email-digest' ? 'Provider token' : 'Secure webhook'} required before delivery`}
+                  </span>
+                ) : null}
                 <p className="channel-card__summary">
                   {channel.deliverySummary ??
                     'This surface is ready for the next approved changelog.'}

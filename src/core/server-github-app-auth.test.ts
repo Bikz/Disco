@@ -170,4 +170,17 @@ describe('server-github-app-auth', () => {
     assert.equal(secondToken, 'installation-token-1');
     assert.equal(fetchCalls, 1);
   });
+
+  test('disables the static fallback token in production', async () => {
+    await assert.rejects(
+      () =>
+        resolveGitHubServerAccessToken({
+          env: {
+            NODE_ENV: 'production',
+            DISCO_GITHUB_TOKEN: 'fallback-token',
+          },
+        }),
+      /fallback is disabled in production/u,
+    );
+  });
 });
