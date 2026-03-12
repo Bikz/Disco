@@ -1,38 +1,11 @@
-import { runHostedSmokeChecks } from '../src/server/monitoring/smoke';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { main } from '../workers/disco-worker/smoke-hosted-runtime';
 
-const baseUrl = requiredEnv('DISCO_SMOKE_BASE_URL');
-const workspaceSlug = optionalEnv('DISCO_SMOKE_WORKSPACE_SLUG');
-const projectSlug = optionalEnv('DISCO_SMOKE_PROJECT_SLUG');
+const isEntrypoint =
+  process.argv[1] &&
+  pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
 
-const result = await runHostedSmokeChecks({
-  baseUrl,
-  workspaceSlug,
-  projectSlug,
-});
-
-let hasFailure = false;
-for (const check of result.checks) {
-  const status = check.ok ? 'PASS' : 'FAIL';
-  console.log(`${status}: ${check.name} — ${check.detail}`);
-  if (!check.ok) {
-    hasFailure = true;
-  }
-}
-
-if (hasFailure) {
-  throw new Error('Disco hosted smoke checks failed.');
-}
-
-function requiredEnv(name: string) {
-  const value = process.env[name]?.trim();
-  if (!value) {
-    throw new Error(`${name} is required for hosted smoke validation.`);
-  }
-
-  return value;
-}
-
-function optionalEnv(name: string) {
-  const value = process.env[name]?.trim();
-  return value && value.length > 0 ? value : undefined;
+if (isEntrypoint) {
+  await main();
 }
