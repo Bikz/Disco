@@ -104,10 +104,9 @@ failing.
 
 This OSS repo intentionally does not contain:
 
-- hosted runtime runbooks
-- deployment playbooks
-- blocker notes
-- internal planning docs
-- billing and operations docs
+- private Disco Cloud runtime code
+- internal planning artifacts
+- deployment and billing operations docs
+- blocker notes and incident records
 
 Those move with Disco Cloud into the private repository.
