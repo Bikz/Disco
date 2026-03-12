@@ -4,7 +4,7 @@ import { generalNarrativeRules } from './rules-general';
 import { productNarrativeRules } from './rules-product';
 import { resilienceNarrativeRules } from './rules-resilience';
 
-export interface NarrativeRule {
+interface NarrativeRule {
   id: string;
   pattern: RegExp;
   build: (

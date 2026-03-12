@@ -27,7 +27,7 @@ repository.
 - `packages/cli`
   - public CLI entrypoints
 - `scripts`
-  - compatibility shims for legacy local commands
+  - maintainer utilities like local git hook setup
 
 ## Quickstart
 

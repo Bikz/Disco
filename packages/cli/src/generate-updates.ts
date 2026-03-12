@@ -18,7 +18,7 @@ import {
 } from '@disco/core/node';
 import type { DiscoConfig, DiscoFeed } from '@disco/core/types';
 
-export interface GenerateUpdatesOptions {
+interface GenerateUpdatesOptions {
   config?: DiscoConfig;
   outputPath?: string;
   publishAt?: string;
@@ -209,7 +209,7 @@ function slugify(value: string) {
     .replace(/^-+|-+$/g, '');
 }
 
-export async function main() {
+async function main() {
   await generateUpdates();
 }
 

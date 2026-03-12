@@ -15,7 +15,14 @@ import type { DiscoFeed } from '@disco/core/types';
 import { generateUpdates } from './generate-updates';
 
 export async function main() {
+  const helpRequested =
+    process.argv.includes('--help') || process.argv.includes('-h');
   const command = process.argv[2] ?? 'help';
+
+  if (helpRequested && (command === 'help' || command.startsWith('-'))) {
+    printHelp();
+    return;
+  }
 
   switch (command) {
     case 'init':
@@ -71,6 +78,11 @@ async function initCommand() {
 }
 
 async function generateCommand() {
+  if (process.argv.includes('--help') || process.argv.includes('-h')) {
+    printGenerateHelp();
+    return;
+  }
+
   const feed = await generateUpdates({ skipWebhook: true });
   console.log(
     `Generated ${feed.entries.length} entries for ${feed.project.name} without publishing.`,
@@ -168,6 +180,23 @@ Commands:
   disco backfill [--publish-at 2026-03-08T12:00:00.000Z]
   disco validate-config
   disco webhook deliver
+`);
+}
+
+function printGenerateHelp() {
+  console.log(`Disco generate
+
+Usage:
+  disco generate [--repo ../target-repo] [--out ./path/to/feed.json]
+
+Optional flags:
+  --repo <path>          Override repoPath from disco.config.json
+  --out <path>           Override output path for the generated feed
+  --product-name <name>  Override the product name used in feed metadata
+  --mode <deploy|weekly> Override bundling mode
+  --days <number>        Override the history lookback window
+  --max-entries <count>  Override the number of generated changelog entries
+  --omit-sources         Remove source commit metadata from the feed
 `);
 }
 
