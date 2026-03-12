@@ -119,6 +119,7 @@ failing.
 - [Package Release Process](/Users/bikram/Developer/Disco/docs/package-release.md)
 - [Disco Cloud Integration](/Users/bikram/Developer/Disco/docs/cloud-integration.md)
 - [Upgrade to Disco Cloud](/Users/bikram/Developer/Disco/docs/cloud-upgrade.md)
+- [Public API Pruning Plan](/Users/bikram/Developer/Disco/docs/public-api-pruning-plan.md)
 - [Open-Source Strategy](/Users/bikram/Developer/Disco/docs/open-source-strategy.md)
 - [Contributing](/Users/bikram/Developer/Disco/CONTRIBUTING.md)
 
