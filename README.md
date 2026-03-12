@@ -125,7 +125,9 @@ failing.
 
 ## Documentation
 
+- [Docs Index](/Users/bikram/Developer/Disco/docs/README.md)
 - [Getting Started](/Users/bikram/Developer/Disco/docs/getting-started.md)
+- [Automation Guide](/Users/bikram/Developer/Disco/docs/automation-guide.md)
 - [Config Reference](/Users/bikram/Developer/Disco/docs/config-reference.md)
 - [Feed Schema](/Users/bikram/Developer/Disco/docs/feed-schema.md)
 - [Programmatic API](/Users/bikram/Developer/Disco/docs/programmatic-api.md)
