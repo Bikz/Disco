@@ -31,6 +31,8 @@ repository.
   - public engine and schema surface
 - `packages/cli`
   - public CLI entrypoints
+- `examples/package-consumer`
+  - runnable consumer example for package users
 - `scripts`
   - maintainer utilities like local git hook setup
 
@@ -72,6 +74,26 @@ bun run disco --help
 ```bash
 bun run example:consumer
 ```
+
+## How OSS and Cloud Fit Together
+
+Disco is the public engine and CLI.
+
+Typical OSS users do one of these:
+
+- run `disco generate` locally or in CI to produce a JSON changelog feed
+- import `@disco/core` into their own app to filter commits, bundle entries, and
+  render the feed however they want
+
+Disco Cloud is the private hosted product that adds:
+
+- GitHub OAuth and GitHub App onboarding
+- review and approval workflows
+- hosted changelog pages
+- billing, analytics, and multi-channel delivery
+
+The private `Disco-Cloud` repo should consume the public OSS contracts and
+engine rather than forking them.
 
 ## Common Commands
 
@@ -170,6 +192,7 @@ output instead of failing.
 - [Automation Guide](/Users/bikram/Developer/Disco/docs/automation-guide.md)
 - [Config Reference](/Users/bikram/Developer/Disco/docs/config-reference.md)
 - [Feed Schema](/Users/bikram/Developer/Disco/docs/feed-schema.md)
+- [OSS Architecture](/Users/bikram/Developer/Disco/docs/architecture.md)
 - [Programmatic API](/Users/bikram/Developer/Disco/docs/programmatic-api.md)
 - [Package Consumer Example](/Users/bikram/Developer/Disco/examples/package-consumer/README.md)
 - [Widget & Embed Guide](/Users/bikram/Developer/Disco/docs/widget-embed-guide.md)
@@ -190,3 +213,18 @@ This OSS repo intentionally does not contain:
 - blocker notes and incident records
 
 Those move with Disco Cloud into the private repository.
+
+## Contributing
+
+Start with:
+
+```bash
+bun install
+bun run check:fast
+```
+
+Then read:
+
+- [Contributing](/Users/bikram/Developer/Disco/CONTRIBUTING.md)
+- [OSS Architecture](/Users/bikram/Developer/Disco/docs/architecture.md)
+- [Package Release Process](/Users/bikram/Developer/Disco/docs/package-release.md)
