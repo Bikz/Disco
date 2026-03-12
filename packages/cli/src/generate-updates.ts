@@ -6,8 +6,6 @@ import {
   attachPullRequestLinks,
   bundleCommits,
   DEFAULT_CONFIG,
-  type DiscoConfig,
-  type DiscoFeed,
   deliverWebhook,
   detectRepoProviderFromUrl,
   enrichWithAI,
@@ -17,7 +15,8 @@ import {
   mergeConfig,
   resolveConfiguredOutputPath,
   resolveServerRepoProvider,
-} from '../../../src/core/server';
+} from '@disco/core/node';
+import type { DiscoConfig, DiscoFeed } from '@disco/core/types';
 
 export interface GenerateUpdatesOptions {
   config?: DiscoConfig;

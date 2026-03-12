@@ -2,6 +2,11 @@
   "name": "@disco/core",
   "version": "0.1.0",
   "type": "module",
+  "description": "Open-core changelog generation engine for Disco.",
+  "sideEffects": false,
+  "dependencies": {
+    "@google/genai": "^1.44.0"
+  },
   "exports": {
     ".": "./src/index.ts",
     "./node": "./src/node.ts",

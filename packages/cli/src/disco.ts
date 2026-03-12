@@ -1,10 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import {
-  buildHostedSurfaceModel,
-  buildWidgetSurfaceModel,
-} from '../../../src/core/output';
+import { buildWidgetSurfaceModel } from '@disco/core';
 import {
   buildDiscordWebhookBody,
   buildExampleConfig,
@@ -13,8 +10,8 @@ import {
   resolveConfiguredOutputPath,
   resolveWebhookFormat,
   validateDiscoConfig,
-} from '../../../src/core/server';
-import type { DiscoFeed } from '../../../src/core/shared';
+} from '@disco/core/node';
+import type { DiscoFeed } from '@disco/core/types';
 import { generateUpdates } from './generate-updates';
 
 export async function main() {
@@ -83,11 +80,10 @@ async function generateCommand() {
 async function previewCommand() {
   const config = await loadDiscoConfig();
   const feed = await generateUpdates({ skipWebhook: true });
-  const hosted = buildHostedSurfaceModel(feed, config);
   const widget = buildWidgetSurfaceModel(feed);
 
   console.log(`Previewing ${feed.project.name}`);
-  console.log(`Hosted: ${hosted.hero.title}`);
+  console.log(`Feed entries: ${feed.entries.length}`);
   console.log(`Widget entries: ${widget.count}`);
   console.log(`Output: ${resolveConfiguredOutputPath(config)}`);
 }

@@ -75,6 +75,7 @@ describe('output', () => {
       productName: 'Acme',
       repoPath: '../acme',
       webhookUrl: 'https://discord.com/api/webhooks/123/456',
+      webhookFormat: 'discord',
     });
 
     assert.equal(resolveWebhookFormat(slackConfig), 'slack');

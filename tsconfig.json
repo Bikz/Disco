@@ -20,7 +20,7 @@
     "isolatedModules": true,
     "noEmit": true,
     "jsx": "react-jsx",
-    "types": ["bun", "node", "vite/client"]
+    "types": ["bun", "node"]
   },
-  "include": ["src", "convex", "vite.config.ts", "scripts", "apps", "packages"]
+  "include": ["packages", "scripts"]
 }

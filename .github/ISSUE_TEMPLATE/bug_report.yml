@@ -1,0 +1,35 @@
+name: Bug report
+description: Report a reproducible issue in the open-core Disco engine or CLI.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What broke, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Share the exact steps, command, config, or fixture needed to reproduce the issue.
+      placeholder: |
+        1. Run `bun run generate`
+        2. Use this config...
+        3. See the failing output...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or output
+      description: Paste relevant command output, stack traces, or generated payload snippets.
+      render: shell
+  - type: input
+    id: version
+    attributes:
+      label: Disco version
+      description: Which package version or commit are you using?
