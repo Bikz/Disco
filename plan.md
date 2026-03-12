@@ -18,6 +18,7 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 - staging-validated deploy/runbook confidence
 - final hosted auth credential rollout and production environment wiring
 - hosted security hardening and tenant-isolation verification
+- open-core/package boundary cleanup required before public/private repo split
 
 ## North Star User Journeys
 
@@ -81,54 +82,52 @@ The product is not ship-ready yet because the core hosted journeys are still mis
 
 ### Current phase
 
-Billing entitlements and public distribution reliability are now the highest-ROI ship blockers.
+Repository boundary cleanup is now the highest-leverage strategic follow-up.
 
 Reason:
 
-- Disco now has a real hosted auth path, GitHub App onboarding, webhook-backed
-  automation jobs, Bun API/worker runtime, and hosted-safe publish/writeback.
-- The next blocked North Star journeys are monetization and reliable public
-  distribution: teams can generate and publish, but plan limits are not enforced
-  server-side yet and public hosting still leans more on snapshots than durable
-  artifact resolution.
-- Shipping Disco as a sellable SaaS now depends more on entitlements,
-  distribution hardening, and ops confidence than on dashboard identity work.
+- Disco now has enough product surface that leaving public and private code in
+  one repository will slow licensing, packaging, and GTM decisions.
+- The open-core strategy is set, but the repo structure still does not match
+  that strategy.
+- The next highest-ROI work is making the public engine cleanly extractable
+  while keeping hosted Disco Cloud private and operationally safe.
 
 ## Active Epic
 
-## Epic 12: Billing Entitlements and Public Distribution
+## Epic 13: Open-Core Repository Boundary Cleanup
 
 ### Goal
 
-Turn Disco's hosted runtime into a sellable, enforceable SaaS by adding
-workspace plan gating and making public changelog/feed/widget serving rely on
-durable hosted artifact metadata instead of dashboard-era assumptions.
+Refactor the current repository into explicit public and private package
+boundaries so Disco can be split into `disco` and `disco-cloud` without copying
+or forking core logic.
 
 ### Acceptance criteria
 
-- Workspace plans and limits are enforced server-side.
-- Hosted/public endpoints can resolve published artifacts without relying only
-  on the current in-memory-style snapshot path.
-- Billing state is visible in the dashboard and reflected in gated behavior.
-- Embed/feed/widget surfaces have stable copy-paste snippets and production-safe
-  routing.
+- public engine packages do not import hosted runtime code
+- hosted runtime consumes package-style public modules
+- gray-area modules are split into public and private pieces
+- file movement plan is documented and approved
+- the repo can be extracted into two repositories without ambiguity
 
 ### Scope for this implementation slice
 
-- add server-side workspace entitlement helpers
-- gate projects, automation, and advanced hosted features by plan
-- harden public feed/widget/page resolution around durable public artifact records
-- polish the dashboard billing/embed surfaces so teams understand what they get
+- split shared/core modules by public vs hosted concerns
+- move code into package-ready folders
+- prepare the public package surface for `@disco/core` and `disco`
+- prepare hosted app/runtime code for a future `disco-cloud` repo
 
 ### Out of scope for this slice
 
-- full automated custom-domain provisioning
-- enterprise SSO and audit logging
+- actually creating the second repository
+- npm publishing
+- changing the hosted product feature set
 
 ## Next Epics
 
-1. Epic 12: Billing Entitlements and Public Distribution
-2. Epic 13: Observability, Alerts, and Production Runbooks
+1. Epic 13: Open-Core Repository Boundary Cleanup
+2. Epic 14: Two-Repository Extraction and Package Publishing
 
 ## Definition of Done for the current slice
 
@@ -188,28 +187,30 @@ durable hosted artifact metadata instead of dashboard-era assumptions.
 - [x] production runtime now fails closed instead of silently booting the demo shell
 - [x] Bun API now serves the built dashboard bundle and deploy workflows inject hosted frontend runtime env
 - [x] hosted auth/session, worker secret, and public-surface hardening for tenant isolation and approved-only output
+- [x] open-core strategy and product-boundary ADR documented
 
 ## Next Phase
 
-### Epic 12: Billing Entitlements and Public Distribution
+### Epic 13: Open-Core Repository Boundary Cleanup
 
 #### Goal
 
-Make Disco's monetization and public delivery surfaces production-ready.
+Make Disco's code boundaries match the open-core strategy before splitting the
+repository.
 
 #### Acceptance criteria
 
-- Workspace plans and limits are enforced server-side.
-- Billing status is visible and actionable in the dashboard.
-- Public hosted/feed/widget routes can resolve durable published artifact metadata.
-- Embed snippets match the real routed public surface shape.
+- public packages are isolated from hosted code
+- hosted code depends on those packages rather than shared mixed folders
+- gray-area modules are split
+- the repo has a file-level extraction map
 
 #### First implementation slice
 
-- add workspace entitlement helpers based on Stripe-backed billing state
-- gate project creation and advanced hosted features by plan
-- make public routes aware of durable public artifact metadata and custom-domain-ready host state
-- tighten the dashboard billing and embed surfaces to reflect actual runtime limits
+- split `types.ts`, `output.ts`, `publish.ts`, and `writeback.ts`
+- introduce `packages/core` and `packages/cli`
+- move open-core modules there with `git mv`
+- keep checks green while hosted code consumes the new package boundary
 
 #### Current status
 
@@ -222,3 +223,4 @@ Make Disco's monetization and public delivery surfaces production-ready.
 - [x] custom-domain-ready dashboard status and verification flow
 - [x] Sentry and OTEL hooks for hosted publish, webhook ingress, and worker execution
 - [x] alert routing and hosted failure runbooks
+- [x] OSS/private split strategy documented at the file level
