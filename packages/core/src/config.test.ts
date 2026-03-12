@@ -40,6 +40,8 @@ describe('config', () => {
       config.outputs?.hostedPage?.branding?.nameTreatment,
       'wordmark',
     );
+    assert.equal(config.enrichment?.enabled, true);
+    assert.equal(config.enrichment?.maxConcurrency, 5);
   });
 
   test('validates incompatible review and deploy settings', () => {
@@ -62,5 +64,31 @@ describe('config', () => {
     assert.ok(errors.length > 0);
     assert.match(errors.join(' '), /pull-request/);
     assert.match(errors.join(' '), /deploy mode/);
+  });
+
+  test('validates vertex enrichment env requirements', () => {
+    const previousProject = process.env.GOOGLE_CLOUD_PROJECT;
+    const previousLocation = process.env.GOOGLE_CLOUD_LOCATION;
+    delete process.env.GOOGLE_CLOUD_PROJECT;
+    delete process.env.GOOGLE_CLOUD_LOCATION;
+
+    const errors = validateDiscoConfig(
+      mergeConfig({
+        productName: 'Acme',
+        repoPath: '../acme',
+        enrichment: {
+          provider: 'vertex',
+        },
+      }),
+    );
+
+    if (previousProject) {
+      process.env.GOOGLE_CLOUD_PROJECT = previousProject;
+    }
+    if (previousLocation) {
+      process.env.GOOGLE_CLOUD_LOCATION = previousLocation;
+    }
+
+    assert.match(errors.join(' '), /GOOGLE_CLOUD_PROJECT/);
   });
 });
