@@ -36,6 +36,13 @@ repository.
 
 ## Quickstart
 
+If you want to consume Disco as packages:
+
+```bash
+npm install @disco/core
+npm install --save-dev disco
+```
+
 1. Install dependencies
 
 ```bash
@@ -100,6 +107,7 @@ failing.
 - [Getting Started](/Users/bikram/Developer/Disco/docs/getting-started.md)
 - [Config Reference](/Users/bikram/Developer/Disco/docs/config-reference.md)
 - [Feed Schema](/Users/bikram/Developer/Disco/docs/feed-schema.md)
+- [Programmatic API](/Users/bikram/Developer/Disco/docs/programmatic-api.md)
 - [Widget & Embed Guide](/Users/bikram/Developer/Disco/docs/widget-embed-guide.md)
 - [Package Release Process](/Users/bikram/Developer/Disco/docs/package-release.md)
 - [Disco Cloud Integration](/Users/bikram/Developer/Disco/docs/cloud-integration.md)

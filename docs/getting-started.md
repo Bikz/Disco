@@ -1,5 +1,27 @@
 # Getting Started
 
+## Use Disco from npm
+
+Install the public packages with your package manager of choice:
+
+```bash
+bun add @disco/core
+bun add -d disco
+```
+
+or:
+
+```bash
+npm install @disco/core
+npm install --save-dev disco
+```
+
+Use the CLI with:
+
+```bash
+npx disco generate
+```
+
 ## Install
 
 ```bash
@@ -26,6 +48,17 @@ bun run generate
 ```
 
 This writes `src/data/generated-updates.json` by default.
+
+## Use Disco as a Library
+
+The supported entrypoints are:
+
+- `@disco/core`
+- `@disco/core/node`
+- `@disco/core/types`
+
+See [Programmatic API](/Users/bikram/Developer/Disco/docs/programmatic-api.md)
+for examples.
 
 ## Preview and Validate
 

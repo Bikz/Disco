@@ -10,8 +10,21 @@ It includes:
 - provider contracts and normalization helpers
 - feed and widget surface builders
 
+## Install
+
+```bash
+npm install @disco/core
+```
+
+## Supported entrypoints
+
+- `@disco/core`
+- `@disco/core/node`
+- `@disco/core/types`
+
 See the root repository docs for setup, schema details, and upgrade guidance:
 
 - [Getting Started](https://github.com/Bikz/Disco/blob/main/docs/getting-started.md)
+- [Programmatic API](https://github.com/Bikz/Disco/blob/main/docs/programmatic-api.md)
 - [Config Reference](https://github.com/Bikz/Disco/blob/main/docs/config-reference.md)
 - [Feed Schema](https://github.com/Bikz/Disco/blob/main/docs/feed-schema.md)

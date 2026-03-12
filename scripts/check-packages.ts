@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -35,6 +35,7 @@ async function checkPackage(
   }>;
   assert.ok(result.length > 0, `Expected npm pack output for ${packageDir}`);
 
+  const tarballPath = path.join(destination, result[0].filename);
   const packedFiles = new Set(result[0].files.map((file) => file.path));
   for (const requiredFile of requiredFiles) {
     assert.ok(
@@ -42,6 +43,20 @@ async function checkPackage(
       `Missing ${requiredFile} in packed output for ${packageDir}`,
     );
   }
+
+  const unpackedDir = path.join(destination, 'unpacked');
+  await mkdir(unpackedDir, { recursive: true });
+  await exec('tar', ['-xzf', tarballPath, '-C', unpackedDir], destination);
+
+  const manifest = JSON.parse(
+    await readFile(path.join(unpackedDir, 'package', 'package.json'), 'utf8'),
+  ) as {
+    main?: string;
+    types?: string;
+    exports?: Record<string, string | Record<string, string>>;
+    bin?: Record<string, string>;
+  };
+  await assertManifestTargetsExist(unpackedDir, manifest);
 }
 
 function readStream(stream: NodeJS.ReadableStream | null): Promise<string> {
@@ -58,6 +73,65 @@ function readStream(stream: NodeJS.ReadableStream | null): Promise<string> {
     stream.once('end', () => resolve(output));
     stream.once('error', reject);
   });
+}
+
+async function assertManifestTargetsExist(
+  unpackedDir: string,
+  manifest: {
+    main?: string;
+    types?: string;
+    exports?: Record<string, string | Record<string, string>>;
+    bin?: Record<string, string>;
+  },
+) {
+  const targets = new Set<string>();
+
+  if (manifest.main) {
+    targets.add(manifest.main);
+  }
+  if (manifest.types) {
+    targets.add(manifest.types);
+  }
+  for (const value of Object.values(manifest.bin ?? {})) {
+    targets.add(value);
+  }
+  for (const exportValue of Object.values(manifest.exports ?? {})) {
+    if (typeof exportValue === 'string') {
+      targets.add(exportValue);
+      continue;
+    }
+
+    for (const conditionTarget of Object.values(exportValue)) {
+      targets.add(conditionTarget);
+    }
+  }
+
+  for (const target of targets) {
+    const normalizedTarget = target.replace(/^\.\//, '');
+    const packageRelativeTarget = path.join('package', normalizedTarget);
+    await access(path.join(unpackedDir, packageRelativeTarget)).catch(() => {
+      throw new Error(`Missing manifest target ${packageRelativeTarget}`);
+    });
+  }
+}
+
+async function exec(
+  command: string,
+  args: string[],
+  cwd: string,
+): Promise<void> {
+  const child = spawn(command, args, {
+    cwd,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const stdout = await readStream(child.stdout);
+  const stderr = await readStream(child.stderr);
+  const exitCode = await new Promise<number>((resolve, reject) => {
+    child.once('error', reject);
+    child.once('close', (code) => resolve(code ?? 1));
+  });
+
+  assert.equal(exitCode, 0, stderr || stdout);
 }
 
 async function main() {
