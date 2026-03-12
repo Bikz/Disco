@@ -1,0 +1,11 @@
+{
+  "name": "disco-package-consumer-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "demo": "node --import tsx ./demo.ts"
+  },
+  "dependencies": {
+    "@disco/core": "workspace:*"
+  }
+}

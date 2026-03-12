@@ -26,5 +26,6 @@ See the root repository docs for setup, schema details, and upgrade guidance:
 
 - [Getting Started](https://github.com/Bikz/Disco/blob/main/docs/getting-started.md)
 - [Programmatic API](https://github.com/Bikz/Disco/blob/main/docs/programmatic-api.md)
+- [Package Consumer Example](https://github.com/Bikz/Disco/blob/main/examples/package-consumer/README.md)
 - [Config Reference](https://github.com/Bikz/Disco/blob/main/docs/config-reference.md)
 - [Feed Schema](https://github.com/Bikz/Disco/blob/main/docs/feed-schema.md)

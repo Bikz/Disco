@@ -67,6 +67,12 @@ bun run generate
 bun run disco --help
 ```
 
+5. Run the package-consumer example
+
+```bash
+bun run example:consumer
+```
+
 ## Common Commands
 
 ```bash
@@ -108,6 +114,7 @@ failing.
 - [Config Reference](/Users/bikram/Developer/Disco/docs/config-reference.md)
 - [Feed Schema](/Users/bikram/Developer/Disco/docs/feed-schema.md)
 - [Programmatic API](/Users/bikram/Developer/Disco/docs/programmatic-api.md)
+- [Package Consumer Example](/Users/bikram/Developer/Disco/examples/package-consumer/README.md)
 - [Widget & Embed Guide](/Users/bikram/Developer/Disco/docs/widget-embed-guide.md)
 - [Package Release Process](/Users/bikram/Developer/Disco/docs/package-release.md)
 - [Disco Cloud Integration](/Users/bikram/Developer/Disco/docs/cloud-integration.md)

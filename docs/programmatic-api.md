@@ -9,6 +9,9 @@ Disco exposes three supported package entrypoints:
 These are the only entrypoints Disco Cloud and third-party consumers should
 depend on directly.
 
+If you want a runnable end-to-end example instead of snippets, start with the
+[Package Consumer Example](/Users/bikram/Developer/Disco/examples/package-consumer/README.md).
+
 ## `@disco/core`
 
 Use this entrypoint for shared, runtime-safe changelog logic:

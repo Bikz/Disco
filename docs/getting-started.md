@@ -58,7 +58,8 @@ The supported entrypoints are:
 - `@disco/core/types`
 
 See [Programmatic API](/Users/bikram/Developer/Disco/docs/programmatic-api.md)
-for examples.
+for examples, or start from the runnable
+[Package Consumer Example](/Users/bikram/Developer/Disco/examples/package-consumer/README.md).
 
 ## Preview and Validate
 

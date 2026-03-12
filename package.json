@@ -6,7 +6,8 @@
   "type": "module",
   "packageManager": "bun@1.3.9",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "examples/*"
   ],
   "scripts": {
     "build": "bun run clean && bun run build:packages",
@@ -24,7 +25,8 @@
     "release:packages": "changeset publish",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "check:fast": "bun run typecheck && bun run test && bun run lint && bun run knip",
+    "example:consumer": "bun run --cwd ./examples/package-consumer demo",
+    "check:fast": "bun run typecheck && bun run test && bun run lint && bun run knip && bun run example:consumer",
     "check": "bun run check:fast && bun run build",
     "hooks:install": "bash ./scripts/setup-git-hooks.sh",
     "disco": "bun run ./packages/cli/src/disco.ts",
