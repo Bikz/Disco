@@ -7,6 +7,7 @@ It includes:
 - config loading and validation
 - commit filtering heuristics
 - changelog bundling and output shaping
+- multi-provider AI enrichment
 - provider contracts and normalization helpers
 - feed and widget surface builders
 

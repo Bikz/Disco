@@ -17,6 +17,10 @@ disco preview
 disco validate-config
 ```
 
+`disco generate` supports optional enrichment with Vertex AI, Google GenAI,
+OpenAI Responses, and OpenRouter. See the root Getting Started guide for env
+setup examples.
+
 See the root repository docs for installation and configuration:
 
 - [Getting Started](https://github.com/Bikz/Disco/blob/main/docs/getting-started.md)

@@ -114,14 +114,54 @@ The exact feed shape is documented in
 
 Disco works without AI by falling back to deterministic generation.
 
-To enable enrichment locally:
+Disco supports four enrichment providers:
+
+- `vertex`
+- `google-genai`
+- `openai`
+- `openrouter`
+
+If `enrichment.provider` is omitted, Disco auto-detects from env vars in this
+order:
+
+1. `vertex`
+2. `google-genai`
+3. `openai`
+4. `openrouter`
+
+Common env setups:
 
 ```bash
+# Google GenAI Developer API
 export GOOGLE_GENERATIVE_AI_KEY="..."
+
+# Vertex AI (ADC / service account)
+export GOOGLE_CLOUD_PROJECT="your-project"
+export GOOGLE_CLOUD_LOCATION="us-central1"
+
+# OpenAI Responses API
+export OPENAI_API_KEY="..."
+
+# OpenRouter
+export OPENROUTER_API_KEY="..."
 ```
 
-If the key is missing, Disco keeps generating rule-based output instead of
-failing.
+To pin a provider explicitly, set `enrichment.provider` in
+`disco.config.json`.
+
+Example:
+
+```json
+{
+  "enrichment": {
+    "provider": "vertex",
+    "model": "gemini-2.5-flash"
+  }
+}
+```
+
+If no valid provider config is present, Disco keeps generating rule-based
+output instead of failing.
 
 ## Documentation
 

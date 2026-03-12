@@ -138,6 +138,30 @@ In OSS mode, teams usually choose one of these approximations:
 
 If deploy accuracy matters more than simplicity, prefer post-deploy generation.
 
+## AI provider notes for automation
+
+For automated enrichment, choose the provider that best matches your runtime:
+
+- Use **Vertex AI** for GCP-hosted CI or deploy environments with ADC or service
+  accounts.
+- Use **Google GenAI** for the simplest local or CI setup with a single API key.
+- Use **OpenAI** if your team already provisions OpenAI credentials in CI.
+- Use **OpenRouter** if you want OpenAI-compatible routing with provider
+  aggregation.
+
+For Vertex in CI or hosting environments, set:
+
+```bash
+export GOOGLE_CLOUD_PROJECT="your-project"
+export GOOGLE_CLOUD_LOCATION="us-central1"
+```
+
+and make sure ADC is available through either:
+
+- `GOOGLE_APPLICATION_CREDENTIALS`
+- workload identity
+- ambient service credentials on the host platform
+
 ## Suggested starting point
 
 If you are choosing from scratch:

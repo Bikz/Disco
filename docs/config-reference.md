@@ -14,6 +14,7 @@ Disco reads `disco.config.json` from the current working directory.
 - `filters`
 - `repo`
 - `deploy`
+- `enrichment`
 - `outputs`
 - `review`
 
@@ -50,6 +51,29 @@ These arrays let each repo tune what qualifies as customer-facing work.
 - `mode`: `git-only`, `webhook`, or `manual`
 - `provider`: `none`, `generic`, `vercel`, or `render`
 - `environment`
+
+## `enrichment`
+
+- `enabled`
+- `provider`: `vertex`, `google-genai`, `openai`, or `openrouter`
+- `model`
+- `baseUrl`
+- `maxConcurrency`
+- `timeoutMs`
+
+If `provider` is omitted, Disco auto-detects from env vars in this order:
+
+1. `vertex`
+2. `google-genai`
+3. `openai`
+4. `openrouter`
+
+Canonical env vars:
+
+- Vertex: `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, and ADC credentials
+- Google GenAI: `GOOGLE_GENERATIVE_AI_KEY`
+- OpenAI: `OPENAI_API_KEY`
+- OpenRouter: `OPENROUTER_API_KEY`
 
 ## `outputs`
 

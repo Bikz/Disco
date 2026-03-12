@@ -143,5 +143,82 @@ bun run validate-config
 
 ## Optional AI
 
-Set `GOOGLE_GENERATIVE_AI_KEY` to enable narrative enrichment. Without it,
-Disco falls back to deterministic rule-based generation.
+Disco supports optional AI enrichment with one configured provider at a time.
+If you omit `enrichment.provider`, Disco auto-detects from env vars.
+
+### Provider examples
+
+#### Vertex AI
+
+Use this for production GCP environments and service-account / ADC setups.
+
+```json
+{
+  "enrichment": {
+    "provider": "vertex",
+    "model": "gemini-2.5-flash"
+  }
+}
+```
+
+```bash
+export GOOGLE_CLOUD_PROJECT="your-project"
+export GOOGLE_CLOUD_LOCATION="us-central1"
+export GOOGLE_APPLICATION_CREDENTIALS="/path/to/service-account.json"
+```
+
+#### Google GenAI Developer API
+
+Use this for the quickest local setup.
+
+```json
+{
+  "enrichment": {
+    "provider": "google-genai",
+    "model": "gemini-2.5-flash"
+  }
+}
+```
+
+```bash
+export GOOGLE_GENERATIVE_AI_KEY="..."
+```
+
+#### OpenAI Responses API
+
+Use this if your team already standardizes on OpenAI.
+
+```json
+{
+  "enrichment": {
+    "provider": "openai",
+    "model": "gpt-4.1-mini"
+  }
+}
+```
+
+```bash
+export OPENAI_API_KEY="..."
+```
+
+#### OpenRouter
+
+Use this if you want OpenAI-compatible routing through OpenRouter.
+
+```json
+{
+  "enrichment": {
+    "provider": "openrouter",
+    "model": "openai/gpt-4.1-mini"
+  }
+}
+```
+
+```bash
+export OPENROUTER_API_KEY="..."
+export OPENROUTER_HTTP_REFERER="https://your-site.com"
+export OPENROUTER_APP_TITLE="Your Product"
+```
+
+If no valid provider config is present, Disco falls back to deterministic
+rule-based generation.

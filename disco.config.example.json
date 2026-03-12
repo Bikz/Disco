@@ -37,6 +37,13 @@
     "environment": "production",
     "webhookSecretEnvVar": "DISCO_DEPLOY_WEBHOOK_SECRET"
   },
+  "enrichment": {
+    "enabled": true,
+    "provider": "google-genai",
+    "model": "gemini-2.5-flash",
+    "maxConcurrency": 5,
+    "timeoutMs": 30000
+  },
   "outputs": {
     "feedPath": "src/data/generated-updates.json",
     "entriesPath": "disco.entries.json",
