@@ -4,7 +4,7 @@
   "type": "module",
   "description": "CLI for generating Disco changelog feeds from git history.",
   "dependencies": {
-    "@disco/core": "workspace:*"
+    "@disco/core": "0.1.0"
   },
   "bin": {
     "disco": "./src/disco.ts"
