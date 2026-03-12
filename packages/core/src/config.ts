@@ -113,6 +113,11 @@ export const DEFAULT_CONFIG: DiscoConfig = {
     autoPublishOnApproval: true,
     reviewers: [],
   },
+  enrichment: {
+    enabled: true,
+    maxConcurrency: 5,
+    timeoutMs: 30_000,
+  },
 };
 
 export function mergeConfig(config: Partial<DiscoConfig>): DiscoConfig {
@@ -162,6 +167,10 @@ export function mergeConfig(config: Partial<DiscoConfig>): DiscoConfig {
     review: {
       ...DEFAULT_CONFIG.review,
       ...(config.review ?? {}),
+    },
+    enrichment: {
+      ...DEFAULT_CONFIG.enrichment,
+      ...(config.enrichment ?? {}),
     },
   };
 }
@@ -269,6 +278,15 @@ export function validateDiscoConfig(config: DiscoConfig) {
   ) {
     errors.push(
       '`dashboard-canonical` review mode cannot use Git pull-request writeback.',
+    );
+  }
+
+  if (
+    config.enrichment?.provider === 'vertex' &&
+    (!process.env.GOOGLE_CLOUD_PROJECT || !process.env.GOOGLE_CLOUD_LOCATION)
+  ) {
+    errors.push(
+      '`GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` should be set when `enrichment.provider` is `vertex`.',
     );
   }
 

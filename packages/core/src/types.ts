@@ -6,6 +6,11 @@ export type DeployProviderKind = 'vercel' | 'render' | 'generic' | 'none';
 export type DeployMode = 'webhook' | 'git-only' | 'manual';
 export type ReviewMode = 'app-writeback' | 'repo-only' | 'dashboard-canonical';
 export type WritebackStrategy = 'commit' | 'pull-request';
+export type DiscoEnrichmentProvider =
+  | 'google-genai'
+  | 'vertex'
+  | 'openai'
+  | 'openrouter';
 export type HostedPageNameTreatment =
   | 'product-name'
   | 'wordmark'
@@ -199,6 +204,15 @@ export interface DiscoReviewConfig {
   reviewers?: string[];
 }
 
+export interface DiscoEnrichmentConfig {
+  enabled?: boolean;
+  provider?: DiscoEnrichmentProvider;
+  model?: string;
+  baseUrl?: string;
+  maxConcurrency?: number;
+  timeoutMs?: number;
+}
+
 export interface DiscoConfig {
   version?: 1;
   productName: string;
@@ -217,6 +231,7 @@ export interface DiscoConfig {
   deploy?: DiscoDeployConfig;
   outputs?: DiscoOutputConfig;
   review?: DiscoReviewConfig;
+  enrichment?: DiscoEnrichmentConfig;
 }
 
 export interface RepoCommitRecord {
