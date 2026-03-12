@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { mergeConfig } from './config';
-import { buildHostedSurfaceModel } from './output';
+import { buildHostedSurfaceModel } from './hosted-output';
 import type { DiscoFeed, ProjectOutputChannel } from './types';
 
 const feed: DiscoFeed = {

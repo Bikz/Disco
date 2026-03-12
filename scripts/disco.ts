@@ -1,11 +1,13 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
+  buildHostedSurfaceModel,
+  buildWidgetSurfaceModel,
+} from '../src/core/output';
+import {
   buildDiscordWebhookBody,
   buildExampleConfig,
-  buildHostedSurfaceModel,
   buildSlackWebhookBody,
-  buildWidgetSurfaceModel,
   loadDiscoConfig,
   resolveConfiguredOutputPath,
   resolveWebhookFormat,

@@ -11,11 +11,16 @@
     "forceConsistentCasingInFileNames": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "baseUrl": ".",
+    "paths": {
+      "@disco/core": ["packages/core/src/index.ts"],
+      "@disco/core/*": ["packages/core/src/*"]
+    },
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
     "jsx": "react-jsx",
     "types": ["bun", "node", "vite/client"]
   },
-  "include": ["src", "convex", "vite.config.ts", "scripts", "apps"]
+  "include": ["src", "convex", "vite.config.ts", "scripts", "apps", "packages"]
 }
