@@ -17,6 +17,7 @@
       "!dist",
       "!node_modules",
       "!.disco",
+      "!.orchids",
       "!disco.config.json",
       "!disco.entries.json",
       "!disco.entries.yaml",
