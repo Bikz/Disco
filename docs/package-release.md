@@ -43,6 +43,8 @@ each one to confirm the published tarball contains:
 - package metadata
 - README
 - LICENSE
+- importable manifest targets
+- a successful fresh-project install smoke test
 
 This protects Disco Cloud from accidentally consuming repo-only source layouts
 that would fail after publishing.

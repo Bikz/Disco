@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { access, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import {
+  access,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -8,7 +15,7 @@ async function checkPackage(
   tmpRoot: string,
   packageDir: string,
   requiredFiles: string[],
-): Promise<void> {
+): Promise<{ tarballPath: string }> {
   const destination = path.join(
     tmpRoot,
     packageDir.replaceAll('/', '-').replaceAll('\\', '-'),
@@ -57,6 +64,8 @@ async function checkPackage(
     bin?: Record<string, string>;
   };
   await assertManifestTargetsExist(unpackedDir, manifest);
+
+  return { tarballPath };
 }
 
 function readStream(stream: NodeJS.ReadableStream | null): Promise<string> {
@@ -138,7 +147,7 @@ async function main() {
   const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'disco-pack-'));
 
   try {
-    await checkPackage(tmpRoot, 'packages/core', [
+    const corePackage = await checkPackage(tmpRoot, 'packages/core', [
       'package/dist/index.js',
       'package/dist/node.js',
       'package/dist/types.js',
@@ -146,16 +155,73 @@ async function main() {
       'package/package.json',
       'package/README.md',
     ]);
-    await checkPackage(tmpRoot, 'packages/cli', [
+    const cliPackage = await checkPackage(tmpRoot, 'packages/cli', [
       'package/dist/disco.js',
       'package/dist/generate-updates.js',
       'package/LICENSE',
       'package/package.json',
       'package/README.md',
     ]);
+    await smokeInstallConsumer(tmpRoot, [
+      corePackage.tarballPath,
+      cliPackage.tarballPath,
+    ]);
   } finally {
     await rm(tmpRoot, { recursive: true, force: true });
   }
+}
+
+async function smokeInstallConsumer(
+  tmpRoot: string,
+  tarballPaths: string[],
+): Promise<void> {
+  const consumerDir = path.join(tmpRoot, 'consumer');
+  await mkdir(consumerDir, { recursive: true });
+  await exec('npm', ['init', '-y'], consumerDir);
+  await exec('npm', ['install', ...tarballPaths], consumerDir);
+
+  const smokeScriptPath = path.join(consumerDir, 'smoke.mjs');
+  const smokeScript = `import { buildWidgetSurfaceModel, inferShippingIntensity } from '@disco/core';
+import { DEFAULT_CONFIG, buildExampleConfig } from '@disco/core/node';
+
+const widget = buildWidgetSurfaceModel({
+  project: {
+    name: 'Example Product',
+    slug: 'example-product',
+    targetRepo: '.',
+    generatedAt: new Date('2026-03-12T00:00:00.000Z').toISOString(),
+    sourceOfTruth: 'git',
+    reviewMode: 'app-writeback',
+  },
+  overview: {
+    entries: 1,
+    commitsConsidered: 1,
+    customerVisibleCommits: 1,
+    shippingIntensity: inferShippingIntensity(1),
+    shippedAccuracy: 'git-inferred',
+  },
+  entries: [],
+});
+
+if (widget.project !== 'Example Product') {
+  throw new Error('Unexpected widget project name');
+}
+
+if (typeof buildExampleConfig() !== 'string') {
+  throw new Error('Expected buildExampleConfig to return a string');
+}
+
+if (!DEFAULT_CONFIG.productName) {
+  throw new Error('Expected DEFAULT_CONFIG to be populated');
+}
+`;
+  await writeFile(smokeScriptPath, smokeScript);
+  await exec('node', ['smoke.mjs'], consumerDir);
+  await exec(
+    path.join('node_modules', '.bin', 'disco'),
+    ['--help'],
+    consumerDir,
+  );
 }
 
 main().catch((error) => {
