@@ -1,6 +1,28 @@
-export * from './filtering';
-export * from './generation';
-export * from './output';
-export * from './providers';
-export * from './pull-requests';
-export * from './types';
+export {
+  bundleEvidence,
+  collectChangelogEvidence,
+  generateChangelogEntriesFromEvidence,
+  getGeneratedChangelogEntryJsonSchema,
+  rewriteChangelogEntriesWithAI,
+  validateGeneratedChangelogEntry,
+} from './evidence';
+export {
+  getVisibilityRules,
+  isCustomerVisible,
+  type VisibilityRules,
+} from './filtering';
+export { bundleCommits, getDayKey, inferShippingIntensity } from './generation';
+export {
+  buildDiscordWebhookBody,
+  buildSlackWebhookBody,
+  buildWebhookLines,
+  buildWidgetSurfaceModel,
+  resolveWebhookFormat,
+} from './output';
+export {
+  deployProviderCatalog,
+  detectDeployProviderFromUrl,
+  detectRepoProviderFromUrl,
+  repoProviderCatalog,
+} from './providers';
+export { attachPullRequestLinks, buildPullRequestUrl } from './pull-requests';

@@ -2,7 +2,6 @@ import type {
   DeployEvent,
   DeployProvider,
   DeployProviderKind,
-  Publisher,
   RepoProvider,
   RepoProviderKind,
   RepoPullRequestRecord,
@@ -26,6 +25,13 @@ export const repoProviderCatalog: Array<{
     label: 'GitLab',
     status: 'ready',
     notes: 'First-class SCM option with equivalent repo sync expectations.',
+  },
+  {
+    key: 'bitbucket',
+    label: 'Bitbucket',
+    status: 'planned',
+    notes:
+      'Provider-neutral evidence contract is ready; hosted adapter support can be gated as beta.',
   },
   {
     key: 'local',
@@ -80,6 +86,10 @@ export function detectRepoProviderFromUrl(
 
   if (repositoryUrl.includes('gitlab.com')) {
     return 'gitlab';
+  }
+
+  if (repositoryUrl.includes('bitbucket.org')) {
+    return 'bitbucket';
   }
 
   return 'local';
@@ -141,6 +151,20 @@ export function createGitlabRepoProvider(
   };
 }
 
+export function createBitbucketRepoProvider(
+  listCommits: RepoProvider['listCommits'] = createUnavailableCommitLoader(
+    'bitbucket',
+  ),
+  listPullRequests: RepoProvider['listPullRequests'] = createEmptyPullRequestLoader,
+): RepoProvider {
+  return {
+    key: 'bitbucket',
+    label: 'Bitbucket',
+    listCommits,
+    listPullRequests,
+  };
+}
+
 export function createGenericDeployProvider(): DeployProvider {
   return {
     key: 'generic',
@@ -196,25 +220,14 @@ export function createNoopDeployProvider(
   };
 }
 
-export function createNoopPublisher(
-  key: Publisher['key'],
-  label: string,
-): Publisher {
-  return {
-    key,
-    label,
-    async publish() {
-      return;
-    },
-  };
-}
-
 export function resolveRepoProvider(kind: RepoProviderKind): RepoProvider {
   switch (kind) {
     case 'github':
       return createGithubRepoProvider();
     case 'gitlab':
       return createGitlabRepoProvider();
+    case 'bitbucket':
+      return createBitbucketRepoProvider();
     default:
       return createLocalRepoProvider();
   }

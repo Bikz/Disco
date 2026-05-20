@@ -94,8 +94,31 @@ export function parseAIDayResult(raw: string | null | undefined) {
   }
 
   try {
-    return JSON.parse(raw) as AIDayResult;
+    const parsed = JSON.parse(raw) as AIDayResult;
+    if (!isValidAIDayResult(parsed)) {
+      return null;
+    }
+
+    return parsed;
   } catch {
     return null;
   }
+}
+
+function isValidAIDayResult(value: AIDayResult) {
+  return (
+    isNonEmptyString(value.dayTitle) &&
+    isNonEmptyString(value.dayDescription) &&
+    Array.isArray(value.entries) &&
+    value.entries.every(
+      (entry) =>
+        isNonEmptyString(entry.id) &&
+        isNonEmptyString(entry.title) &&
+        isNonEmptyString(entry.summary),
+    )
+  );
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
 }

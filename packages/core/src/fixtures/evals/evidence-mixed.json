@@ -1,0 +1,89 @@
+{
+  "config": {
+    "productName": "Acme",
+    "repoPath": "../platform",
+    "repo": {
+      "repositoryUrl": "https://github.com/acme/platform.git"
+    },
+    "deploy": {
+      "provider": "vercel",
+      "mode": "webhook",
+      "environment": "production"
+    }
+  },
+  "input": {
+    "commits": [
+      {
+        "hash": "eval1111111111111111111111111111111111111",
+        "subject": "feat(widget): add subscriber digest controls",
+        "body": "Let users choose email digest frequency.",
+        "author": "Disco",
+        "committedAt": "2026-05-20T13:00:00.000Z",
+        "files": ["packages/widget/src/digest-controls.tsx"],
+        "type": "feat",
+        "scope": "widget"
+      },
+      {
+        "hash": "eval2222222222222222222222222222222222222",
+        "subject": "chore: rotate ci cache key",
+        "body": "",
+        "author": "Disco",
+        "committedAt": "2026-05-20T12:00:00.000Z",
+        "files": [".github/workflows/ci.yml"],
+        "type": "chore",
+        "scope": null
+      }
+    ],
+    "pullRequests": [
+      {
+        "id": "108",
+        "title": "Subscriber digest controls",
+        "url": "https://github.com/acme/platform/pull/108",
+        "mergedAt": "2026-05-20T13:20:00.000Z",
+        "labels": ["customer-facing", "release-note"],
+        "commitHashes": ["eval1111111111111111111111111111111111111"]
+      }
+    ],
+    "buildSignals": [
+      {
+        "id": "eval_build_1",
+        "name": "production build",
+        "status": "success",
+        "commitHash": "eval1111111111111111111111111111111111111",
+        "completedAt": "2026-05-20T13:30:00.000Z",
+        "url": "https://ci.example/acme/eval_build_1"
+      }
+    ],
+    "deployEvents": [
+      {
+        "id": "eval_deploy_1",
+        "provider": "vercel",
+        "environment": "production",
+        "commitHash": "eval1111111111111111111111111111111111111",
+        "deployedAt": "2026-05-20T13:45:00.000Z",
+        "url": "https://vercel.example/acme/eval_deploy_1",
+        "status": "success"
+      }
+    ],
+    "releaseWindow": {
+      "id": "eval_window_1",
+      "title": "May launch window",
+      "startAt": "2026-05-20T00:00:00.000Z",
+      "endAt": "2026-05-20T23:59:59.999Z"
+    }
+  },
+  "expected": {
+    "entries": 1,
+    "category": "new",
+    "visibility": "public",
+    "minimumConfidence": 0.8,
+    "requiredEvidenceKinds": [
+      "build",
+      "commit",
+      "deployment",
+      "pull_request",
+      "release_window"
+    ],
+    "excludedEvidenceSubstring": "eval2222222222222222222222222222222222222"
+  }
+}

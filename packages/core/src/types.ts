@@ -1,7 +1,7 @@
 export type BundlingMode = 'deploy' | 'weekly';
 export type DiscoEntryKind = 'Improvement' | 'New' | 'Performance';
 export type WebhookFormat = 'slack' | 'discord';
-export type RepoProviderKind = 'github' | 'gitlab' | 'local';
+export type RepoProviderKind = 'github' | 'gitlab' | 'bitbucket' | 'local';
 export type DeployProviderKind = 'vercel' | 'render' | 'generic' | 'none';
 export type DeployMode = 'webhook' | 'git-only' | 'manual';
 export type ReviewMode = 'app-writeback' | 'repo-only' | 'dashboard-canonical';
@@ -61,6 +61,136 @@ export interface DiscoEntryLinks {
   deploymentUrl?: string;
 }
 
+export type ChangelogEvidenceKind =
+  | 'commit'
+  | 'pull_request'
+  | 'review'
+  | 'label'
+  | 'branch'
+  | 'build'
+  | 'deployment'
+  | 'release_tag'
+  | 'release_window';
+
+export type ChangelogEntryCategory =
+  | 'new'
+  | 'improved'
+  | 'fixed'
+  | 'performance'
+  | 'security'
+  | 'breaking'
+  | 'internal';
+
+export type ChangelogEntryAudience =
+  | 'external-users'
+  | 'admins'
+  | 'developers'
+  | 'internal';
+
+export type ChangelogPublishVisibility = 'public' | 'internal' | 'hidden';
+
+export interface ChangelogEvidenceActor {
+  name: string;
+  email?: string;
+  url?: string;
+}
+
+export interface ChangelogEvidenceRef {
+  id: string;
+  kind: ChangelogEvidenceKind;
+  title: string;
+  url?: string;
+  provider?: string;
+  occurredAt?: string;
+  commitHash?: string;
+  sourceId?: string;
+}
+
+export interface ChangelogEvidence {
+  id: string;
+  kind: ChangelogEvidenceKind;
+  title: string;
+  summary?: string;
+  body?: string;
+  url?: string;
+  provider?: string;
+  repository?: string;
+  branch?: string;
+  commitHash?: string;
+  commitHashes?: string[];
+  status?: string;
+  environment?: string;
+  labels?: string[];
+  reviewers?: string[];
+  files?: string[];
+  actor?: ChangelogEvidenceActor;
+  occurredAt: string;
+  sourceId?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface ChangelogEntryFlags {
+  breakingChange: boolean;
+  security: boolean;
+  internalOnly: boolean;
+}
+
+export interface ChangelogEntryGenerationMetadata {
+  pipelineVersion: 'evidence-v1';
+  source: 'deterministic' | 'ai-rewrite' | 'deterministic-fallback';
+  generatedAt: string;
+  groupingKey: string;
+  rules: string[];
+  cacheKey?: string;
+  model?: string;
+}
+
+export interface GeneratedChangelogEntry {
+  id: string;
+  title: string;
+  summary: string;
+  category: ChangelogEntryCategory;
+  audience: ChangelogEntryAudience;
+  confidence: number;
+  evidence: ChangelogEvidenceRef[];
+  flags: ChangelogEntryFlags;
+  visibility: ChangelogPublishVisibility;
+  generation: ChangelogEntryGenerationMetadata;
+}
+
+export interface ChangelogBuildSignal {
+  id: string;
+  name: string;
+  status: 'queued' | 'in_progress' | 'success' | 'failure' | 'cancelled';
+  commitHash?: string;
+  branch?: string;
+  startedAt?: string;
+  completedAt?: string;
+  url?: string;
+  provider?: string;
+}
+
+export interface ChangelogReleaseTag {
+  name: string;
+  title?: string;
+  body?: string;
+  targetCommitHash?: string;
+  targetRef?: string;
+  draft?: boolean;
+  prerelease?: boolean;
+  url?: string;
+  publishedAt?: string;
+  provider?: string;
+}
+
+export interface ChangelogReleaseWindow {
+  id: string;
+  title: string;
+  startAt: string;
+  endAt: string;
+  description?: string;
+}
+
 export interface DiscoEntry {
   id: string;
   title: string;
@@ -74,6 +204,13 @@ export interface DiscoEntry {
   sources: DiscoSourceCommit[];
   deploy?: DiscoEntryDeploy;
   links?: DiscoEntryLinks;
+  category?: ChangelogEntryCategory;
+  audience?: ChangelogEntryAudience;
+  confidence?: number;
+  evidence?: ChangelogEvidenceRef[];
+  flags?: ChangelogEntryFlags;
+  visibility?: ChangelogPublishVisibility;
+  generation?: ChangelogEntryGenerationMetadata;
 }
 
 export interface DiscoFeedProject {
@@ -311,6 +448,13 @@ export interface ApprovedDiscoEntry {
   sources: DiscoSourceCommit[];
   deploy?: DiscoEntryDeploy;
   links?: DiscoEntryLinks;
+  category?: ChangelogEntryCategory;
+  audience?: ChangelogEntryAudience;
+  confidence?: number;
+  evidence?: ChangelogEvidenceRef[];
+  flags?: ChangelogEntryFlags;
+  visibility?: ChangelogPublishVisibility;
+  generation?: ChangelogEntryGenerationMetadata;
 }
 
 export interface ApprovedEntriesDocument {

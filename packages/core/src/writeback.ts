@@ -44,6 +44,13 @@ export function toApprovedEntry(
     sources: entry.sources,
     deploy: entry.deploy,
     links: entry.links,
+    category: entry.category,
+    audience: entry.audience,
+    confidence: entry.confidence,
+    evidence: entry.evidence,
+    flags: entry.flags,
+    visibility: entry.visibility,
+    generation: entry.generation,
   };
 }
 
@@ -106,6 +113,13 @@ export function buildFeedFromApprovedEntries(
       sources: entry.sources,
       deploy: entry.deploy,
       links: entry.links,
+      category: entry.category,
+      audience: entry.audience,
+      confidence: entry.confidence,
+      evidence: entry.evidence,
+      flags: entry.flags,
+      visibility: entry.visibility,
+      generation: entry.generation,
     })),
   };
 }

@@ -91,4 +91,50 @@ describe('config', () => {
 
     assert.match(errors.join(' '), /GOOGLE_CLOUD_PROJECT/);
   });
+  test('validates public config values with actionable messages', () => {
+    const errors = validateDiscoConfig(
+      mergeConfig({
+        productName: 'Acme',
+        repoPath: '.',
+        siteUrl: 'not a url',
+        webhookUrl: 'not a url',
+        webhookFormat: 'teams' as never,
+        bundling: {
+          mode: 'hourly' as never,
+          days: 0,
+          maxEntries: -1,
+        },
+        outputs: {
+          feedPath: 'public/changelog/feed.txt',
+        },
+        repo: {
+          provider: 'sourcehut' as never,
+        },
+        filters: {
+          excludedSubjectHints: ['['],
+        },
+        deploy: {
+          provider: 'fly' as never,
+        },
+        enrichment: {
+          maxConcurrency: 0,
+          timeoutMs: -10,
+        },
+      }),
+    );
+
+    const message = errors.join('\n');
+    assert.match(message, /webhookFormat/);
+    assert.match(message, /webhookUrl/);
+    assert.match(message, /siteUrl/);
+    assert.match(message, /bundling.mode/);
+    assert.match(message, /bundling.days/);
+    assert.match(message, /bundling.maxEntries/);
+    assert.match(message, /outputs.feedPath/);
+    assert.match(message, /repo.provider/);
+    assert.match(message, /filters.excludedSubjectHints/);
+    assert.match(message, /deploy.provider/);
+    assert.match(message, /enrichment.maxConcurrency/);
+    assert.match(message, /enrichment.timeoutMs/);
+  });
 });
