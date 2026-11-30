@@ -10,10 +10,10 @@ bun run pack:check
 
 Recommended background reading:
 
-- [README](/Users/bikram/Developer/Disco/README.md)
-- [OSS Architecture](/Users/bikram/Developer/Disco/docs/architecture.md)
-- [Programmatic API](/Users/bikram/Developer/Disco/docs/programmatic-api.md)
-- [Package Release Process](/Users/bikram/Developer/Disco/docs/package-release.md)
+- [README](./README.md)
+- [OSS Architecture](./docs/architecture.md)
+- [Programmatic API](./docs/programmatic-api.md)
+- [Package Release Process](./docs/package-release.md)
 
 ## Guidelines
 

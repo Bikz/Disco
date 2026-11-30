@@ -1,0 +1,43 @@
+{
+  "name": "@discologs/js",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Browser and app integration client for Discologs changelog artifacts.",
+  "homepage": "https://github.com/Bikz/Disco#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Bikz/Disco.git",
+    "directory": "packages/js"
+  },
+  "bugs": {
+    "url": "https://github.com/Bikz/Disco/issues"
+  },
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@disco/core": "0.1.0"
+  },
+  "scripts": {
+    "build": "tsup --config tsup.config.ts"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  }
+}

@@ -152,7 +152,7 @@ function applyDayResult(entries: DiscoEntry[], result: AIDayResult) {
   }
 
   for (const aiEntry of result.entries) {
-    const match = entries.find((entry) => entry.id.startsWith(aiEntry.id));
+    const match = entries.find((entry) => entry.id === aiEntry.id);
     if (!match || !aiEntry.title) {
       continue;
     }

@@ -14,7 +14,8 @@
     "baseUrl": ".",
     "paths": {
       "@disco/core": ["packages/core/src/index.ts"],
-      "@disco/core/*": ["packages/core/src/*"]
+      "@disco/core/*": ["packages/core/src/*"],
+      "@discologs/js": ["packages/js/src/index.ts"]
     },
     "resolveJsonModule": true,
     "isolatedModules": true,

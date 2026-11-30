@@ -15,13 +15,13 @@ The OSS repo owns the reusable changelog engine:
 
 ## Repository layout
 
-- [`packages/core`](/Users/bikram/Developer/Disco/packages/core)
+- [`packages/core`](../packages/core)
   - public engine code and shared contracts
-- [`packages/cli`](/Users/bikram/Developer/Disco/packages/cli)
+- [`packages/cli`](../packages/cli)
   - the `disco` CLI
-- [`examples/package-consumer`](/Users/bikram/Developer/Disco/examples/package-consumer)
+- [`examples/package-consumer`](../examples/package-consumer)
   - reference consumer for the published packages
-- [`docs`](/Users/bikram/Developer/Disco/docs)
+- [`docs`](.)
   - user-facing OSS documentation
 
 ## Public package surface
@@ -34,7 +34,7 @@ The supported OSS surface is intentionally narrow:
 - `disco`
 
 If a helper is not documented in the README, package READMEs, or
-[`docs/programmatic-api.md`](/Users/bikram/Developer/Disco/docs/programmatic-api.md),
+[`docs/programmatic-api.md`](./programmatic-api.md),
 treat it as internal and unstable.
 
 ## Core execution flow

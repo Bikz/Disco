@@ -30,7 +30,7 @@ npm install --save-dev disco
 ```
 
 Then copy the same import pattern used in
-[demo.ts](/Users/bikram/Developer/Disco/examples/package-consumer/demo.ts):
+[demo.ts](./demo.ts):
 
 ```ts
 import {

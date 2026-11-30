@@ -1,37 +1,35 @@
-# Disco OSS Docs
+# Disco Docs
 
-Start here if you want to use Disco without Disco Cloud.
+Start here if you want to adopt Disco without Disco Cloud.
 
-## Core setup
+## Public Adoption Path
 
-- [Getting Started](/Users/bikram/Developer/Disco/docs/getting-started.md)
-- [Config Reference](/Users/bikram/Developer/Disco/docs/config-reference.md)
-- [Feed Schema](/Users/bikram/Developer/Disco/docs/feed-schema.md)
-- [OSS Architecture](/Users/bikram/Developer/Disco/docs/architecture.md)
-- [Programmatic API](/Users/bikram/Developer/Disco/docs/programmatic-api.md)
-- [Package Consumer Example](/Users/bikram/Developer/Disco/examples/package-consumer/README.md)
+1. [Getting Started](./getting-started.md)
+2. [Programmatic API](./programmatic-api.md)
+3. [Production Integration](./production-integration.md)
+4. [Support Matrix](./support-matrix.md)
+5. [Release Semantics](./release-semantics.md)
+6. [Evidence Generation Pipeline](./evidence-generation.md)
 
-## Automation and embeds
+## Reference
 
-- [Automation Guide](/Users/bikram/Developer/Disco/docs/automation-guide.md)
-- [Widget & Embed Guide](/Users/bikram/Developer/Disco/docs/widget-embed-guide.md)
+- [Config Reference](./config-reference.md)
+- [Feed Schema](./feed-schema.md)
+- [Evidence Generation Pipeline](./evidence-generation.md)
+- [Release Semantics](./release-semantics.md)
+- [Widget & Embed Guide](./widget-embed-guide.md)
+- [Automation Guide](./automation-guide.md)
 
-## Packaging and adoption
+## Architecture and Migration
 
-- [Package Release Process](/Users/bikram/Developer/Disco/docs/package-release.md)
-- [Disco Cloud Integration](/Users/bikram/Developer/Disco/docs/cloud-integration.md)
-- [Upgrade to Disco Cloud](/Users/bikram/Developer/Disco/docs/cloud-upgrade.md)
+- [OSS Architecture](./architecture.md)
+- [OSS and Cloud Contract](./oss-cloud-contract.md)
+- [API Migration Notes](./api-migration.md)
+- [Package Release Process](./package-release.md)
 
-## Project strategy
+## Maintainer Notes
 
-- [Open-Source Strategy](/Users/bikram/Developer/Disco/docs/open-source-strategy.md)
-- [Public API Pruning Plan](/Users/bikram/Developer/Disco/docs/public-api-pruning-plan.md)
-
-## Recommended reading order
-
-1. [Getting Started](/Users/bikram/Developer/Disco/docs/getting-started.md)
-2. [Config Reference](/Users/bikram/Developer/Disco/docs/config-reference.md)
-3. [Automation Guide](/Users/bikram/Developer/Disco/docs/automation-guide.md)
-4. [Feed Schema](/Users/bikram/Developer/Disco/docs/feed-schema.md)
-5. [OSS Architecture](/Users/bikram/Developer/Disco/docs/architecture.md)
-6. [Programmatic API](/Users/bikram/Developer/Disco/docs/programmatic-api.md)
+- [Open-Source Strategy](./open-source-strategy.md)
+- [Public API Pruning Plan](./public-api-pruning-plan.md)
+- [Disco Cloud Integration](./cloud-integration.md)
+- [Upgrade to Disco Cloud](./cloud-upgrade.md)

@@ -1,22 +1,16 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import {
-  attachPullRequestLinks,
-  bundleCommits,
   DEFAULT_CONFIG,
   deliverWebhook,
-  detectRepoProviderFromUrl,
-  enrichWithAI,
-  getVisibilityRules,
-  inferShippingIntensity,
-  isCustomerVisible,
+  generateDiscoFeed,
   mergeConfig,
   resolveConfiguredOutputPath,
-  resolveServerRepoProvider,
+  validateDiscoConfig,
 } from '@disco/core/node';
-import type { DiscoConfig, DiscoFeed } from '@disco/core/types';
+import type { DiscoConfig } from '@disco/core/types';
 
 interface GenerateUpdatesOptions {
   config?: DiscoConfig;
@@ -28,74 +22,33 @@ interface GenerateUpdatesOptions {
 
 export async function generateUpdates(options: GenerateUpdatesOptions = {}) {
   const config = options.config ?? (await loadConfig());
-  const visibilityRules = getVisibilityRules(config);
-  const repoPath = resolveRepoPath(config);
-  const provider = resolveServerRepoProvider(
-    config.repo?.provider ??
-      detectRepoProviderFromUrl(config.repo?.repositoryUrl),
-  );
-  const commits = await provider.listCommits(
-    repoPath,
-    getCollectionDays(config),
-    getCollectionMaxCount(config),
-  );
-  const visibleCommits = commits.filter((commit) =>
-    isCustomerVisible(commit, visibilityRules),
-  );
-  const pullRequests =
-    provider.listPullRequests && visibleCommits.length > 0
-      ? await provider.listPullRequests(
-          repoPath,
-          visibleCommits.map((commit) => commit.hash),
-        )
-      : [];
-  const entries = attachPullRequestLinks(
-    bundleCommits(visibleCommits, config),
-    pullRequests,
-    config,
-  );
-  const outputPath = options.outputPath ?? resolveOutputPath(config);
-
-  if (!options.skipEnrichment) {
-    await enrichWithAI(entries, config, outputPath);
+  const validationErrors = validateDiscoConfig(config, {
+    cwd: process.cwd(),
+    checkFilesystem: true,
+  });
+  if (validationErrors.length > 0) {
+    throw new Error(formatValidationErrors(validationErrors));
   }
 
-  const generatedAt = new Date().toISOString();
-  const payload: DiscoFeed = {
-    project: {
-      name: config.productName,
-      slug: slugify(config.productName),
-      targetRepo: path.relative(process.cwd(), repoPath) || '.',
-      generatedAt,
-      publishedAt: options.publishAt ?? generatedAt,
-      siteUrl: config.siteUrl,
-      sourceOfTruth: 'git',
-      reviewMode: config.review?.mode ?? 'app-writeback',
-    },
-    overview: {
-      entries: entries.length,
-      commitsConsidered: commits.length,
-      customerVisibleCommits: visibleCommits.length,
-      shippingIntensity: inferShippingIntensity(visibleCommits.length),
-      mode: config.bundling?.mode ?? 'deploy',
-      shippedAccuracy:
-        config.deploy?.mode === 'git-only' || config.deploy?.provider === 'none'
-          ? 'git-inferred'
-          : 'deploy-correlated',
-    },
-    entries,
-  };
-
-  await mkdir(path.dirname(outputPath), { recursive: true });
-  await writeFile(outputPath, JSON.stringify(payload, null, 2));
+  const outputPath = options.outputPath ?? resolveOutputPath(config);
+  const result = await generateDiscoFeed(config, {
+    cwd: process.cwd(),
+    outputPath,
+    publishAt: options.publishAt,
+    skipEnrichment:
+      options.skipEnrichment ?? process.argv.includes('--skip-enrichment'),
+    write: true,
+  });
+  const payload = result.feed;
 
   if (!options.skipWebhook) {
     await deliverWebhook(payload, config);
   }
 
   console.log(
-    `Generated ${entries.length} Disco update entries from ${visibleCommits.length} visible commits in ${repoPath}`,
+    `Generated ${payload.entries.length} Disco update entries from ${result.visibleCommits.length} visible commits in ${path.resolve(process.cwd(), config.repoPath)}`,
   );
+  console.log(`Wrote ${result.outputPath}`);
 
   return payload;
 }
@@ -123,11 +76,13 @@ async function loadConfig(): Promise<DiscoConfig> {
     }
   }
 
-  return applyCliOverrides(DEFAULT_CONFIG, repoArg);
-}
+  if (!repoArg) {
+    throw new Error(
+      'No Disco config found. Run `disco init --repo .` to create disco.config.json.',
+    );
+  }
 
-function resolveRepoPath(config: DiscoConfig) {
-  return path.resolve(process.cwd(), config.repoPath);
+  return applyCliOverrides(DEFAULT_CONFIG, repoArg);
 }
 
 function resolveOutputPath(config: DiscoConfig) {
@@ -145,7 +100,12 @@ function parseFlag(flag: string) {
     return null;
   }
 
-  return process.argv[index + 1] ?? null;
+  const value = process.argv[index + 1] ?? null;
+  if (!value || value.startsWith('--') || !value.trim()) {
+    throw new Error(`${flag} requires a value.`);
+  }
+
+  return value.trim();
 }
 
 function inferProductName(repoPath: string) {
@@ -159,17 +119,15 @@ function parseNumberFlag(flag: string) {
   }
 
   const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    throw new Error(`${flag} must be a positive integer.`);
+  }
+
+  return parsed;
 }
 
-function getCollectionDays(config: DiscoConfig) {
-  return config.bundling?.days ?? 120;
-}
-
-function getCollectionMaxCount(config: DiscoConfig) {
-  const maxEntries = config.bundling?.maxEntries ?? 36;
-  const mode = config.bundling?.mode ?? 'deploy';
-  return maxEntries * (mode === 'deploy' ? 4 : 14);
+function formatValidationErrors(errors: string[]) {
+  return `Disco config is invalid:\n${errors.map((error) => `- ${error}`).join('\n')}`;
 }
 
 function applyCliOverrides(
@@ -182,17 +140,15 @@ function applyCliOverrides(
     (repoArg ? inferProductName(repoArg) : config.productName);
   const days = parseNumberFlag('--days');
   const maxEntries = parseNumberFlag('--max-entries');
-  const modeFlag = parseFlag('--mode');
-  const mode =
-    modeFlag === 'weekly' || modeFlag === 'deploy'
-      ? modeFlag
-      : config.bundling?.mode;
+  const mode = parseModeFlag(config.bundling?.mode);
 
   return {
     ...config,
     repoPath,
     productName,
-    includeSources: !process.argv.includes('--omit-sources'),
+    includeSources: process.argv.includes('--omit-sources')
+      ? false
+      : config.includeSources,
     bundling: {
       ...config.bundling,
       ...(mode ? { mode } : {}),
@@ -202,11 +158,17 @@ function applyCliOverrides(
   };
 }
 
-function slugify(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+function parseModeFlag(fallback: NonNullable<DiscoConfig['bundling']>['mode']) {
+  const modeFlag = parseFlag('--mode');
+  if (!modeFlag) {
+    return fallback;
+  }
+
+  if (modeFlag === 'weekly' || modeFlag === 'deploy') {
+    return modeFlag;
+  }
+
+  throw new Error('--mode must be `deploy` or `weekly`.');
 }
 
 async function main() {
@@ -219,7 +181,7 @@ const isEntrypoint =
 
 if (isEntrypoint) {
   main().catch((error) => {
-    console.error(error);
+    console.error(error instanceof Error ? error.message : error);
     process.exit(1);
   });
 }

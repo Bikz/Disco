@@ -61,6 +61,8 @@ export function buildPullRequestUrl(
       return `${repositoryUrl}/pull/${pullRequestId}`;
     case 'gitlab':
       return `${repositoryUrl}/-/merge_requests/${pullRequestId}`;
+    case 'bitbucket':
+      return `${repositoryUrl}/pull-requests/${pullRequestId}`;
     default:
       return undefined;
   }

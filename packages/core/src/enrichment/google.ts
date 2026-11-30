@@ -49,7 +49,7 @@ async function enrichDayGroupWithGoogle(
         id: entry.id,
         title: entry.title,
         summary: entry.summary,
-        sources: entry.sources.map((source) => source.subject),
+        sources: buildPromptSources(entry),
       })),
     ),
     config: {
@@ -63,4 +63,13 @@ async function enrichDayGroupWithGoogle(
   });
 
   return parseAIDayResult(response.text);
+}
+
+function buildPromptSources(entry: EnrichmentRequest['entries'][number]) {
+  const evidenceSources =
+    entry.evidence?.map((ref) =>
+      [ref.kind, ref.title, ref.url].filter(Boolean).join(': '),
+    ) ?? [];
+  const commitSources = entry.sources.map((source) => source.subject);
+  return evidenceSources.length > 0 ? evidenceSources : commitSources;
 }

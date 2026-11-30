@@ -21,14 +21,21 @@
         "@disco/core": "workspace:*",
       },
     },
+    "examples/production-integration": {
+      "name": "disco-production-integration-example",
+      "dependencies": {
+        "@disco/core": "workspace:*",
+        "@discologs/js": "workspace:*",
+      },
+    },
     "packages/cli": {
       "name": "disco",
       "version": "0.1.0",
       "bin": {
-        "disco": "./src/disco.ts",
+        "disco": "./dist/disco.js",
       },
       "dependencies": {
-        "@disco/core": "workspace:*",
+        "@disco/core": "0.1.0",
       },
     },
     "packages/core": {
@@ -36,6 +43,13 @@
       "version": "0.1.0",
       "dependencies": {
         "@google/genai": "^1.44.0",
+      },
+    },
+    "packages/js": {
+      "name": "@discologs/js",
+      "version": "0.1.0",
+      "dependencies": {
+        "@disco/core": "0.1.0",
       },
     },
   },
@@ -95,6 +109,8 @@
     "@changesets/write": ["@changesets/write@0.4.0", "", { "dependencies": { "@changesets/types": "^6.1.0", "fs-extra": "^7.0.1", "human-id": "^4.1.1", "prettier": "^2.7.1" } }, "sha512-CdTLvIOPiCNuH71pyDu3rA+Q0n65cmAbXnwWH84rKGiFumFzkmHNT8KHTMEchcxN+Kl8I54xGUhJ7l3E7X396Q=="],
 
     "@disco/core": ["@disco/core@workspace:packages/core"],
+
+    "@discologs/js": ["@discologs/js@workspace:packages/js"],
 
     "@emnapi/core": ["@emnapi/core@1.8.1", "", { "dependencies": { "@emnapi/wasi-threads": "1.1.0", "tslib": "^2.4.0" } }, "sha512-AvT9QFpxK0Zd8J0jopedNm+w/2fIzvtPKPjqyw9jwvBaReTTqPBk9Hixaz7KbjimP+QNz605/XnjFcDAL2pqBg=="],
 
@@ -365,6 +381,8 @@
     "disco": ["disco@workspace:packages/cli"],
 
     "disco-package-consumer-example": ["disco-package-consumer-example@workspace:examples/package-consumer"],
+
+    "disco-production-integration-example": ["disco-production-integration-example@workspace:examples/production-integration"],
 
     "eastasianwidth": ["eastasianwidth@0.2.0", "", {}, "sha512-I88TYZWc9XiYHRQ4/3c5rjjfgkjhLyW2luGIheGERbNQ6OY7yTybanSpDXZa8y7VUP9YmDcYa+eyq4ca7iLqWA=="],
 

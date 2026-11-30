@@ -1,7 +1,13 @@
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { DiscoConfig } from './types';
+
+export interface ValidateDiscoConfigOptions {
+  cwd?: string;
+  checkFilesystem?: boolean;
+}
 
 export const DEFAULT_CONFIG: DiscoConfig = {
   version: 1,
@@ -245,20 +251,113 @@ export function resolveProjectSettingsPath(
   );
 }
 
-export function validateDiscoConfig(config: DiscoConfig) {
+export function validateDiscoConfig(
+  config: DiscoConfig,
+  options: ValidateDiscoConfigOptions = {},
+) {
   const errors: string[] = [];
 
-  if (!config.productName.trim()) {
+  if (!isNonEmptyString(config.productName)) {
     errors.push('`productName` is required.');
   }
 
-  if (!config.repoPath.trim()) {
+  if (!isNonEmptyString(config.repoPath)) {
     errors.push('`repoPath` is required.');
+  } else if (options.checkFilesystem) {
+    const repoPath = path.resolve(
+      options.cwd ?? process.cwd(),
+      config.repoPath,
+    );
+    if (!existsSync(repoPath)) {
+      errors.push(`\`repoPath\` does not exist: ${repoPath}`);
+    }
+  }
+
+  if (
+    config.webhookFormat &&
+    !isOneOf(config.webhookFormat, ['slack', 'discord'])
+  ) {
+    errors.push('`webhookFormat` must be `slack` or `discord`.');
   }
 
   if (config.webhookUrl && !config.webhookFormat) {
     errors.push(
       '`webhookFormat` should be set when `webhookUrl` is configured.',
+    );
+  }
+
+  if (config.webhookUrl && !isHttpUrl(config.webhookUrl)) {
+    errors.push('`webhookUrl` must be a valid HTTP or HTTPS URL.');
+  }
+
+  if (config.siteUrl && !isHttpUrl(config.siteUrl)) {
+    errors.push('`siteUrl` must be a valid HTTP or HTTPS URL.');
+  }
+
+  if (
+    config.bundling?.mode &&
+    !isOneOf(config.bundling.mode, ['deploy', 'weekly'])
+  ) {
+    errors.push('`bundling.mode` must be `deploy` or `weekly`.');
+  }
+
+  if (
+    config.bundling?.days !== undefined &&
+    !isPositiveInteger(config.bundling.days)
+  ) {
+    errors.push('`bundling.days` must be a positive integer.');
+  }
+
+  if (
+    config.bundling?.maxEntries !== undefined &&
+    !isPositiveInteger(config.bundling.maxEntries)
+  ) {
+    errors.push('`bundling.maxEntries` must be a positive integer.');
+  }
+
+  if (
+    config.outputs?.feedPath &&
+    !config.outputs.feedPath.toLowerCase().endsWith('.json')
+  ) {
+    errors.push('`outputs.feedPath` should point to a JSON file.');
+  }
+
+  validateRegexHints(
+    errors,
+    '`filters.excludedSubjectHints`',
+    config.filters?.excludedSubjectHints,
+  );
+  validateRegexHints(
+    errors,
+    '`filters.internalSubjectHints`',
+    config.filters?.internalSubjectHints,
+  );
+  validateRegexHints(
+    errors,
+    '`filters.userFacingRefactorHints`',
+    config.filters?.userFacingRefactorHints,
+  );
+  validateRegexHints(
+    errors,
+    '`filters.visibleExceptions`',
+    config.filters?.visibleExceptions,
+  );
+
+  if (
+    config.repo?.provider &&
+    !isOneOf(config.repo.provider, ['github', 'gitlab', 'bitbucket', 'local'])
+  ) {
+    errors.push(
+      '`repo.provider` must be `github`, `gitlab`, `bitbucket`, or `local`.',
+    );
+  }
+
+  if (
+    config.deploy?.provider &&
+    !isOneOf(config.deploy.provider, ['vercel', 'render', 'generic', 'none'])
+  ) {
+    errors.push(
+      '`deploy.provider` must be `vercel`, `render`, `generic`, or `none`.',
     );
   }
 
@@ -290,9 +389,73 @@ export function validateDiscoConfig(config: DiscoConfig) {
     );
   }
 
+  if (
+    config.enrichment?.maxConcurrency !== undefined &&
+    !isPositiveInteger(config.enrichment.maxConcurrency)
+  ) {
+    errors.push('`enrichment.maxConcurrency` must be a positive integer.');
+  }
+
+  if (
+    config.enrichment?.timeoutMs !== undefined &&
+    !isPositiveInteger(config.enrichment.timeoutMs)
+  ) {
+    errors.push('`enrichment.timeoutMs` must be a positive integer.');
+  }
+
   return errors;
 }
 
 export function buildExampleConfig() {
   return JSON.stringify(DEFAULT_CONFIG, null, 2);
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
+}
+
+function isOneOf<T extends string>(
+  value: unknown,
+  supportedValues: readonly T[],
+): value is T {
+  return (
+    typeof value === 'string' &&
+    supportedValues.includes(value.toLowerCase() as T)
+  );
+}
+
+function isHttpUrl(value: unknown): value is string {
+  if (typeof value !== 'string') {
+    return false;
+  }
+
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function validateRegexHints(
+  errors: string[],
+  label: string,
+  patterns: string[] | undefined,
+) {
+  if (!patterns) {
+    return;
+  }
+
+  for (const pattern of patterns) {
+    try {
+      new RegExp(pattern, 'iu');
+    } catch {
+      errors.push(`${label} contains an invalid regular expression.`);
+      return;
+    }
+  }
 }

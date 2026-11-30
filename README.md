@@ -1,230 +1,149 @@
 # Disco
 
-Disco is the open-core changelog engine behind Disco Cloud.
+Disco is the open-source changelog engine behind Discologs. It turns release
+evidence into customer-facing updates with deterministic filtering, grouping,
+feed generation, optional AI polish, and webhook delivery.
 
-It turns git history into customer-facing changelog feeds with deterministic
-filtering, grouping, rule-based narrative generation, and optional AI polish.
+Think of it as the public engine for the Mintlify of changelogs: easy automatic
+change updates that help internal and external users stay current with what
+shipped.
 
-## OSS Scope
+## Install
 
-This repository is the public `disco` repo. It contains:
+```bash
+bun add @disco/core
+bun add @discologs/js
+bun add -d disco
+```
 
-- `@disco/core`
-  - changelog filtering, grouping, generation, provider contracts, feed output,
-    and widget/feed payload builders
-- `disco` CLI
-  - local and CI workflows for `init`, `generate`, `preview`,
-    `validate-config`, and webhook delivery
-- examples and docs for local usage
-
-Published package targets:
-
-- `@disco/core`
-- `disco`
-
-Disco Cloud, the hosted review/publish product, lives in a separate private
-repository.
-
-## Package Layout
-
-- `packages/core`
-  - public engine and schema surface
-- `packages/cli`
-  - public CLI entrypoints
-- `examples/package-consumer`
-  - runnable consumer example for package users
-- `scripts`
-  - maintainer utilities like local git hook setup
-
-## Quickstart
-
-If you want to consume Disco as packages:
+npm, pnpm, and yarn work too:
 
 ```bash
 npm install @disco/core
+npm install @discologs/js
 npm install --save-dev disco
 ```
 
-1. Install dependencies
+## First Changelog
+
+Run these commands inside the app repo whose changelog you want to generate:
 
 ```bash
-bun install
+bunx disco init --repo . --product-name "Acme App"
+bunx disco validate-config
+bunx disco generate
 ```
 
-2. Create a local config
+The default artifact is:
+
+```text
+src/data/generated-updates.json
+```
+
+That JSON feed is the stable output your app, docs site, release page, or CI
+pipeline should publish or render.
+
+## Starter Templates
 
 ```bash
-cp disco.config.example.json disco.config.json
+bunx disco templates
+bunx disco init --template local
+bunx disco init --template github-actions
+bunx disco init --template generic-ci
+bunx disco init --template deploy-hook
 ```
 
-3. Generate a changelog feed
+Templates can be customized with:
 
 ```bash
-bun run generate
+bunx disco init --repo . --out public/changelog/feed.json --package-manager bun
 ```
 
-4. Inspect the CLI
+For GitHub-hosted CI, the repo also ships a composite action:
 
-```bash
-bun run disco --help
+```yaml
+- uses: Bikz/Disco/actions/generate@main
+  with:
+    output: public/changelog/feed.json
 ```
 
-5. Run the package-consumer example
+## Package Layout
 
-```bash
-bun run example:consumer
-```
+- `@disco/core`: runtime-safe feed/widget helpers.
+- `@disco/core/node`: Node-only config, git, generation, scaffold, and
+  artifact helpers.
+- `@discologs/js`: browser/app client for consuming published feed and widget
+  artifacts.
+- `disco`: CLI binary for local, CI, and deploy-hook workflows.
+- `examples/package-consumer`: low-level package consumer example.
+- `examples/production-integration`: external-style SDK integration example.
 
-## How OSS and Cloud Fit Together
+Supported imports are intentionally narrow:
 
-Disco is the public engine and CLI.
+- `@disco/core`
+- `@disco/core/node`
+- `@disco/core/types`
+- `@discologs/js`
 
-Typical OSS users do one of these:
+Do not import source files or undocumented subpaths.
 
-- run `disco generate` locally or in CI to produce a JSON changelog feed
-- import `@disco/core` into their own app to filter commits, bundle entries, and
-  render the feed however they want
+## OSS vs Cloud
 
-Disco Cloud is the private hosted product that adds:
+OSS gives you:
 
-- GitHub OAuth and GitHub App onboarding
-- review and approval workflows
-- hosted changelog pages
-- billing, analytics, and multi-channel delivery
+- local git changelog generation
+- evidence-backed generation from commits, pull requests, builds, deployments,
+  tags, and release windows
+- JSON feed and widget payload builders
+- Slack/Discord webhook payload delivery
+- starter templates for local development, GitHub Actions, generic CI, and
+  deploy hooks
+- optional AI enrichment when you provide provider credentials
 
-The private `Disco-Cloud` repo should consume the public OSS contracts and
-engine rather than forking them.
+Disco Cloud adds hosted product workflows:
+
+- GitHub App onboarding
+- review and approval dashboards
+- managed hosted changelog pages
+- billing, analytics, teams, and managed delivery
+
+See [Support Matrix](./docs/support-matrix.md) for the stable, experimental,
+GitHub-only, and Cloud-required boundaries.
 
 ## Common Commands
 
 ```bash
-bun run disco init
-bun run generate
-bun run generate:preview
-bun run validate-config
-bun run webhook:deliver
-bun run check
+bunx disco init --repo .
+bunx disco validate-config
+bunx disco generate
+bunx disco preview
+bunx disco publish
+bunx disco webhook deliver
 ```
 
-## Automate on Deploy
+`disco publish` is a local artifact command. It stamps `publishedAt`, writes the
+configured JSON feed, and delivers optional webhooks; hosted approvals,
+immutable versions, and latest aliases are Disco Cloud responsibilities.
 
-The typical OSS automation pattern is to run Disco as part of your app's build
-or deploy pipeline so the generated feed matches what ships.
-
-Common setups:
-
-- prebuild hook in the app repo
-- GitHub Actions step before deployment
-- post-deploy webhook or deploy hook
-
-See
-[docs/getting-started.md](/Users/bikram/Developer/Disco/docs/getting-started.md)
-for concrete examples of each pattern.
-
-## Output Artifacts
-
-Disco writes a stable feed plus optional approved-entry artifacts:
-
-- `src/data/generated-updates.json`
-- `disco.entries.json`
-- `disco.entries.yaml`
-
-The exact feed shape is documented in
-[docs/feed-schema.md](/Users/bikram/Developer/Disco/docs/feed-schema.md).
-
-## AI Enrichment
-
-Disco works without AI by falling back to deterministic generation.
-
-Disco supports four enrichment providers:
-
-- `vertex`
-- `google-genai`
-- `openai`
-- `openrouter`
-
-If `enrichment.provider` is omitted, Disco auto-detects from env vars in this
-order:
-
-1. `vertex`
-2. `google-genai`
-3. `openai`
-4. `openrouter`
-
-Common env setups:
-
-```bash
-# Google GenAI Developer API
-export GOOGLE_GENERATIVE_AI_KEY="..."
-
-# Vertex AI (ADC / service account)
-export GOOGLE_CLOUD_PROJECT="your-project"
-export GOOGLE_CLOUD_LOCATION="us-central1"
-
-# OpenAI Responses API
-export OPENAI_API_KEY="..."
-
-# OpenRouter
-export OPENROUTER_API_KEY="..."
-```
-
-To pin a provider explicitly, set `enrichment.provider` in
-`disco.config.json`.
-
-Example:
-
-```json
-{
-  "enrichment": {
-    "provider": "vertex",
-    "model": "gemini-2.5-flash"
-  }
-}
-```
-
-If no valid provider config is present, Disco keeps generating rule-based
-output instead of failing.
-
-## Documentation
-
-- [Docs Index](/Users/bikram/Developer/Disco/docs/README.md)
-- [Getting Started](/Users/bikram/Developer/Disco/docs/getting-started.md)
-- [Automation Guide](/Users/bikram/Developer/Disco/docs/automation-guide.md)
-- [Config Reference](/Users/bikram/Developer/Disco/docs/config-reference.md)
-- [Feed Schema](/Users/bikram/Developer/Disco/docs/feed-schema.md)
-- [OSS Architecture](/Users/bikram/Developer/Disco/docs/architecture.md)
-- [Programmatic API](/Users/bikram/Developer/Disco/docs/programmatic-api.md)
-- [Package Consumer Example](/Users/bikram/Developer/Disco/examples/package-consumer/README.md)
-- [Widget & Embed Guide](/Users/bikram/Developer/Disco/docs/widget-embed-guide.md)
-- [Package Release Process](/Users/bikram/Developer/Disco/docs/package-release.md)
-- [Disco Cloud Integration](/Users/bikram/Developer/Disco/docs/cloud-integration.md)
-- [Upgrade to Disco Cloud](/Users/bikram/Developer/Disco/docs/cloud-upgrade.md)
-- [Public API Pruning Plan](/Users/bikram/Developer/Disco/docs/public-api-pruning-plan.md)
-- [Open-Source Strategy](/Users/bikram/Developer/Disco/docs/open-source-strategy.md)
-- [Contributing](/Users/bikram/Developer/Disco/CONTRIBUTING.md)
-
-## Public Repo Policy
-
-This OSS repo intentionally does not contain:
-
-- private Disco Cloud runtime code
-- internal planning artifacts
-- deployment and billing operations docs
-- blocker notes and incident records
-
-Those move with Disco Cloud into the private repository.
-
-## Contributing
-
-Start with:
+Contributors working in this repository should use Bun:
 
 ```bash
 bun install
-bun run check:fast
+bun run check
+bun run pack:check
 ```
 
-Then read:
+## Docs
 
-- [Contributing](/Users/bikram/Developer/Disco/CONTRIBUTING.md)
-- [OSS Architecture](/Users/bikram/Developer/Disco/docs/architecture.md)
-- [Package Release Process](/Users/bikram/Developer/Disco/docs/package-release.md)
+- [Getting Started](./docs/getting-started.md)
+- [Programmatic API](./docs/programmatic-api.md)
+- [Production Integration](./docs/production-integration.md)
+- [Support Matrix](./docs/support-matrix.md)
+- [Release Semantics](./docs/release-semantics.md)
+- [Config Reference](./docs/config-reference.md)
+- [Feed Schema](./docs/feed-schema.md)
+- [Evidence Generation Pipeline](./docs/evidence-generation.md)
+- [Widget & Embed Guide](./docs/widget-embed-guide.md)
+- [Package Release Process](./docs/package-release.md)
+- [OSS and Cloud Contract](./docs/oss-cloud-contract.md)
+- [API Migration Notes](./docs/api-migration.md)

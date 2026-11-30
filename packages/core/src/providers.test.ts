@@ -8,8 +8,10 @@ import {
   createLocalRepoProvider,
   createRenderDeployProvider,
   createVercelDeployProvider,
+  deployProviderCatalog,
   detectDeployProviderFromUrl,
   detectRepoProviderFromUrl,
+  repoProviderCatalog,
   resolveDeployProvider,
   resolveRepoProvider,
 } from './providers';
@@ -27,6 +29,27 @@ const baseCommit: RepoCommitRecord = {
 };
 
 describe('providers', () => {
+  test('keeps public provider promises aligned with GitHub-first GA', () => {
+    assert.deepEqual(
+      repoProviderCatalog.map((provider) => [provider.key, provider.status]),
+      [
+        ['github', 'stable'],
+        ['gitlab', 'beta'],
+        ['bitbucket', 'beta'],
+        ['local', 'stable'],
+      ],
+    );
+    assert.deepEqual(
+      deployProviderCatalog.map((provider) => [provider.key, provider.status]),
+      [
+        ['vercel', 'beta'],
+        ['render', 'beta'],
+        ['generic', 'stable'],
+        ['none', 'stable'],
+      ],
+    );
+  });
+
   test('detects repo and deploy providers from URLs', () => {
     assert.equal(
       detectRepoProviderFromUrl('https://github.com/acme/app.git'),

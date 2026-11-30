@@ -2,7 +2,6 @@ import type {
   DeployEvent,
   DeployProvider,
   DeployProviderKind,
-  Publisher,
   RepoProvider,
   RepoProviderKind,
   RepoPullRequestRecord,
@@ -11,26 +10,34 @@ import type {
 export const repoProviderCatalog: Array<{
   key: RepoProviderKind;
   label: string;
-  status: 'ready' | 'planned';
+  status: 'stable' | 'beta' | 'planned';
   notes: string;
 }> = [
   {
     key: 'github',
     label: 'GitHub App',
-    status: 'ready',
+    status: 'stable',
     notes:
       'Primary hosted integration for repo sync, PR metadata, and writeback.',
   },
   {
     key: 'gitlab',
     label: 'GitLab',
-    status: 'ready',
-    notes: 'First-class SCM option with equivalent repo sync expectations.',
+    status: 'beta',
+    notes:
+      'Provider-neutral contracts exist, but self-serve hosted discovery, replay UI, writeback, deploy, and release parity remain beta-gated.',
+  },
+  {
+    key: 'bitbucket',
+    label: 'Bitbucket',
+    status: 'beta',
+    notes:
+      'Provider-neutral contracts exist, but hosted adapter support remains beta-gated until discovery, replay UI, writeback, deploy, and release parity mature.',
   },
   {
     key: 'local',
     label: 'Local Git',
-    status: 'ready',
+    status: 'stable',
     notes: 'CLI and CI fallback for teams without hosted repo installation.',
   },
 ];
@@ -38,31 +45,33 @@ export const repoProviderCatalog: Array<{
 export const deployProviderCatalog: Array<{
   key: DeployProviderKind;
   label: string;
-  status: 'ready' | 'planned';
+  status: 'stable' | 'beta' | 'planned';
   notes: string;
 }> = [
   {
     key: 'vercel',
     label: 'Vercel',
-    status: 'ready',
-    notes: 'Production deploy webhooks plus commit SHA correlation.',
+    status: 'beta',
+    notes:
+      'Configuration and webhook normalization are available; managed hosted deploy sync remains a Cloud workflow.',
   },
   {
     key: 'render',
     label: 'Render',
-    status: 'ready',
-    notes: 'Production deploy events via webhook or provider API polling.',
+    status: 'beta',
+    notes:
+      'Configuration and webhook normalization are available; managed hosted deploy sync remains a Cloud workflow.',
   },
   {
     key: 'generic',
     label: 'Generic Webhook',
-    status: 'ready',
+    status: 'stable',
     notes: 'Bring-your-own deployment event payload with normalized SHAs.',
   },
   {
     key: 'none',
     label: 'Git-only inferred',
-    status: 'ready',
+    status: 'stable',
     notes: 'Fallback mode when no deploy signal exists yet.',
   },
 ];
@@ -80,6 +89,10 @@ export function detectRepoProviderFromUrl(
 
   if (repositoryUrl.includes('gitlab.com')) {
     return 'gitlab';
+  }
+
+  if (repositoryUrl.includes('bitbucket.org')) {
+    return 'bitbucket';
   }
 
   return 'local';
@@ -141,6 +154,20 @@ export function createGitlabRepoProvider(
   };
 }
 
+export function createBitbucketRepoProvider(
+  listCommits: RepoProvider['listCommits'] = createUnavailableCommitLoader(
+    'bitbucket',
+  ),
+  listPullRequests: RepoProvider['listPullRequests'] = createEmptyPullRequestLoader,
+): RepoProvider {
+  return {
+    key: 'bitbucket',
+    label: 'Bitbucket',
+    listCommits,
+    listPullRequests,
+  };
+}
+
 export function createGenericDeployProvider(): DeployProvider {
   return {
     key: 'generic',
@@ -196,25 +223,14 @@ export function createNoopDeployProvider(
   };
 }
 
-export function createNoopPublisher(
-  key: Publisher['key'],
-  label: string,
-): Publisher {
-  return {
-    key,
-    label,
-    async publish() {
-      return;
-    },
-  };
-}
-
 export function resolveRepoProvider(kind: RepoProviderKind): RepoProvider {
   switch (kind) {
     case 'github':
       return createGithubRepoProvider();
     case 'gitlab':
       return createGitlabRepoProvider();
+    case 'bitbucket':
+      return createBitbucketRepoProvider();
     default:
       return createLocalRepoProvider();
   }

@@ -7,6 +7,7 @@ Disco’s OSS package split is now structurally correct:
 - `@disco/core`
 - `@disco/core/node`
 - `@disco/core/types`
+- `@discologs/js`
 - `disco`
 
 The remaining problem is **surface area**, not package shape.
@@ -31,6 +32,8 @@ The public repo should be easy to understand:
   - stable Node-only local automation helpers
 - `@disco/core/types`
   - stable contracts for feed/config/provider usage
+- `@discologs/js`
+  - stable browser/app client for consuming published artifacts
 
 It should **not** expose the internal helper graph we accumulated while
 building Disco Cloud.
@@ -95,6 +98,16 @@ Keep public:
 - `buildPullRequestUrl`
 - `detectRepoProviderFromUrl`
 - `detectDeployProviderFromUrl`
+- `collectChangelogEvidence`
+- `generateChangelogEntriesFromEvidence`
+- `bundleEvidence`
+- `rewriteChangelogEntriesWithAI`
+- `validateGeneratedChangelogEntry`
+- `getGeneratedChangelogEntryJsonSchema`
+- `parseConventionalCommit`
+- `validateConventionalCommit`
+- `mapCommitTypeToChangelogCategory`
+- `mapCategoryToKeepAChangelogSection`
 
 Keep public types:
 

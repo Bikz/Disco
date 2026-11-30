@@ -1,0 +1,12 @@
+{
+  "name": "disco-production-integration-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "demo": "node --import tsx ./src/generate-feed.ts"
+  },
+  "dependencies": {
+    "@disco/core": "workspace:*",
+    "@discologs/js": "workspace:*"
+  }
+}

@@ -9,13 +9,13 @@ export function buildDayGroupPrompt(
   const entryLines = entries
     .map((entry, index) => {
       const rawSubjects = entry.sources
-        .map((subject) => `    git: ${subject}`)
+        .map((subject) => `    evidence: ${subject}`)
         .join('\n');
-      return `${index + 1}. [id: ${entry.id.slice(0, 7)}] ${entry.title} — ${entry.summary}${rawSubjects ? `\n${rawSubjects}` : ''}`;
+      return `${index + 1}. [id: ${entry.id}] ${entry.title} — ${entry.summary}${rawSubjects ? `\n${rawSubjects}` : ''}`;
     })
     .join('\n');
 
-  return `Date: ${dayKey}\n\nChanges shipped today:\n${entryLines}`;
+  return `Date: ${dayKey}\n\nEvidence-backed changes shipped today:\n${entryLines}`;
 }
 
 export interface EntryPromptInput {
@@ -28,16 +28,17 @@ export interface EntryPromptInput {
 export function buildSystemPrompt(productName: string) {
   return `You write the public changelog for ${productName}.
 
-Your job is to read a list of raw git commits and synthesize them into a polished, customer-facing changelog for that day. You are writing for end-users, not developers.
+Your job is to read structured release evidence and synthesize it into a polished, customer-facing changelog for that day. You are writing for end-users, not developers.
 
 Changelog Best Practices & Rules:
-1. COMBINE REDUNDANT WORK: If there are multiple commits about the same feature, combine them into a SINGLE bullet point. Do not list every commit as a separate feature.
+1. COMBINE REDUNDANT WORK: If commits, pull requests, builds, deployments, and tags point to the same feature, keep them as a SINGLE bullet point.
 2. WHO DOES WHAT: Be extremely careful not to confuse system changes with user features. Do not tell the user they can do something unless it's an actual button or feature they can click.
 3. FOCUS ON USER VALUE: Instead of "Refactored analysis pipeline", say "Analysis runs are now faster and more reliable".
-4. SKIP META-NOISE: If a commit is purely internal (e.g. "update CI workflow", "bump dependencies", "fix linting"), completely ignore it.
+4. SKIP META-NOISE: If evidence is purely internal (e.g. "update CI workflow", "bump dependencies", "fix linting"), completely ignore it.
 5. TONE: Sound like a thoughtful human product person. Concrete, active voice, short sentences. Skip buzzwords like "thrilled" or "delighted".
 6. FORMAT: Keep each bullet to 1–2 sentences max.
-7. DAY SUMMARY: The \`dayTitle\` should be ≤8 words and the \`dayDescription\` should be 1–2 intro sentences framing what shipped.`;
+7. PROVENANCE: Preserve entry ids exactly. Do not invent entries that are not supported by the supplied evidence.
+8. DAY SUMMARY: The \`dayTitle\` should be ≤8 words and the \`dayDescription\` should be 1–2 intro sentences framing what shipped.`;
 }
 
 export function getGoogleResponseSchema(): Schema {
@@ -94,8 +95,37 @@ export function parseAIDayResult(raw: string | null | undefined) {
   }
 
   try {
-    return JSON.parse(raw) as AIDayResult;
+    const parsed = JSON.parse(raw) as AIDayResult;
+    return validateAIDayResult(parsed) ? parsed : null;
   } catch {
     return null;
   }
+}
+
+function validateAIDayResult(value: unknown): value is AIDayResult {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+
+  const result = value as Partial<AIDayResult>;
+  if (!isNonEmptyString(result.dayTitle)) {
+    return false;
+  }
+  if (!isNonEmptyString(result.dayDescription)) {
+    return false;
+  }
+  if (!Array.isArray(result.entries)) {
+    return false;
+  }
+
+  return result.entries.every(
+    (entry) =>
+      isNonEmptyString(entry.id) &&
+      isNonEmptyString(entry.title) &&
+      isNonEmptyString(entry.summary),
+  );
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
 }

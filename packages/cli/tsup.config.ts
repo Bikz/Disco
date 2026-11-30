@@ -3,7 +3,6 @@ import { defineConfig } from 'tsup';
 export default defineConfig({
   entry: {
     disco: 'src/disco.ts',
-    'generate-updates': 'src/generate-updates.ts',
   },
   format: ['esm'],
   dts: true,

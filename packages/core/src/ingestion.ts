@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 
+import { parseConventionalCommit } from './conventions';
 import type { DiscoConfig, RepoCommitRecord } from './types';
 
 export async function collectCommits(
@@ -68,17 +69,11 @@ export function parseCommitRecord(rawRecord: string): RepoCommitRecord {
 }
 
 export function parseSubject(subject: string) {
-  const match =
-    /^(?<type>[a-zA-Z]+)(?:\((?<scope>[^)]+)\))?!?: (?<message>.+)$/.exec(
-      subject,
-    );
-  if (!match?.groups) {
-    return { type: 'fix', scope: null };
-  }
+  const parsed = parseConventionalCommit(subject);
 
   return {
-    type: match.groups.type.toLowerCase(),
-    scope: match.groups.scope ?? null,
+    type: parsed.type,
+    scope: parsed.scope,
   };
 }
 

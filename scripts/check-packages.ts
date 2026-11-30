@@ -6,6 +6,7 @@ import {
   mkdtemp,
   readFile,
   rm,
+  stat,
   writeFile,
 } from 'node:fs/promises';
 import os from 'node:os';
@@ -157,7 +158,12 @@ async function main() {
     ]);
     const cliPackage = await checkPackage(tmpRoot, 'packages/cli', [
       'package/dist/disco.js',
-      'package/dist/generate-updates.js',
+      'package/LICENSE',
+      'package/package.json',
+      'package/README.md',
+    ]);
+    const jsPackage = await checkPackage(tmpRoot, 'packages/js', [
+      'package/dist/index.js',
       'package/LICENSE',
       'package/package.json',
       'package/README.md',
@@ -165,6 +171,7 @@ async function main() {
     await smokeInstallConsumer(tmpRoot, [
       corePackage.tarballPath,
       cliPackage.tarballPath,
+      jsPackage.tarballPath,
     ]);
   } finally {
     await rm(tmpRoot, { recursive: true, force: true });
@@ -183,6 +190,7 @@ async function smokeInstallConsumer(
   const smokeScriptPath = path.join(consumerDir, 'smoke.mjs');
   const smokeScript = `import { buildWidgetSurfaceModel, inferShippingIntensity } from '@disco/core';
 import { DEFAULT_CONFIG, buildExampleConfig } from '@disco/core/node';
+import { buildDiscologsUrls } from '@discologs/js';
 
 const widget = buildWidgetSurfaceModel({
   project: {
@@ -214,6 +222,15 @@ if (typeof buildExampleConfig() !== 'string') {
 if (!DEFAULT_CONFIG.productName) {
   throw new Error('Expected DEFAULT_CONFIG to be populated');
 }
+
+const urls = buildDiscologsUrls({
+  baseUrl: 'https://discologs.example',
+  project: 'acme/platform',
+});
+
+if (!urls.feedUrl.endsWith('/public/acme/platform/feed.json')) {
+  throw new Error('Expected @discologs/js to build hosted feed URLs');
+}
 `;
   await writeFile(smokeScriptPath, smokeScript);
   await exec('node', ['smoke.mjs'], consumerDir);
@@ -221,6 +238,80 @@ if (!DEFAULT_CONFIG.productName) {
     path.join('node_modules', '.bin', 'disco'),
     ['--help'],
     consumerDir,
+  );
+  await smokeCliFirstRun(consumerDir);
+  await assertCliPackageRootIsPrivate(consumerDir);
+}
+
+async function smokeCliFirstRun(consumerDir: string) {
+  await exec('git', ['init'], consumerDir);
+  await exec(
+    'git',
+    ['config', 'user.email', 'disco@example.test'],
+    consumerDir,
+  );
+  await exec('git', ['config', 'user.name', 'Disco Pack Check'], consumerDir);
+  await mkdir(path.join(consumerDir, 'src', 'app'), { recursive: true });
+  await writeFile(
+    path.join(consumerDir, 'src', 'app', 'page.tsx'),
+    'export default function Page() { return "Changelog"; }\n',
+  );
+  await exec('git', ['add', '.'], consumerDir);
+  await exec(
+    'git',
+    ['commit', '-m', 'feat: add public changelog page'],
+    consumerDir,
+  );
+
+  const discoBin = path.join('node_modules', '.bin', 'disco');
+  await exec(
+    discoBin,
+    [
+      'init',
+      '--repo',
+      '.',
+      '--product-name',
+      'Smoke App',
+      '--out',
+      'generated/disco-feed.json',
+      '--force',
+    ],
+    consumerDir,
+  );
+  await exec(discoBin, ['validate-config'], consumerDir);
+  await exec(discoBin, ['generate', '--skip-enrichment'], consumerDir);
+
+  const feedPath = path.join(consumerDir, 'generated', 'disco-feed.json');
+  await stat(feedPath);
+  const feed = JSON.parse(await readFile(feedPath, 'utf8')) as {
+    project?: { name?: string };
+    entries?: unknown[];
+  };
+  assert.equal(feed.project?.name, 'Smoke App');
+  assert.ok((feed.entries?.length ?? 0) > 0, 'Expected generated feed entries');
+}
+
+async function assertCliPackageRootIsPrivate(consumerDir: string) {
+  const child = spawn(
+    process.execPath,
+    ['--input-type=module', '--eval', "await import('disco')"],
+    {
+      cwd: consumerDir,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
+  const stdout = await readStream(child.stdout);
+  const stderr = await readStream(child.stderr);
+  const exitCode = await new Promise<number>((resolve, reject) => {
+    child.once('error', reject);
+    child.once('close', (code) => resolve(code ?? 1));
+  });
+
+  assert.notEqual(exitCode, 0, stdout || 'Expected disco root import to fail.');
+  assert.match(
+    stderr,
+    /ERR_PACKAGE_PATH_NOT_EXPORTED/u,
+    'Expected disco root import to stay private.',
   );
 }
 

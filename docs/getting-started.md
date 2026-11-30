@@ -1,196 +1,114 @@
 # Getting Started
 
-## Use Disco from npm
+This is the canonical first-run path for external users. Run these commands in
+the application repository whose changelog you want Disco to generate.
 
-Install the public packages with your package manager of choice:
+## 1. Install
 
 ```bash
 bun add @disco/core
+bun add @discologs/js
 bun add -d disco
 ```
 
-or:
+or with npm:
 
 ```bash
 npm install @disco/core
+npm install @discologs/js
 npm install --save-dev disco
 ```
 
-Use the CLI with:
+## 2. Scaffold Config
 
 ```bash
-npx disco generate
+bunx disco init --repo . --product-name "Acme App"
 ```
 
-## Install
+This creates `disco.config.json`.
+
+Useful variants:
 
 ```bash
-bun install
+bunx disco init --template github-actions --repo .
+bunx disco init --template generic-ci --repo . --package-manager npm
+bunx disco init --template deploy-hook --repo . --out public/changelog/feed.json
 ```
 
-## Create a Config
+List templates with:
 
 ```bash
-cp disco.config.example.json disco.config.json
+bunx disco templates
 ```
 
-Start by setting:
-
-- `productName`
-- `repoPath`
-- `bundling.mode`
-- optional `repo.repositoryUrl`
-
-## Generate a Feed
+## 3. Validate
 
 ```bash
-bun run generate
+bunx disco validate-config
 ```
 
-This writes `src/data/generated-updates.json` by default.
+Validation checks the config shape, enum values, numeric ranges, the configured
+repo path, and the generated feed artifact path.
 
-## Deployment Automation Patterns
-
-Most OSS users automate Disco one of three ways, depending on how tightly they
-want changelog generation to match what gets deployed.
-
-### 1. Prebuild hook in the app repo
-
-Use this when the changelog should be regenerated every time the app builds.
-
-```json
-{
-  "scripts": {
-    "prebuild": "disco generate",
-    "build": "next build"
-  }
-}
-```
-
-This is the simplest option when Disco is installed directly in the app repo.
-
-### 2. GitHub Actions before deployment
-
-Use this when you want generation to happen in CI before the deploy step.
-
-```yaml
-name: build-and-deploy
-
-on:
-  push:
-    branches:
-      - main
-
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: oven-sh/setup-bun@v2
-
-      - name: Install dependencies
-        run: bun install
-
-      - name: Generate changelog feed
-        run: bunx disco generate
-
-      - name: Build app
-        run: bun run build
-```
-
-This is usually the best OSS default if you already deploy through GitHub
-Actions.
-
-### 3. Post-deploy webhook or deploy hook
-
-Use this when you want Disco to run only after a production deployment succeeds.
-
-Typical flow:
-
-1. your deploy provider sends a webhook after a successful production deploy
-2. that webhook triggers `disco webhook deliver` or a small wrapper script
-3. the updated feed is stored or published by your app pipeline
-
-This is the most flexible option, but it requires more wiring than a prebuild
-or CI step.
-
-## Which pattern should I pick?
-
-- Choose **prebuild** if you want the lowest-friction setup.
-- Choose **GitHub Actions** if your deploy pipeline already lives in CI.
-- Choose **post-deploy webhooks** if your deployment system is the source of
-  truth for what actually shipped.
-
-## Use Disco as a Library
-
-The supported entrypoints are:
-
-- `@disco/core`
-- `@disco/core/node`
-- `@disco/core/types`
-
-See [Programmatic API](/Users/bikram/Developer/Disco/docs/programmatic-api.md)
-for examples, or start from the runnable
-[Package Consumer Example](/Users/bikram/Developer/Disco/examples/package-consumer/README.md).
-
-## Preview and Validate
+## 4. Generate
 
 ```bash
-bun run generate:preview
-bun run validate-config
+bunx disco generate
 ```
 
-## Optional AI
+By default Disco writes:
 
-Disco supports optional AI enrichment with one configured provider at a time.
-If you omit `enrichment.provider`, Disco auto-detects from env vars.
+```text
+src/data/generated-updates.json
+```
 
-### Provider examples
+That feed is the artifact your app should consume. You can point it somewhere
+else during init:
 
-#### Vertex AI
+```bash
+bunx disco init --repo . --out public/changelog/feed.json
+```
 
-Use this for production GCP environments and service-account / ADC setups.
+## 5. Consume the Artifact
+
+Common consumers:
+
+- a docs site that reads the JSON at build time
+- an app route that renders release updates
+- a static file upload step in CI
+- a Slack or Discord webhook delivery step
+
+For feed shape, see [Feed Schema](./feed-schema.md). For rendering helpers, see
+[Widget & Embed Guide](./widget-embed-guide.md). App frontends can use
+`@discologs/js` to fetch already-published feed and widget artifacts.
+
+## CLI Commands
+
+```bash
+bunx disco init --help
+bunx disco generate --help
+bunx disco validate-config --help
+bunx disco preview
+bunx disco publish
+bunx disco backfill --publish-at 2026-03-08T12:00:00.000Z
+bunx disco webhook deliver
+```
+
+`disco publish` writes a local feed with `publishedAt` and sends configured
+webhooks. It is not the hosted Cloud publish/review workflow.
+
+## Optional AI Enrichment
+
+Disco works without AI. Set `enrichment.enabled` to `false` for deterministic
+OSS generation.
+
+If you want AI polish, configure one provider and set the matching environment
+variables:
 
 ```json
 {
   "enrichment": {
-    "provider": "vertex",
-    "model": "gemini-2.5-flash"
-  }
-}
-```
-
-```bash
-export GOOGLE_CLOUD_PROJECT="your-project"
-export GOOGLE_CLOUD_LOCATION="us-central1"
-export GOOGLE_APPLICATION_CREDENTIALS="/path/to/service-account.json"
-```
-
-#### Google GenAI Developer API
-
-Use this for the quickest local setup.
-
-```json
-{
-  "enrichment": {
-    "provider": "google-genai",
-    "model": "gemini-2.5-flash"
-  }
-}
-```
-
-```bash
-export GOOGLE_GENERATIVE_AI_KEY="..."
-```
-
-#### OpenAI Responses API
-
-Use this if your team already standardizes on OpenAI.
-
-```json
-{
-  "enrichment": {
+    "enabled": true,
     "provider": "openai",
     "model": "gpt-4.1-mini"
   }
@@ -201,24 +119,6 @@ Use this if your team already standardizes on OpenAI.
 export OPENAI_API_KEY="..."
 ```
 
-#### OpenRouter
-
-Use this if you want OpenAI-compatible routing through OpenRouter.
-
-```json
-{
-  "enrichment": {
-    "provider": "openrouter",
-    "model": "openai/gpt-4.1-mini"
-  }
-}
-```
-
-```bash
-export OPENROUTER_API_KEY="..."
-export OPENROUTER_HTTP_REFERER="https://your-site.com"
-export OPENROUTER_APP_TITLE="Your Product"
-```
-
-If no valid provider config is present, Disco falls back to deterministic
-rule-based generation.
+Supported providers are documented in [Support Matrix](./support-matrix.md).
+Production setup patterns live in
+[Production Integration](./production-integration.md).

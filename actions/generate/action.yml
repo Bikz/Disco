@@ -1,0 +1,117 @@
+name: Discologs Generate
+description: Generate Discologs changelog artifacts with the public Disco CLI.
+author: Bikz
+
+inputs:
+  output:
+    description: Optional feed output path passed to disco generate as --out.
+    required: false
+    default: ''
+  package-manager:
+    description: Package manager used by the consumer repository. Supported values are bun, npm, pnpm, and yarn.
+    required: false
+    default: bun
+  install:
+    description: Whether to install dependencies before generation.
+    required: false
+    default: 'true'
+  validate:
+    description: Whether to validate the Disco config before generation.
+    required: false
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Bun
+      if: ${{ inputs.package-manager == 'bun' }}
+      uses: oven-sh/setup-bun@v2
+
+    - name: Set up Node.js
+      if: ${{ inputs.package-manager != 'bun' }}
+      uses: actions/setup-node@v4
+      with:
+        node-version: 20
+
+    - name: Enable Corepack
+      if: ${{ inputs.package-manager == 'pnpm' || inputs.package-manager == 'yarn' }}
+      shell: bash
+      run: corepack enable
+
+    - name: Install dependencies with Bun
+      if: ${{ inputs.install == 'true' && inputs.package-manager == 'bun' }}
+      shell: bash
+      run: bun install --frozen-lockfile
+
+    - name: Install dependencies with npm
+      if: ${{ inputs.install == 'true' && inputs.package-manager == 'npm' }}
+      shell: bash
+      run: npm ci
+
+    - name: Install dependencies with pnpm
+      if: ${{ inputs.install == 'true' && inputs.package-manager == 'pnpm' }}
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    - name: Install dependencies with Yarn
+      if: ${{ inputs.install == 'true' && inputs.package-manager == 'yarn' }}
+      shell: bash
+      run: yarn install --immutable
+
+    - name: Validate Discologs config
+      if: ${{ inputs.validate == 'true' }}
+      shell: bash
+      env:
+        PACKAGE_MANAGER: ${{ inputs.package-manager }}
+      run: |
+        case "$PACKAGE_MANAGER" in
+          bun)
+            bunx disco validate-config
+            ;;
+          npm)
+            npx --yes disco validate-config
+            ;;
+          pnpm)
+            pnpm dlx disco validate-config
+            ;;
+          yarn)
+            yarn dlx disco validate-config
+            ;;
+          *)
+            echo "Unsupported package-manager: $PACKAGE_MANAGER. Use bun, npm, pnpm, or yarn." >&2
+            exit 1
+            ;;
+        esac
+
+    - name: Generate Discologs artifacts
+      shell: bash
+      env:
+        PACKAGE_MANAGER: ${{ inputs.package-manager }}
+        DISCO_OUTPUT: ${{ inputs.output }}
+      run: |
+        run_disco() {
+          case "$PACKAGE_MANAGER" in
+            bun)
+              bunx disco "$@"
+              ;;
+            npm)
+              npx --yes disco "$@"
+              ;;
+            pnpm)
+              pnpm dlx disco "$@"
+              ;;
+            yarn)
+              yarn dlx disco "$@"
+              ;;
+            *)
+              echo "Unsupported package-manager: $PACKAGE_MANAGER. Use bun, npm, pnpm, or yarn." >&2
+              exit 1
+              ;;
+          esac
+        }
+
+        if [ -n "$DISCO_OUTPUT" ]; then
+          run_disco generate --out "$DISCO_OUTPUT"
+        else
+          run_disco generate
+        fi
